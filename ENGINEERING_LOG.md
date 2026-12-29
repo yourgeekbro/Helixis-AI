@@ -716,3 +716,13 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - Unit test correction: an out-of-range history limit is specified to reject with a bounded validation error, not return an empty list. The assertion now checks rejection.
 - PostgreSQL test correction: the repository rejects a nonsequential version before SQL, so the integration assertion now expects the repository's sequential-version validation error rather than a database foreign-key error.
 - No production implementation changes were required for these failures. A fresh full CI run is required before P32 is marked validated.
+
+
+### P34 — Independent governance audit ledger verification
+
+- Added a per-register SHA-256 hash-chained audit ledger with domain-separated event hashes, contiguous sequence verification, previous-hash linkage, and optional Ed25519-signed head checkpoints using the P31 signature verifier.
+- Added PostgreSQL repository with transaction-local tenant context, transaction-scoped advisory lock to serialize appends, server-derived sequence/hash, idempotency, forced RLS, and append-only enforcement.
+- Added migration `0007_governance_audit_ledger.sql`, unit tests for tampering/reordering/chain breaks/checkpoint verification, PostgreSQL tenant/immutability tests, and docs.
+- Ledger payload is restricted to governance metadata; no clinical content, patient selectors, evidence contents, or raw exceptions.
+- Full history verification is bounded at 10,000 events; larger histories require a checkpointed segment-verification extension before production use. Hash chaining without an externally protected checkpoint does not protect against full-chain rewrite.
+- No production checkpoint scheduler, external WORM/SIEM, trust service, route, live patient data, EHR/HIS integration, chart writes, or clinical endpoint. P34 CI pending.
