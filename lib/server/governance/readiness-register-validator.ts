@@ -106,7 +106,7 @@ export function validateReadinessRegister(
     }
   }
 
-  for (const role of ALL_APPROVALS) {
+  for (const role of REQUIRED_APPROVALS) {
     const approval = approvals.get(role);
     if (!approval || approval.status !== "APPROVED") {
       add("REQUIRED_APPROVAL_MISSING", `approvals.${role}`, `Required approval ${role} is not approved.`);
@@ -183,6 +183,10 @@ export function validateReadinessRegister(
     } else {
       computedDecision = "READY_FOR_INSTITUTIONAL_REVIEW";
     }
+  }
+
+  if (declaredDecision === "INSTITUTIONALLY_APPROVED" && !allApprovalsPass) {
+    add("INSTITUTIONAL_AUTHORITY_APPROVAL_MISSING", "approvals.INSTITUTIONAL_AUTHORITY", "Institutional authority approval is required for institutionally approved status.");
   }
 
   if (declaredDecision !== computedDecision) {
