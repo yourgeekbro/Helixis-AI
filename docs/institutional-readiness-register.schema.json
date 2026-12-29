@@ -69,7 +69,8 @@
           "status",
           "approverRef",
           "approvedAt",
-          "scope"
+          "scope",
+          "approvalExpiresAt"
         ],
         "properties": {
           "role": {
@@ -108,6 +109,13 @@
           "scope": {
             "type": "string",
             "maxLength": 500
+          },
+          "approvalExpiresAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
           }
         }
       }
