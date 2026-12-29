@@ -716,3 +716,11 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - Unit test correction: an out-of-range history limit is specified to reject with a bounded validation error, not return an empty list. The assertion now checks rejection.
 - PostgreSQL test correction: the repository rejects a nonsequential version before SQL, so the integration assertion now expects the repository's sequential-version validation error rather than a database foreign-key error.
 - No production implementation changes were required for these failures. A fresh full CI run is required before P32 is marked validated.
+
+
+### P33 PostgreSQL test isolation correction — 2026-12-29
+
+- P33's initial integration assertion shared a transaction across multiple expected permission-denied statements. The first expected error aborted the transaction, invalidating the next assertion.
+- Restored the complete integration fixture and isolated each permission-denial assertion in its own transaction with guaranteed rollback. The approval event schema and repository were not changed by this test correction.
+- Added explicit approval scope to signed APPROVED events and required it before accepting approval lifecycle state.
+- Re-run full CI on the corrected head; P33 remains unvalidated until both jobs pass.
