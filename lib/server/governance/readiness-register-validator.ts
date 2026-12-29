@@ -27,6 +27,8 @@ const REQUIRED_APPROVALS = [
 
 const ALL_APPROVALS = [...REQUIRED_APPROVALS, "INSTITUTIONAL_AUTHORITY"] as const;
 
+const REQUIRED_GATE_IDS = ["TELEMETRY_AVAILABILITY", "QUEUE_CAPACITY", "EVENT_LOSS_ACCOUNTING", "EXPORTER_RECOVERY", "RETENTION_AND_DELETION", "ACCESS_CONTROL", "TRANSPORT_AND_STORAGE", "CLINICAL_AUDIT_DEPENDENCY", "PRE_MEMBERSHIP_AUDIT_DEPENDENCY", "MONITORING_AND_INCIDENT_RESPONSE", "RESILIENCE_AND_RECOVERY", "IDENTITY_PROVIDER", "TENANT_MEMBERSHIP", "SUBJECT_ACCESS", "DEPLOYMENT_EVIDENCE", "INSTITUTIONAL_AUTHORIZATION"] as const;
+
 function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -95,7 +97,15 @@ export function validateReadinessRegister(
       if (typeof raw.approverRef !== "string" || raw.approverRef.trim() === "" ||
           !isValidTimestamp(raw.approvedAt) ||
           typeof raw.scope !== "string" || raw.scope.trim() === "") {
-        add("APPROVAL_EVIDENCE_INCOMPLETE", `approvals[${index}]`, "Approved entries require approver reference, valid timestamp, and scope.");
+        add("APPROVAL_EVIDENCE_INCOMPLETE", "approvals[" + index + "]", "Approved entries require approver reference, valid timestamp, and scope.");
+      } else {
+        if (Date.parse(raw.approvedAt) > now.getTime()) {
+          add("APPROVAL_TIMESTAMP_FUTURE", "approvals[" + index + "].approvedAt", "Approval timestamp cannot be in the future.");
+        }
+        if (raw.approvalExpiresAt !== null && raw.approvalExpiresAt !== undefined &&
+            (!isValidTimestamp(raw.approvalExpiresAt) || Date.parse(raw.approvalExpiresAt) <= now.getTime() || Date.parse(raw.approvalExpiresAt) <= Date.parse(raw.approvedAt))) {
+          add("APPROVAL_EXPIRED_OR_INVALID", "approvals[" + index + "].approvalExpiresAt", "Approval expiry must be valid, after approval, and later than the current time.");
+        }
       }
     }
     if (raw.status === "EXPIRED" || raw.status === "REJECTED") {
@@ -114,6 +124,8 @@ export function validateReadinessRegister(
   }
 
   let mandatoryGatesPass = true;
+  const seenGateIds = new Set<string>();
+  const suppliedGateIds = new Set<string>();
   for (const [index, raw] of input.gates.entries()) {
     const path = `gates[${index}]`;
     if (!isObject(raw)) {
@@ -121,7 +133,27 @@ export function validateReadinessRegister(
       mandatoryGatesPass = false;
       continue;
     }
-    if (raw.mandatory !== true) continue;
+    if (typeof raw.gateId !== "string" || raw.gateId.trim() === "") {
+      add("GATE_ID_INVALID", path + ".gateId", "Gate ID is required.");
+      mandatoryGatesPass = false;
+      continue;
+    }
+    if (seenGateIds.has(raw.gateId)) {
+      add("GATE_DUPLICATE", path + ".gateId", "Gate IDs must be unique.");
+      mandatoryGatesPass = false;
+    }
+    seenGateIds.add(raw.gateId);
+    suppliedGateIds.add(raw.gateId);
+    if (!(REQUIRED_GATE_IDS as readonly string[]).includes(raw.gateId)) {
+      add("GATE_ID_UNKNOWN", path + ".gateId", "Gate ID is not part of the approved readiness profile.");
+      mandatoryGatesPass = false;
+      continue;
+    }
+    if (raw.mandatory !== true) {
+      add("MANDATORY_GATE_DOWNGRADED", path + ".mandatory", "A profile-mandatory gate cannot be downgraded.");
+      mandatoryGatesPass = false;
+      continue;
+    }
     if (raw.status === "FAIL" || raw.status === "NOT_EVIDENCED" || raw.status === "IN_PROGRESS") {
       mandatoryGatesPass = false;
       add("MANDATORY_GATE_NOT_PASSED", `${path}.status`, "Mandatory gate is not passed.");
@@ -145,12 +177,28 @@ export function validateReadinessRegister(
         !isValidTimestamp(raw.lastVerifiedAt)) {
       mandatoryGatesPass = false;
       add("GATE_EVIDENCE_INCOMPLETE", path, "Passed gate requires owner, evidence references, and valid verification timestamp.");
+    } else {
+      if (new Set(raw.evidenceRefs).size !== raw.evidenceRefs.length) {
+        mandatoryGatesPass = false;
+        add("EVIDENCE_REFERENCE_DUPLICATE", path + ".evidenceRefs", "Evidence references must be unique within a gate.");
+      }
+      if (Date.parse(raw.lastVerifiedAt) > now.getTime()) {
+        mandatoryGatesPass = false;
+        add("GATE_VERIFICATION_FUTURE", path + ".lastVerifiedAt", "Gate verification timestamp cannot be in the future.");
+      }
     }
     if (raw.evidenceExpiresAt !== null && raw.evidenceExpiresAt !== undefined) {
       if (!isValidTimestamp(raw.evidenceExpiresAt) || Date.parse(raw.evidenceExpiresAt) <= now.getTime()) {
         mandatoryGatesPass = false;
         add("EVIDENCE_EXPIRED", `${path}.evidenceExpiresAt`, "Evidence expiry is invalid or has elapsed.");
       }
+    }
+  }
+
+  for (const gateId of REQUIRED_GATE_IDS) {
+    if (!suppliedGateIds.has(gateId)) {
+      mandatoryGatesPass = false;
+      add("MANDATORY_GATE_MISSING", "gates." + gateId, "Required profile gate " + gateId + " is missing.");
     }
   }
 
