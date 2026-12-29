@@ -733,3 +733,11 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - Initial P34 TypeScript validation found that applying `Omit` to a payload interface with a string index signature widened named fields to the generic governance scalar union. Replaced it with an explicit strongly typed append-payload interface.
 - Initial unit and PostgreSQL failures were caused by a malformed inherited P32 integration test fixture after an automated test edit. Restored the complete fixture and isolated expected permission-denial assertions in separate transactions. The same correction was applied to P33's inherited integration fixture.
 - No audit hash algorithm or database security policy was relaxed. Full CI must pass on the corrected head before P34 is validated.
+
+
+### P32 stored snapshot integrity verification — 2026-12-29
+
+- Hardened canonical JSON serialization against prototype-sensitive keys and locale-dependent key ordering.
+- The version repository now recomputes SHA-256 from every stored snapshot returned by append/get/list and rejects a mismatch rather than returning a silently altered register snapshot.
+- Added a regression test that mutates a stored snapshot in the fake database and confirms reads fail closed on digest mismatch.
+- Full cumulative CI is required after this integrity check was added.
