@@ -5,7 +5,7 @@ const principal={issuer:"https://idp.test",subject:"sub-1",displayName:"Person",
 const member={membershipId:"m1",tenantId:"tenant-1",issuer:principal.issuer,subject:principal.subject,status:"ACTIVE",roleIds:["clinician","integration"],facilityIds:["f1"],invitedBy:null,joinedAt:"2026-12-30T09:00:00.000Z",createdAt:"2026-12-30T09:00:00.000Z",updatedAt:"2026-12-30T09:00:00.000Z"};
 function deps(m=member){return{memberships:{findMembership:async()=>({membership:m,organizationStatus:"ACTIVE"})},roles:{findRoles:async()=>[{roleId:"clinician",tenantId:"tenant-1",permissions:["clinical.patient_context.read"],systemManaged:true,status:"ACTIVE"},{roleId:"integration",tenantId:"tenant-1",permissions:["integration.sync.read"],systemManaged:true,status:"ACTIVE"}]}};}
 test("resolves a person across one tenant and combines assigned role permissions",async()=>{
- const r=await resolveOrganizationAccess(principal,"tenant-1",undefined,deps(),deps().roles,()=>now);
+ const d=deps();const r=await resolveOrganizationAccess(principal,"tenant-1",undefined,d.memberships,d.roles,()=>now);
  assert.equal(r.ok,true);assert.ok(requireOrganizationPermission(r.context,"clinical.patient_context.read"));assert.ok(requireOrganizationPermission(r.context,"integration.sync.read"));
 });
 test("facility access is exact and tenant membership is independent from personal identity",async()=>{

@@ -33,7 +33,7 @@ export interface InvitationRepository {
   }): Promise<{ status: "ACCEPTED"; membership: OrganizationMembership } |
     { status: "NOT_FOUND" | "EXPIRED" | "EMAIL_MISMATCH" | "ALREADY_USED" | "IDENTITY_MISMATCH" }>;
 }
-export interface InvitationResult { invitation: OrganizationInvitation; token: string; }
+export interface InvitationResult { invitation: Omit<OrganizationInvitation, "tokenDigest">; token: string; }
 export class InvitationError extends Error {
   constructor(public readonly code: string) { super("INVITATION_DENIED:" + code); this.name = "InvitationError"; }
 }
@@ -72,7 +72,8 @@ export async function createOrganizationInvitation(
     invitation, actorMembershipId: access.membership.membershipId,
   });
   if (result !== "CREATED") throw new InvitationError(result);
-  return { invitation, token };
+  const { tokenDigest: _storedDigest, ...safeInvitation } = invitation;
+  return { invitation: safeInvitation, token };
 }
 
 export async function acceptOrganizationInvitation(

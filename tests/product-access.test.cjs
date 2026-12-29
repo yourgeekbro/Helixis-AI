@@ -10,6 +10,7 @@ const deps={memberships:{findMembership:async()=>({membership,organizationStatus
 test("integration console requires integration permission and tenant scope",async()=>{
  assert.equal((await authorizeIntegrationConsole(principal,"t1","f1","integration.sync.read",deps,()=>now)).ok,true);
  assert.deepEqual(await authorizeIntegrationConsole(principal,"t1","f1","clinical.patient_context.read",deps,()=>now),{ok:false,reason:"PRODUCT_PERMISSION_DENIED"});
+ assert.deepEqual(await authorizeIntegrationConsole(principal,"t1",undefined,"integration.credentials.rotate",deps,()=>now),{ok:false,reason:"FACILITY_SCOPE_DENIED"});
 });
 test("clinical workspace requires an explicit facility and clinical permission",async()=>{
  assert.equal((await authorizeClinicalWorkspace(principal,"t1","f1","clinical.patient_context.read",deps,()=>now)).ok,true);

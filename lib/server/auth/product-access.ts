@@ -45,6 +45,9 @@ export function authorizeIntegrationConsole(
   principal: VerifiedIdentity, tenantId: string, facilityId: string | undefined,
   permission: Permission, deps: ProductAccessDependencies, now: () => number = Date.now,
 ): Promise<ProductAccessResult> {
+  if ((permission === "integration.connection.authorize" || permission === "integration.credentials.rotate") && !facilityId?.trim()) {
+    return Promise.resolve({ ok: false, reason: "FACILITY_SCOPE_DENIED" });
+  }
   return authorize(principal, tenantId, facilityId, permission, INTEGRATION_PERMISSIONS, deps, now);
 }
 

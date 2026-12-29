@@ -1133,3 +1133,10 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 #### P47–P54 typecheck correction — 2026-12-30
 - Corrected run [#52605081912](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52605081912) passed lint, then typecheck found a missing runtime import for the strict role-permission allow-list validator in `organization-access.ts`.
 - Added the explicit value import. The PostgreSQL integration job was still running at the time of this entry; full CI rerun required.
+
+ 
+#### P47–P54 unit-test fixture correction and invitation response hardening
+- Run [#52605295552](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52605295552) passed lint and typecheck; PostgreSQL integration passed. The unit suite exposed one test-fixture wiring error: the organization-access test passed the combined fixture object instead of its `memberships` repository. Corrected to pass the explicit repository interface; production resolver unchanged.
+- Invitation creation now returns a safe invitation DTO without the stored token digest. The raw random token is returned once; the digest stays repository-side.
+- Integration connection authorization and credential rotation now require an explicit in-scope facility target.
+- Full CI rerun required.

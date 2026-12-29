@@ -5,7 +5,7 @@ const now="2026-12-30T10:00:00.000Z";
 test("invitation token digest is deterministic and does not equal bearer token",()=>{const d=digestInvitationToken("random-long-invite-token");assert.notEqual(d,"random-long-invite-token");assert.equal(d,digestInvitationToken("random-long-invite-token"));});
 test("invitation stores digest and requires repository validation of delegated roles",async()=>{
  let stored;const r=await createOrganizationInvitation({invitationId:"i1",email:" User@Example.com ",roleIds:["clinician"],facilityIds:["f1"],expiresAt:"2026-12-31T10:00:00Z"},access,{createInvitation:async v=>{stored=v;return"CREATED";}},now);
- assert.equal(stored.invitation.normalizedEmail,"user@example.com");assert.notEqual(stored.invitation.tokenDigest,r.token);assert.equal(r.token.length>20,true);assert.equal(stored.actorMembershipId,"m-admin");
+ assert.equal(stored.invitation.normalizedEmail,"user@example.com");assert.notEqual(stored.invitation.tokenDigest,r.token);assert.equal("tokenDigest" in r.invitation,false);assert.equal(r.token.length>20,true);assert.equal(stored.actorMembershipId,"m-admin");
 });
 test("invitation rejects facility scope escalation and role delegation denial",async()=>{
  await assert.rejects(()=>createOrganizationInvitation({invitationId:"i2",email:"u@example.com",roleIds:["clinician"],facilityIds:["f2"],expiresAt:"2026-12-31T10:00:00Z"},access,{createInvitation:async()=> "CREATED"},now),e=>e.code==="INPUT_INVALID");
