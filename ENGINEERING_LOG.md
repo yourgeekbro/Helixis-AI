@@ -726,3 +726,10 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - Ledger payload is restricted to governance metadata; no clinical content, patient selectors, evidence contents, or raw exceptions.
 - Full history verification is bounded at 10,000 events; larger histories require a checkpointed segment-verification extension before production use. Hash chaining without an externally protected checkpoint does not protect against full-chain rewrite.
 - No production checkpoint scheduler, external WORM/SIEM, trust service, route, live patient data, EHR/HIS integration, chart writes, or clinical endpoint. P34 CI pending.
+
+
+### P34 CI failure analysis and corrections — 2026-12-29
+
+- Initial P34 TypeScript validation found that applying `Omit` to a payload interface with a string index signature widened named fields to the generic governance scalar union. Replaced it with an explicit strongly typed append-payload interface.
+- Initial unit and PostgreSQL failures were caused by a malformed inherited P32 integration test fixture after an automated test edit. Restored the complete fixture and isolated expected permission-denial assertions in separate transactions. The same correction was applied to P33's inherited integration fixture.
+- No audit hash algorithm or database security policy was relaxed. Full CI must pass on the corrected head before P34 is validated.
