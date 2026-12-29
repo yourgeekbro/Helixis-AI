@@ -83,7 +83,7 @@ test("rejects malformed signature encoding and altered signature bytes", () => {
   const envelope = signedEnvelope();
   assert.equal(verifyGovernanceSignature({ ...envelope, signature: "not-base64" },
     [trustKey], "REGISTER_APPROVAL", payload, now).reason, "SIGNATURE_ENCODING_INVALID");
-  const changed = envelope.signature.slice(0, -1) + (envelope.signature.endsWith("A") ? "B" : "A");
+  const changed = (envelope.signature.startsWith("A") ? "B" : "A") + envelope.signature.slice(1);
   assert.equal(verifyGovernanceSignature({ ...envelope, signature: changed },
     [trustKey], "REGISTER_APPROVAL", payload, now).reason, "SIGNATURE_INVALID");
 });
