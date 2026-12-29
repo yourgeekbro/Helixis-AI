@@ -374,10 +374,13 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - This is a migration/test correction only; the rerun is required before claiming PostgreSQL validation.
 
 **Validation**
-- Corrected P20 CI is pending. Do not treat the new migration, repository, integration test, or orchestrator as validated until the complete GitHub Actions quality and PostgreSQL jobs pass.
+- Corrected full CI run [#86](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52553662484), head `8ab2c6900d1af3ab416a6c360e7665434ecd6471`, completed successfully.
+- Quality job passed dependency installation, lint, typecheck, unit tests, and production build.
+- PostgreSQL job passed container initialization, dependency installation, the complete PostgreSQL integration suite (including migration 0004 and the new audit repository), and container teardown.
+- P20 code and migration are CI-validated in this PR branch; this does not validate a deployed database, identity adapter, institutional policy, or clinical endpoint.
 
 **Next**
-1. Run and fix P20 full CI.
+1. Review P20 PR #28 and merge only after explicit maintainer approval.
 2. Extend orchestration to audit post-membership denials without trusting caller tenant selectors, and define the institution-owned security audit path for unauthenticated/pre-membership failures.
 3. Add list-route pagination orchestration and response envelopes only after durable audit semantics are complete.
 4. Keep all actual route registration and clinical data access blocked until institutional authorization and infrastructure gates are met.
