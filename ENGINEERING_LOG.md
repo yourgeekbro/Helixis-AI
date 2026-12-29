@@ -414,7 +414,9 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - No Next.js route is registered. No live patient data, EHR/HIS integration, chart writes, or autonomous clinical decisions.
 
 **Validation**
-- P22 full GitHub Actions quality and PostgreSQL integration are pending.
+- Full CI run [#88](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52557472768), head `a5152cb9aaa4e3981e1ce4adf44906a59356231a`, passed both jobs: lint, typecheck, unit tests, production build, and PostgreSQL integration.
+- The CI workflow base-branch allow-list was extended to include the stacked P21/P22 branches; this ensures the PR chain receives the same required checks as main-targeted changes.
+- P22 is CI-validated in its current PR branch; PR #30 remains open and unmerged.
 
 
 ### 2026-12-29 — P22 signed-cursor list route orchestration
