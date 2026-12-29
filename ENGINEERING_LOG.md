@@ -762,3 +762,10 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 1. Extend P37 with cross-field semantic checks and additional adversarial tests for copied-forward/history statements, conditional plans, family experiencer, ambiguous attribution and duplicate source passages.
 2. Design deterministic narrative-to-structured reconciliation with explicit provenance links and no source-assertion mutation.
 3. Validate the complete P37 stack in GitHub Actions before marking the milestone complete.
+
+
+**P37 initial CI failure and correction — 2026-12-29**
+- Initial full CI run [#52589584566](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52589584566) failed in both quality and PostgreSQL jobs during TypeScript compilation.
+- Root cause: the optional `quotedText` field belongs to `NarrativeEvidenceLocator`, but validation mistakenly read it from the nested discriminated `location` union. This was a TypeScript contract error, not a PostgreSQL failure.
+- Corrected validation to read `assertion.evidence.quotedText`; no clinical semantics or persistence behavior changed.
+- A fresh complete CI run is required. Do not mark P37 validated until lint, typecheck, unit tests, build and PostgreSQL integration all pass.
