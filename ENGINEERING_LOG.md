@@ -735,3 +735,37 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 1. Obtain a named pilot institution and accountable institutional IAM, infrastructure, database, security, privacy, records-management and clinical-governance owners.
 2. Close the identity-provider, tenant/membership, hosting/region, database, KMS/HSM, audit archive, retention and SLO/RTO/RPO decisions in a superseding ADR/evidence register.
 3. Only then begin P37 discovery/ADR closure and institution-approved non-production integration. Keep the clinical endpoint disabled until every release gate is evidenced and formally approved.
+
+
+### P37 — Narrative clinical assertion model — 2026-12-29
+
+**Implementation on `feat/narrative-clinical-assertion-model`**
+- Added `lib/domain/clinical/narrative-assertion.ts` as a vendor-neutral domain contract for narrative clinical statements.
+- Explicitly models clinical concept/domain, assertion wording, polarity (affirmed/negated/unknown), certainty (certain/possible/conditional/unknown), experiencer, attribution, clinical effective time and precision, source recorded time, source/version/location evidence locator, and extraction provenance.
+- Separates extraction confidence from clinical certainty. Confidence cannot upgrade a statement into a verified fact or evidence proof.
+- Preserves unknown/ambiguous temporal context and missing attribution rather than inferring them.
+- Added deterministic validation with bounded issue codes and fail-closed assertion helper; no input repair or coercion.
+- Added synthetic unit tests for uncertain and negated statements, patient-reported attribution, unknown time, incomplete concept coding, invalid intervals and source locators, missing metadata, and confidence/certainty separation.
+- Added `docs/narrative-clinical-assertion-model.md` with field semantics, invariants, adversarial coverage, relationship to the existing medication model, and explicit non-goals.
+
+**P36 / P46 status correction**
+- P36 PR [#45](https://github.com/yourgeekbro/Helixis-AI/pull/45) is now confirmed closed and merged externally. GitHub Actions run [#52588440807](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52588440807) passed both quality and PostgreSQL integration jobs.
+- Competitive strategy PR [#46](https://github.com/yourgeekbro/Helixis-AI/pull/46) remains open and unmerged. Its GitHub Actions run [#52589014361](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52589014361) completed successfully. Its Vercel check separately failed due to the account/team deployment-rate limit; this is not a GitHub Actions failure.
+- No merge was performed by the assistant.
+
+**Boundaries**
+- P37 currently defines and validates a domain contract only. It does not extract from documents, run an LLM/NLP model, ingest or persist narrative content, map concepts, reconcile with structured medication assertions, or expose an API/UI.
+- No live patient data, EHR/HIS integration, chart writes, autonomous clinical decisions, or clinical endpoint.
+- Institutional authorization and infrastructure release gates remain mandatory before any live clinical source processing.
+
+**Next**
+1. Extend P37 with cross-field semantic checks and additional adversarial tests for copied-forward/history statements, conditional plans, family experiencer, ambiguous attribution and duplicate source passages.
+2. Design deterministic narrative-to-structured reconciliation with explicit provenance links and no source-assertion mutation.
+3. Validate the complete P37 stack in GitHub Actions before marking the milestone complete.
+
+
+**P37 initial CI failure and correction — 2026-12-29**
+- Initial full CI run [#52589584566](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52589584566) failed in both quality and PostgreSQL jobs during TypeScript compilation.
+- Root cause: the optional `quotedText` field belongs to `NarrativeEvidenceLocator`, but validation mistakenly read it from the nested discriminated `location` union. This was a TypeScript contract error, not a PostgreSQL failure.
+- Corrected validation to read `assertion.evidence.quotedText`; no clinical semantics or persistence behavior changed.
+- A fresh complete CI run is required. Do not mark P37 validated until lint, typecheck, unit tests, build and PostgreSQL integration all pass.
