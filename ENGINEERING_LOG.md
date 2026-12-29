@@ -940,3 +940,8 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - Corrected the implementation with an explicit capability === undefined guard that throws the domain denial, allowing control-flow narrowing without relying on a compound never helper expression.
 - Also moved defensive capabilityGrants array/non-empty/member validation ahead of .map() to avoid malformed-input runtime exceptions before the contract can deny safely.
 - Fix commit: 212707b955d3423b6431f0cf71cb4efe9909cb2c. Full CI rerun required; P41 remains unvalidated until both jobs pass.
+
+
+**P41 third CI failure and test correction — 2026-12-30**
+- CI run [#52595453330](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52595453330) passed lint but failed the unit-test stage. The failing case changed the requested connector version and expected PUBLISHER_CERTIFICATION_REQUIRED; the implementation correctly rejects the request earlier as CONNECTOR_IDENTITY_MISMATCH because connector identity is bound to the manifest before certification status is evaluated. This was an incorrect test expectation, not a product-code defect.
+- Updated the test to assert CONNECTOR_IDENTITY_MISMATCH for a connector-version mismatch. Commit: 80ab85171cdf364e1098a7dc55e98f40b9c7aced. Full CI rerun required; no PostgreSQL integration success is inferred from the prior run.
