@@ -73,3 +73,39 @@ test("does not treat UNKNOWN as a contradiction to a determinate status", () => 
   assert.equal(assessment.signals.conflict, false);
   assert.equal(assessment.state, "SUPPORTED");
 });
+
+test("does not call sequential non-overlapping medication statuses a conflict", () => {
+  const historicalStopped = {
+    ...fixtures.syntheticMedicationAssertions[0],
+    id: "assertion-historical-stopped",
+    temporal: {
+      ...fixtures.syntheticMedicationAssertions[0].temporal,
+      effectiveFrom: "2026-01-01T00:00:00.000Z",
+      effectiveTo: "2026-06-01T00:00:00.000Z",
+      recordedAt: "2026-01-01T00:00:00.000Z",
+    },
+  };
+  const currentActive = {
+    ...fixtures.syntheticMedicationAssertions[1],
+    temporal: {
+      ...fixtures.syntheticMedicationAssertions[1].temporal,
+      effectiveFrom: "2026-06-01T00:00:00.000Z",
+      effectiveTo: null,
+    },
+  };
+  const assessment = domain.assessMedicationEvidence(
+    { assertions: [historicalStopped, currentActive], coverage: [fixtures.completeMedicationCoverage] },
+    freshPolicy,
+  );
+  assert.equal(assessment.signals.conflict, false);
+  assert.equal(assessment.state, "SUPPORTED");
+});
+
+test("classifies an empty evidence set as PARTIAL rather than STALE", () => {
+  const assessment = domain.assessMedicationEvidence(
+    { assertions: [], coverage: [fixtures.completeMedicationCoverage] },
+    freshPolicy,
+  );
+  assert.equal(assessment.state, "PARTIAL");
+  assert.equal(assessment.signals.stale, true);
+});
