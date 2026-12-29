@@ -670,3 +670,13 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - Correction: added an approval-record validity gate. Any malformed, duplicate, rejected/expired, future-dated, incomplete, or invalid-expiry approval now prevents readiness computation from accepting the approval set.
 - Strengthened the duplicate-approval regression to assert that the computed decision is `BLOCKED`, not merely that an issue is emitted.
 - Re-running full CI is required. No P30 validation pass is claimed until both GitHub Actions jobs succeed.
+
+
+### P31 — Cryptographic governance verification contract
+
+- Added `lib/server/governance/governance-signature-verifier.ts`: Ed25519 detached-signature verification with deterministic canonical payloads and purpose domain separation for register approvals and evidence attestations.
+- Verification binds the signed payload to a caller-supplied expected payload and institution-supplied trust snapshot; checks unique key ID, signer reference, role and purpose allow-lists, key validity, revocation, timestamp, strict base64url encoding, and signature validity.
+- Added tests using ephemeral Ed25519 keys for valid signatures, canonical ordering, payload mutation/replay, unknown/ambiguous/expired/not-yet-valid/revoked keys, role/purpose denial, and tampering.
+- Added `docs/governance-cryptographic-verification.md` documenting required approval and evidence-attestation claims, trust-root responsibilities, cryptographic profile, and limits.
+- No signing UI, key provisioning service, trust registry persistence, external identity integration, production route, or institutional authorization is implemented. Trust configuration remains an injected institutional dependency; no live clinical endpoint, patient data, EHR/HIS integration, or chart-writing capability.
+- P31 validation pending. Do not mark complete until full GitHub Actions quality and PostgreSQL jobs pass.
