@@ -205,7 +205,8 @@ test(
       if (appPool) await appPool.end();
       await admin.query("DROP TABLE IF EXISTS helixis_review_decisions CASCADE");
       await admin.query("DROP FUNCTION IF EXISTS helixis_reject_review_decision_mutation() CASCADE");
-      await admin.query(`DROP OWNED BY ${role}`);\n      await admin.query(`DROP ROLE IF EXISTS ${role}`);
+      await admin.query(`DROP OWNED BY ${role}`);
+      await admin.query(`DROP ROLE IF EXISTS ${role}`);
       await admin.end();
     }
   },
