@@ -25,13 +25,13 @@ export class PostgresClaimProofAuditRepository {
       const inserted = await transaction.query<{ request_id: string }>(
         `INSERT INTO helixis_clinical_access_audit
           (tenant_id, request_id, actor_issuer, actor_subject, action, outcome,
-           reason, occurred_at, event_fingerprint, event_data)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::jsonb)
+           reason, occurred_at, event_fingerprint, schema_version, event_type)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
          ON CONFLICT DO NOTHING
          RETURNING request_id`,
         [event.tenantId, event.requestId, event.actor.issuer, event.actor.subject,
           event.action, event.outcome, event.reason ?? null, event.occurredAt,
-          fingerprint, JSON.stringify(event)],
+          fingerprint, event.schemaVersion, event.eventType],
       );
       if (inserted.rows.length === 1) return "APPENDED";
       const existing = await transaction.query<{ event_fingerprint: string }>(
