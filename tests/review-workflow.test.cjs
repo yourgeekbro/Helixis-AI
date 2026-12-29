@@ -2,12 +2,12 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { recordClinicianReview } = require("../.test-dist/lib/domain/clinical/review-workflow.js");
 const { reconcileMedicationEvidence } = require("../.test-dist/lib/domain/clinical/reconciliation.js");
-const { medicationAssertions, coverageRecords } = require("../.test-dist/lib/domain/clinical/fixtures/medication.js");
+const { syntheticMedicationAssertions, completeMedicationCoverage } = require("../.test-dist/lib/domain/clinical/fixtures/medication-evidence.js");
 
 function setup() {
   const result = reconcileMedicationEvidence({
-    assertions: medicationAssertions,
-    coverage: coverageRecords,
+    assertions: syntheticMedicationAssertions,
+    coverage: [completeMedicationCoverage],
     policy: { asOf: "2026-12-29T12:00:00.000Z", staleAfterMs: 86400000 * 30 },
   });
   const group = result.groups[0];
