@@ -127,7 +127,8 @@
           "dueDate",
           "evidenceRefs",
           "lastVerifiedAt",
-          "notes"
+          "notes",
+          "evidenceExpiresAt"
         ],
         "properties": {
           "gateId": {
@@ -198,6 +199,13 @@
           "notes": {
             "type": "string",
             "maxLength": 2000
+          },
+          "evidenceExpiresAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
           }
         }
       }
