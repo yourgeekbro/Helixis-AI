@@ -17,7 +17,6 @@ export interface CoverageRequirement {
 
 export interface MedicationStatusClaim {
   id: string;
-  statement: string;
   medication: MedicationIdentity;
   expectedStatus: Exclude<MedicationStatusAssertion, "UNKNOWN">;
   /** Clinical time at which the statement is intended to apply. */
@@ -113,7 +112,6 @@ export function proveMedicationStatusClaim(args: {
   const evaluatedAt = Date.parse(policy.evaluatedAt);
   const claimIssues: string[] = [];
   if (!claim.id.trim()) claimIssues.push("Claim id is required.");
-  if (!claim.statement.trim()) claimIssues.push("Claim statement is required.");
   if (!validDate(claim.asOf)) claimIssues.push("Claim asOf must be a valid date-time.");
   if (claim.evidenceAssertionIds.length === 0) claimIssues.push("Claim must cite at least one evidence assertion.");
   if (new Set(claim.evidenceAssertionIds).size !== claim.evidenceAssertionIds.length) {
@@ -299,7 +297,7 @@ export function proveMedicationStatusClaim(args: {
 
   return {
     claimId: claim.id,
-    statement: claim.statement,
+    statement: "The supplied source evidence records " + claim.medication.display + " as " + claim.expectedStatus.toLocaleLowerCase("en-US").replace("_", " ") + " at " + claim.asOf + ".",
     status,
     evaluatedAt: policy.evaluatedAt,
     checks,
