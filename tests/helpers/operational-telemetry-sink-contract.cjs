@@ -71,6 +71,19 @@ function runOperationalTelemetrySinkContract({
     assert.deepEqual(snapshot(), [before]);
   });
 
+
+  test("queue inspection returns a snapshot rather than mutable internal storage", () => {
+    const { sink, snapshot } = createSink({ capacity });
+    const event = createEvent(4);
+    assert.equal(sink.emit(event), "ACCEPTED");
+
+    const exposed = snapshot();
+    exposed.length = 0;
+    exposed.push(createEvent(5));
+
+    assert.deepEqual(snapshot(), [event]);
+  });
+
   test("preserves accepted events and queue bounds across repeated overflow", () => {
     const { sink, snapshot } = createSink({ capacity });
     const accepted = Array.from({ length: capacity }, (_, index) => createEvent(index + 2));
