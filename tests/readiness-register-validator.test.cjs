@@ -87,3 +87,19 @@ test("duplicate approvals and malformed input fail closed", () => {
   assert.ok(result.issues.some(issue => issue.code === "APPROVAL_DUPLICATE"));
   assert.equal(validateReadinessRegister(null, now).computedDecision, "BLOCKED");
 });
+
+test("internal approvals and passed gates yield review-ready without institutional authority approval", () => {
+  const value = readyRegister();
+  value.approvals = value.approvals.filter(a => a.role !== "INSTITUTIONAL_AUTHORITY").map(a => a.role === "INSTITUTIONAL_AUTHORITY" ? a : a);
+  const authority = value.approvals.find(a => a.role === "INSTITUTIONAL_AUTHORITY");
+  assert.ok(authority);
+  authority.status = "PENDING";
+  authority.approverRef = null;
+  authority.approvedAt = null;
+  authority.scope = "";
+  value.decision = "READY_FOR_INSTITUTIONAL_REVIEW";
+  const result = validateReadinessRegister(value, now);
+  assert.equal(result.computedDecision, "READY_FOR_INSTITUTIONAL_REVIEW");
+  assert.equal(result.consistent, true);
+  assert.deepEqual(result.issues, []);
+});
