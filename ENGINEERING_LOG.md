@@ -859,3 +859,20 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 
 **Next engineering step**
 - Review and specify a typed server-side evidence repository contract, preserving transaction-local tenant scoping and opaque subject references. Keep source content out of persistence; do not add live data connectors or patient identity mapping.
+
+
+### 2026-12-29 — P13 typed evidence repository adapter
+
+**Changes**
+- Added `PostgresMedicationEvidenceRepository` with atomic source/assertion/coverage append and tenant/subject-scoped read operations.
+- The adapter sets transaction-local tenant context, uses explicit tenant/subject predicates, and validates assertion/coverage references before opening a transaction.
+- Deliberately excludes `MedicationAssertion.sourceText` from persistence and read reconstruction; P12 stores metadata only.
+- Added unit tests for tenant scoping, invalid reference rejection, coverage validation, raw-text exclusion, and database-row mapping.
+- Added `docs/typed-clinical-evidence-repository.md` with deployment requirements and limitations.
+
+**Limitations**
+- Driver-neutral adapter only; no PostgreSQL driver, pool, migration runner, secrets, tenant-membership mapping, or opaque subject-reference resolver is configured.
+- No live patient data or EHR/HIS connector. Do not use for production clinical records until identity, encryption, retention, access, and operational controls are reviewed.
+
+**Validation**
+- CI is required for this milestone; record results after all quality and PostgreSQL jobs finish.
