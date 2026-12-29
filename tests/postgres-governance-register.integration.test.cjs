@@ -49,7 +49,7 @@ test("PostgreSQL governance register versions enforce tenant RLS, idempotency, s
     assert.equal(await repository.get({ tenantId: "tenant-b", registerId: "register-a", version: 1 }), null);
     assert.deepEqual(await repository.list({ tenantId: "tenant-b", registerId: "register-a" }), []);
     await assert.rejects(() => repository.append({ tenantId: "tenant-a", registerId: "register-a",
-      version: 3, previousVersion: 1, idempotencyKey: "request-00000003", actor, snapshot: snap(3) }), /foreign key|violates/i);
+      version: 3, previousVersion: 1, idempotencyKey: "request-00000003", actor, snapshot: snap(3) }), /sequential/i);
     await assert.rejects(() => repository.append({ tenantId: "tenant-a", registerId: "register-a",
       version: 2, previousVersion: 1, idempotencyKey: "request-00000004", actor, snapshot: snap(2) }), /conflict|idempotency/i);
     const client = await appPool.connect();
