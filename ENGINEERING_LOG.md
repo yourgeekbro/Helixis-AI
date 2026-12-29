@@ -507,3 +507,34 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - PR [#33](https://github.com/yourgeekbro/Helixis-AI/pull/33) remains open and unmerged for maintainer review. No merge action was taken by the assistant.
 - Vercel reported the account/team deployment-rate limit separately from GitHub Actions. No successful deployment is claimed by this validation.
 - P25 is CI-validated as a contract-only change. It does not validate an operational queue/exporter, institution-approved telemetry service, production route, or clinical endpoint.
+
+
+### 2026-12-29 — P25 merge confirmation and P26 operational telemetry sink conformance
+
+**P25 final repository state**
+- PR [#33](https://github.com/yourgeekbro/Helixis-AI/pull/33) was subsequently merged externally to `main` at `12ecdb2626559791bba5d8f788263796ecf04610`.
+- Full CI on the final P25 documentation-updated head passed in run [#103](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52563631856), including lint, typecheck, unit tests, production build, and PostgreSQL integration. This supersedes the earlier P25 note that PR #33 remained open.
+
+**P26 goal**
+- Establish a reusable conformance suite for institution-specific `OperationalTelemetrySink` implementations, especially bounded capacity, synchronous admission, deterministic overflow behavior, and caller-event immutability.
+
+**Changes on `test/operational-telemetry-sink-conformance`**
+- Added `tests/helpers/operational-telemetry-sink-contract.cjs`, a reusable suite parameterized by adapter factory, immutable event factory, and test capacity.
+- The suite requires `ACCEPTED` until capacity is full, then `DROPPED` for new events; verifies that accepted events are not evicted or overwritten; verifies queue bounds across repeated overflow; rejects Promise/thenable-style admission; and checks accepted/dropped input event immutability.
+- Added `tests/fixtures/in-memory-operational-telemetry-sink.cjs`, a synthetic bounded FIFO fixture with validated capacity. It exists only to execute the conformance harness.
+- Added `tests/operational-telemetry-sink-contract.test.cjs` and `docs/operational-telemetry-sink-conformance.md`.
+- Documented backend-specific acceptance evidence still required for peak-load latency, queue memory bounds, concurrent producers, exporter stalls/restarts/shutdown, transport protection, access controls, retention, and incident response.
+
+**Safety and limitations**
+- The conformance harness checks the synchronous interface and deterministic queue semantics; it does not prove low latency under real contention or production non-blocking performance.
+- The in-memory queue is test-only. No production queue, exporter, network call, monitoring backend, dashboard, alert, route integration, or clinical endpoint is implemented.
+- `ACCEPTED` is local queue admission only, not downstream durable delivery and never a substitute for clinical audit acknowledgement.
+- No live patient data, EHR/HIS integration, chart writes, or autonomous clinical decisions.
+
+**Validation**
+- P26 full CI validation pending. Do not mark the milestone complete until lint, typecheck, unit tests, production build, and PostgreSQL integration all pass.
+
+**Next**
+1. Run full CI and resolve concrete failures.
+2. An institution-specific queue/exporter may be implemented only after the backend, operational owner, service objectives, privacy classification, access controls, and retention policy are approved.
+3. Continue to block route registration pending institutional identity, membership, subject access, durable audit, protected telemetry, deployment, and authorization gates.
