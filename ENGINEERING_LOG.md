@@ -482,3 +482,17 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 1. Run full CI and correct only concrete failures.
 2. After validation, define a separate institution-specific telemetry adapter acceptance suite only if an approved backend and operations owner are available.
 3. Keep route registration blocked until institutional identity, membership, subject access, durable audit, protected telemetry, deployment, and authorization gates are met.
+
+
+### P25 CI correction — 2026-12-29
+
+**Initial failure**
+- GitHub Actions run [#100](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52563122368): lint and application typecheck passed, but the unit-test TypeScript compilation failed because the repository's configured TypeScript library target does not include `Object.hasOwn` (TS2550).
+- The failure was a library-target compatibility issue in the new contract; no test assertion or runtime behavior had failed.
+
+**Correction**
+- Replaced the three `Object.hasOwn` calls with `Object.prototype.hasOwnProperty.call`, retaining exact own-property semantics without changing the TypeScript target.
+- Fix committed on this branch at `787f64c7cc155f7a09a8368e6c09b9913a00f73c`.
+
+**Validation**
+- The corrected head requires a new full GitHub Actions run. P25 remains validation-pending until lint, typecheck, all unit tests, production build, and PostgreSQL integration pass.
