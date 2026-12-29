@@ -724,3 +724,11 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - Restored the complete integration fixture and isolated each permission-denial assertion in its own transaction with guaranteed rollback. The approval event schema and repository were not changed by this test correction.
 - Added explicit approval scope to signed APPROVED events and required it before accepting approval lifecycle state.
 - Re-run full CI on the corrected head; P33 remains unvalidated until both jobs pass.
+
+
+### P32 stored snapshot integrity verification — 2026-12-29
+
+- Hardened canonical JSON serialization against prototype-sensitive keys and locale-dependent key ordering.
+- The version repository now recomputes SHA-256 from every stored snapshot returned by append/get/list and rejects a mismatch rather than returning a silently altered register snapshot.
+- Added a regression test that mutates a stored snapshot in the fake database and confirms reads fail closed on digest mismatch.
+- Full cumulative CI is required after this integrity check was added.
