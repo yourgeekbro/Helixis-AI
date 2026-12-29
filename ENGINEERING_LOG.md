@@ -726,3 +726,14 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - Ledger payload is restricted to governance metadata; no clinical content, patient selectors, evidence contents, or raw exceptions.
 - Full history verification is bounded at 10,000 events; larger histories require a checkpointed segment-verification extension before production use. Hash chaining without an externally protected checkpoint does not protect against full-chain rewrite.
 - No production checkpoint scheduler, external WORM/SIEM, trust service, route, live patient data, EHR/HIS integration, chart writes, or clinical endpoint. P34 CI pending.
+
+
+### P35 — Institutional governance review workflow orchestration
+
+- Added framework-neutral `InstitutionalGovernanceReviewWorkflow` composing P29 semantic validation, P31 Ed25519 signature verification, P32 immutable register versions, P33 signed approval lifecycle, and P34 hash-chained audit.
+- Register publication requires injected authorization, strict schema validation, an initially unapproved approval set, and a computed BLOCKED state before immutable append.
+- Approval recording requires injected capability authorization, verified actor-reference binding, an existing immutable register version, role-authorized signed lifecycle event, durable append, and metadata-only audit append.
+- Evaluation derives all six approval states from signed event histories rather than trusting JSON approval status fields, computes readiness, and audits the decision before returning.
+- Audit persistence failure fails closed. Retries must reuse the same idempotency key because the underlying operation may already have committed.
+- Added synthetic workflow tests and docs. The workflow is not a route or deployed service; identity, membership, strict JSON Schema validation, trust-key registry, database pool, migration runner, and institutional operational controls remain injected external dependencies.
+- No live clinical endpoint, patient data, EHR/HIS integration, chart writes, or autonomous clinical decisions. P35 CI pending.
