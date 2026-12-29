@@ -342,3 +342,45 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 **Validation**
 - Fix committed on `feat/claim-proof-http-contracts` at `718626b65f5f334a0e3ab4e14a304fd76d786966`.
 - Awaiting the updated GitHub Actions run; do not mark P19 validated until all required jobs pass.
+
+
+### 2026-12-29 — P19 full CI verification and P20 durable audit foundation
+
+**P19 final state**
+- GitHub Actions run [#79](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52551789590) completed successfully after the lint correction.
+- Both required jobs passed: lint, typecheck, unit tests, production build, and PostgreSQL repository integration.
+- GitHub reports PR [#27](https://github.com/yourgeekbro/Helixis-AI/pull/27) merged to `main` at `d0727b7bf637a18288e63d2dfec5389eb8977f1c`. This is repository state; no merge action is attributed to this work.
+- This entry supersedes the earlier P19 pending-validation notes above.
+
+**P20 goal**
+- Persist the P19 metadata-only clinical claim-proof read audit event and establish a fail-closed orchestration boundary before creating any framework route.
+
+**Changes on `feat/durable-clinical-audit-foundation`**
+- Added migration `db/migrations/0004_clinical_access_audit.sql`: tenant-scoped audit records, request-level uniqueness, payload constraints, forced RLS, and append-only mutation trigger.
+- Added `PostgresClaimProofAuditRepository`: transaction-local tenant context, SHA-256 event fingerprint, idempotent retry for identical request events, and rejection of request-ID reuse with different event content. The adapter accepts only the P19 metadata event shape and exposes append only.
+- Added unit and PostgreSQL integration tests for payload validation, idempotency, tenant isolation, and mutation denial using a temporary restricted runtime role and synthetic events.
+- Added `ClaimProofRouteOrchestrator`, a framework-neutral GET orchestration prototype. It requires an injected trusted identity resolver, delegates authorization/read to the existing read service, awaits durable audit acknowledgement before returning the DTO, sets `Cache-Control: no-store`, and returns a generic 500 without clinical content if audit persistence fails.
+- Added `docs/durable-clinical-audit-foundation.md` documenting semantics, limitations, and route release gates.
+
+**Safety and operational limits**
+- No Next.js route is registered or exposed. The orchestrator is not connected to a real authentication adapter, authoritative membership/subject repositories, managed database pool, secrets, migration runner, rate limiter, or protected telemetry.
+- The initial route prototype writes tenant audit events only for successful authorized reads. Denials that lack a resolved trusted tenant are not inserted into the tenant clinical audit table. A separate institution-approved security audit channel and post-membership denial audit flow remain required.
+- Durable PostgreSQL commit is not an external SIEM/WORM/backup/retention guarantee. Institutional policy and operational ownership are required.
+- Synthetic test events only; no live patient data, EHR/HIS integration, chart writes, or autonomous clinical decisions.
+
+**Initial CI failure and correction**
+- Run [#81](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52552777225): lint, typecheck, unit tests, and production build passed. PostgreSQL integration failed while applying migration 0004 with SQLSTATE 22P02 (`invalid input syntax for type json`), before the new audit persistence assertions ran.
+- Replaced the JSONB subtraction-based unknown-key check in the migration with explicit JSON object-shape cardinality and actor-field checks. The repository independently validates the exact allowed top-level and actor keys before persistence.
+- This is a migration/test correction only; the rerun is required before claiming PostgreSQL validation.
+
+**Validation**
+- Corrected full CI run [#86](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52553662484), head `8ab2c6900d1af3ab416a6c360e7665434ecd6471`, completed successfully.
+- Quality job passed dependency installation, lint, typecheck, unit tests, and production build.
+- PostgreSQL job passed container initialization, dependency installation, the complete PostgreSQL integration suite (including migration 0004 and the new audit repository), and container teardown.
+- P20 code and migration are CI-validated in this PR branch; this does not validate a deployed database, identity adapter, institutional policy, or clinical endpoint.
+
+**Next**
+1. Review P20 PR #28 and merge only after explicit maintainer approval.
+2. Extend orchestration to audit post-membership denials without trusting caller tenant selectors, and define the institution-owned security audit path for unauthenticated/pre-membership failures.
+3. Add list-route pagination orchestration and response envelopes only after durable audit semantics are complete.
+4. Keep all actual route registration and clinical data access blocked until institutional authorization and infrastructure gates are met.
