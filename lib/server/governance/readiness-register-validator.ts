@@ -83,12 +83,15 @@ export function validateReadinessRegister(
   }
 
   const approvals = new Map<string, Record<string, unknown>>();
+  let approvalRecordsValid = true;
   for (const [index, raw] of input.approvals.entries()) {
     if (!isObject(raw) || typeof raw.role !== "string") {
+      approvalRecordsValid = false;
       add("APPROVAL_INVALID", `approvals[${index}]`, "Approval entry or role is invalid.");
       continue;
     }
     if (approvals.has(raw.role)) {
+      approvalRecordsValid = false;
       add("APPROVAL_DUPLICATE", `approvals[${index}].role`, "Approval roles must be unique.");
       continue;
     }
@@ -97,21 +100,26 @@ export function validateReadinessRegister(
       if (typeof raw.approverRef !== "string" || raw.approverRef.trim() === "" ||
           !isValidTimestamp(raw.approvedAt) ||
           typeof raw.scope !== "string" || raw.scope.trim() === "") {
+      approvalRecordsValid = false;
         add("APPROVAL_EVIDENCE_INCOMPLETE", "approvals[" + index + "]", "Approved entries require approver reference, valid timestamp, and scope.");
       } else {
         if (Date.parse(raw.approvedAt) > now.getTime()) {
+      approvalRecordsValid = false;
           add("APPROVAL_TIMESTAMP_FUTURE", "approvals[" + index + "].approvedAt", "Approval timestamp cannot be in the future.");
         }
         if (raw.approvalExpiresAt !== null && raw.approvalExpiresAt !== undefined &&
             (!isValidTimestamp(raw.approvalExpiresAt) || Date.parse(raw.approvalExpiresAt) <= now.getTime() || Date.parse(raw.approvalExpiresAt) <= Date.parse(raw.approvedAt))) {
+      approvalRecordsValid = false;
           add("APPROVAL_EXPIRED_OR_INVALID", "approvals[" + index + "].approvalExpiresAt", "Approval expiry must be valid, after approval, and later than the current time.");
         }
       }
     }
     if (raw.status === "EXPIRED" || raw.status === "REJECTED") {
+      approvalRecordsValid = false;
       add("APPROVAL_NOT_ACCEPTABLE", `approvals[${index}].status`, "Rejected or expired approval cannot satisfy readiness.");
     }
     if (!["NOT_REQUESTED", "PENDING", "APPROVED", "REJECTED", "EXPIRED"].includes(String(raw.status))) {
+      approvalRecordsValid = false;
       add("APPROVAL_STATUS_INVALID", `approvals[${index}].status`, "Approval status is invalid.");
     }
   }
@@ -219,8 +227,8 @@ export function validateReadinessRegister(
     }
   }
 
-  const requiredApprovalsPass = REQUIRED_APPROVALS.every(role => approvals.get(role)?.status === "APPROVED");
-  const allApprovalsPass = ALL_APPROVALS.every(role => approvals.get(role)?.status === "APPROVED");
+  const requiredApprovalsPass = approvalRecordsValid && REQUIRED_APPROVALS.every(role => approvals.get(role)?.status === "APPROVED");
+  const allApprovalsPass = approvalRecordsValid && ALL_APPROVALS.every(role => approvals.get(role)?.status === "APPROVED");
   let computedDecision: ReadinessDecision = "BLOCKED";
   if (mandatoryGatesPass && requiredApprovalsPass && !criticalRiskOpen) {
     const openNonCriticalRisks = input.openRisks.some(raw =>
