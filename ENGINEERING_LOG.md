@@ -898,7 +898,7 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - Synthetic metadata only. No production connector is certified by this code change.
 
 **Validation**
-- P40 GitHub Actions validation is pending. Record the completed quality and PostgreSQL job results before marking the milestone validated.
+- Initial P40 run [#52592922873](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52592922873): lint and typecheck passed; PostgreSQL integration passed; unit tests found one incorrect test expectation. A valid REJECTED certification decision with an empty certified-capability set is intentionally accepted as a recorded rejection, but the test incorrectly expected an exception. Corrected the test to assert the REJECTED status and empty capability set. Full rerun pending.
 
 **Next**
 1. Complete P40 CI and address any failures with adversarial tests and log updates.
