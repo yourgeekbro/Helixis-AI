@@ -2,6 +2,7 @@ import type { VerifiedIdentity } from "./contracts";
 import type {
   OrganizationMembership, OrganizationRole, Permission,
 } from "../../domain/identity/identity-model";
+import { validateRolePermissions } from "../../domain/identity/identity-model";
 
 export interface OrganizationMembershipRepository {
   findMembership(input: { issuer: string; subject: string; tenantId: string }): Promise<{

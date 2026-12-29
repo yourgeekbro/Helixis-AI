@@ -1128,3 +1128,8 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - Corrected both modules to contain real line breaks; account service now exposes provider-delegated MFA challenge completion and session validation checks the verified principal timestamps.
 - Hardened invitation repository contracts: invitation creation must atomically re-resolve the inviter and reject non-delegable role grants; acceptance binds the verified email plus issuer and subject inside the one-time consume transaction. The raw invitation token is never persisted.
 - Full CI rerun required.
+
+ 
+#### P47–P54 typecheck correction — 2026-12-30
+- Corrected run [#52605081912](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52605081912) passed lint, then typecheck found a missing runtime import for the strict role-permission allow-list validator in `organization-access.ts`.
+- Added the explicit value import. The PostgreSQL integration job was still running at the time of this entry; full CI rerun required.
