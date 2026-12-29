@@ -7,7 +7,7 @@ Expose persisted claim-proof snapshots to application services without rerunning
 - Adds `PostgresClaimProofReadRepository` with scoped `get` and `list` operations.
 - Every operation sets `helixis.tenant_id` transaction-locally and constrains reads by tenant plus opaque subject reference.
 - Returns the stored claim/proof JSON snapshots, indexed status/timestamps, and relational assertion IDs.
-- List results are newest-first, use a bounded limit (1–100), and accept a composite cursor containing both `evaluatedAt` and `proofId`. The exclusive comparison uses the same `(evaluated_at, proof_id)` tuple as the descending sort, so records sharing a timestamp are not skipped between pages.
+- List results are newest-first, use a bounded public page size (1–100), with one internal lookahead row (repository ceiling 101) so the service can determine whether a next page exists without emitting a phantom cursor, and accept a composite cursor containing both `evaluatedAt` and `proofId`. The exclusive comparison uses the same `(evaluated_at, proof_id)` tuple as the descending sort, so records sharing a timestamp are not skipped between pages.
 - Validates that snapshot IDs/status and relational evidence references agree with indexed database fields. Inconsistency fails closed; it is not silently repaired.
 
 ## Invariants
