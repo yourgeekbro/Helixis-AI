@@ -45,7 +45,7 @@ test("claim proof repository rejects missing or cross-subject evidence before in
     async transaction(work) {
       return work({ async query(sql) {
         if (sql.includes("SELECT assertion_id")) return { rows: [] };
-        inserts++;
+        if (sql.includes("INSERT INTO")) inserts++;
         return { rows: [] };
       } });
     },
