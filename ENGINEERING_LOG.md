@@ -686,3 +686,36 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - P10 branch: `docs/authentication-threat-model`, based on `feat/identity-tenant-authorization-contract`.
 - Opened [PR #12 — Authentication threat model and provider decision record](https://github.com/yourgeekbro/Helixis-AI/pull/12), targeting `feat/identity-tenant-authorization-contract`.
 - No Actions run was visible at the time of this update; verify PR checks after GitHub schedules them.
+
+
+### 2026-12-29 — P11 vendor-neutral OIDC integration seam
+
+**Goal**
+- Make safe implementation progress on authentication without selecting an identity provider or inventing institutional membership policy.
+
+**Changes on `feat/oidc-integration-seam`**
+- Added `lib/server/auth/oidc-contracts.ts` with OIDC deployment configuration, server-side authorization transaction/store interfaces, an authentication-adapter interface, and a configuration-shape validator.
+- Added `tests/oidc-contracts.test.cjs` for HTTPS endpoint constraints, required OIDC scope, explicit asymmetric algorithm allowlist, malformed scope rejection, authentication-age validation, and URL credential/fragment rejection.
+- Added `docs/oidc-integration-seam.md` with the future adapter's protocol obligations: Authorization Code + PKCE, one-time state/nonce transaction consumption, issuer/audience/signature/time/nonce/assurance validation, JWKS rotation, secret minimization, and fail-closed behavior.
+- No provider SDK, OIDC discovery, token exchange, JWT/JWKS verification, callback route, login UI, session cookie, transaction-store implementation, or membership directory was added.
+
+**Validation**
+- P10 CI run [#39](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52499552754) passed both jobs: lint/typecheck/unit tests/production build and PostgreSQL repository integration.
+- P11 CI has not yet been observed; validation is pending GitHub Actions.
+- No local test/build is claimed.
+
+**Security boundaries and limitations**
+- Configuration validation checks shape only; it does not authenticate users or validate an issuer/token.
+- The OIDC interfaces are contracts only. A future implementation must use vetted protocol libraries and independently tested transaction storage and session management.
+- Institutional IdP, authoritative membership source, MFA/assurance, session policy, deployment topology, and operational ownership remain undecided.
+- No live patient data, EHR/HIS integration, chart write, medical advice, or autonomous clinical decision logic added.
+
+**Next**
+1. Run P11 CI and resolve any lint, type, unit, build, or PostgreSQL integration failures.
+2. Obtain the pilot institution's identity provider and membership-source decisions; then implement a concrete adapter using a maintained OIDC library and protocol-level integration tests.
+3. Implement server-managed session lifecycle and authoritative membership resolution before exposing any protected review API.
+4. Revisit the OIDC configuration policy with institutional security, including any strictly isolated local-development exception.
+
+**Pull request**
+- P11 branch: `feat/oidc-integration-seam`, based on `docs/authentication-threat-model`.
+- PR link and CI run will be appended after creation and validation.
