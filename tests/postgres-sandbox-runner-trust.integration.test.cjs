@@ -36,7 +36,7 @@ test("PostgreSQL trusted runner registry and nonce store are append-only, idempo
   assert.equal(await repo.registerKey(registration),"APPENDED");
   assert.equal(await repo.registerKey(registration),"ALREADY_RECORDED");
   assert.equal((await repo.listTrustedKeys()).length,1);
-  const other={...key,keyId:"key-v2",publicKeyPem:generateKeyPairSync("ed25519").publicKey.export({type:"spki",format:"pem"}).toString()};
+  const other={...key,publicKeyPem:generateKeyPairSync("ed25519").publicKey.export({type:"spki",format:"pem"}).toString()};
   await assert.rejects(()=>repo.registerKey({...registration,key:other}),/TRUST_KEY/);
   assert.equal(await repo.consume({issuer:key.issuer,keyId:key.keyId,nonce:"abcdefghijklmnopqrstuv",
    expiresAt:"2026-12-30T08:10:00.000Z",executionId:"exec-a"}),"CONSUMED");
