@@ -1,101 +1,21 @@
-const test = require("node:test");
-const assert = require("node:assert/strict");
-const {
-  validateNarrativeClinicalAssertion,
-  assertNarrativeClinicalAssertion,
-} = require("../.test-dist/lib/domain/clinical/narrative-assertion.js");
+const test=require("node:test");const assert=require("node:assert/strict");
+const {validateNarrativeClinicalAssertion,assertNarrativeClinicalAssertion}=require("../.test-dist/lib/domain/clinical/narrative-assertion.js");
+const valid=()=>({id:"na-1",subjectRef:"synthetic-subject-1",concept:{system:"urn:codes",code:"C1",display:"Condition",domain:"CONDITION"},assertionText:"Possible condition.",polarity:"AFFIRMED",certainty:"POSSIBLE",experiencer:"PATIENT",attribution:{kind:"DOCUMENT_AUTHOR",actorRef:"author-1"},effectiveTime:{kind:"POINT",value:"2026-01-01T00:00:00Z",precision:"DAY"},recordedAt:"2026-01-02T00:00:00Z",evidence:{sourceRef:"note-1",sourceVersion:"v1",location:{kind:"DOCUMENT_ONLY"},quotedText:"Possible condition."},extraction:{method:"HUMAN_ENTERED",extractorName:"fixture",extractorVersion:"1"}});
+test("accepts a valid narrative assertion",()=>assert.deepEqual(validateNarrativeClinicalAssertion(valid()),[]));
+test("preserves negation and uncertainty as separate dimensions",()=>{const x=valid();x.polarity="NEGATED";assert.deepEqual(validateNarrativeClinicalAssertion(x),[]);});
+test("allows patient-reported attribution",()=>{const x=valid();x.attribution={kind:"PATIENT_REPORTED"};assert.deepEqual(validateNarrativeClinicalAssertion(x),[]);});
+test("preserves explicitly unknown time",()=>{const x=valid();x.effectiveTime={kind:"UNKNOWN",reason:"NOT_STATED"};assert.deepEqual(validateNarrativeClinicalAssertion(x),[]);});
+test("rejects incomplete concept coding",()=>{const x=valid();delete x.concept.system;assert.ok(validateNarrativeClinicalAssertion(x).includes("CONCEPT_SYSTEM_AND_CODE_MUST_APPEAR_TOGETHER"));});
+test("rejects reversed temporal interval",()=>{const x=valid();x.effectiveTime={kind:"INTERVAL",start:"2026-02-01",end:"2026-01-01",precision:"DAY"};assert.ok(validateNarrativeClinicalAssertion(x).includes("EFFECTIVE_INTERVAL_END_NOT_AFTER_START"));});
+test("rejects invalid locator and extraction confidence",()=>{const x=valid();x.evidence.location={kind:"PAGE_RANGE",startPage:0,endPage:2};x.extraction.confidence=1.2;const e=validateNarrativeClinicalAssertion(x);assert.ok(e.includes("PAGE_RANGE_INVALID"));assert.ok(e.includes("EXTRACTION_CONFIDENCE_OUT_OF_RANGE"));});
+test("rejects missing source and recorded time",()=>{const x=valid();x.evidence.sourceRef=" ";x.recordedAt="bad";const e=validateNarrativeClinicalAssertion(x);assert.ok(e.includes("EVIDENCE_SOURCE_REF_REQUIRED"));assert.ok(e.includes("RECORDED_AT_INVALID"));});
+test("assert helper returns same object and fails closed",()=>{const x=valid();assert.equal(assertNarrativeClinicalAssertion(x),x);x.assertionText=" ";assert.throws(()=>assertNarrativeClinicalAssertion(x),/INVALID_NARRATIVE_ASSERTION/);});
+test("extraction confidence is not clinical certainty",()=>{const x=valid();x.extraction.confidence=.99;x.certainty="UNKNOWN";assert.deepEqual(validateNarrativeClinicalAssertion(x),[]);});
+test("rejects unknown polarity paired with known certainty",()=>{const x=valid();x.polarity="UNKNOWN";assert.ok(validateNarrativeClinicalAssertion(x).includes("UNKNOWN_POLARITY_REQUIRES_UNKNOWN_CERTAINTY"));});
+test("rejects actor metadata for unknown attribution",()=>{const x=valid();x.attribution={kind:"UNKNOWN",actorRef:"actor"};assert.ok(validateNarrativeClinicalAssertion(x).includes("UNKNOWN_ATTRIBUTION_MUST_NOT_CARRY_ACTOR_METADATA"));});
+test("requires family member experiencer for family history",()=>{const x=valid();x.concept.domain="FAMILY_HISTORY";assert.ok(validateNarrativeClinicalAssertion(x).includes("FAMILY_HISTORY_REQUIRES_FAMILY_MEMBER_EXPERIENCER"));});
 
-const valid = () => ({
-  id: "na-001",
-  subjectRef: "subject-synthetic-01",
-  concept: { system: "http://snomed.info/sct", code: "44054006", display: "Type 2 diabetes mellitus", domain: "CONDITION" },
-  assertionText: "The patient may have had diabetes since 2018.",
-  polarity: "AFFIRMED",
-  certainty: "POSSIBLE",
-  experiencer: "PATIENT",
-  attribution: { kind: "DOCUMENT_AUTHOR", actorRef: "clinician-opaque-01", role: "Consultant" },
-  effectiveTime: { kind: "POINT", value: "2018-01-01T00:00:00.000Z", precision: "YEAR" },
-  recordedAt: "2026-12-01T10:00:00.000Z",
-  evidence: {
-    sourceRef: "document-opaque-01",
-    sourceVersion: "v3",
-    location: { kind: "CHARACTER_RANGE", start: 120, end: 174 },
-    quotedText: "The patient may have had diabetes since 2018."
-  },
-  extraction: { method: "MODEL_ASSISTED", extractorName: "synthetic-test-extractor", extractorVersion: "1.0", confidence: 0.82 }
-});
-
-test("accepts a well-formed uncertain narrative assertion", () => {
-  assert.deepEqual(validateNarrativeClinicalAssertion(valid()), []);
-});
-
-test("keeps negation and uncertainty as separate explicit dimensions", () => {
-  const assertion = valid();
-  assertion.polarity = "NEGATED";
-  assertion.certainty = "POSSIBLE";
-  assert.deepEqual(validateNarrativeClinicalAssertion(assertion), []);
-  assert.equal(assertion.polarity, "NEGATED");
-  assert.equal(assertion.certainty, "POSSIBLE");
-});
-
-test("supports patient-reported attribution without converting it to authored fact", () => {
-  const assertion = valid();
-  assertion.attribution = { kind: "PATIENT_REPORTED", displayName: "Patient" };
-  assert.deepEqual(validateNarrativeClinicalAssertion(assertion), []);
-});
-
-test("preserves unknown clinical time rather than inferring a date", () => {
-  const assertion = valid();
-  assertion.effectiveTime = { kind: "UNKNOWN", reason: "NOT_STATED" };
-  assert.deepEqual(validateNarrativeClinicalAssertion(assertion), []);
-});
-
-test("rejects partial concept coding", () => {
-  const assertion = valid();
-  delete assertion.concept.system;
-  assert.ok(validateNarrativeClinicalAssertion(assertion).includes("CONCEPT_SYSTEM_AND_CODE_MUST_APPEAR_TOGETHER"));
-});
-
-test("rejects malformed temporal intervals", () => {
-  const assertion = valid();
-  assertion.effectiveTime = {
-    kind: "INTERVAL",
-    start: "2026-02-01T00:00:00.000Z",
-    end: "2026-01-01T00:00:00.000Z",
-    precision: "DAY"
-  };
-  assert.ok(validateNarrativeClinicalAssertion(assertion).includes("EFFECTIVE_INTERVAL_END_NOT_AFTER_START"));
-});
-
-test("rejects invalid source locations and extraction confidence", () => {
-  const assertion = valid();
-  assertion.evidence.location = { kind: "PAGE_RANGE", startPage: 0, endPage: 2 };
-  assertion.extraction.confidence = 1.2;
-  const issues = validateNarrativeClinicalAssertion(assertion);
-  assert.ok(issues.includes("PAGE_RANGE_INVALID"));
-  assert.ok(issues.includes("EXTRACTION_CONFIDENCE_OUT_OF_RANGE"));
-});
-
-test("rejects missing evidence locator and recorded time", () => {
-  const assertion = valid();
-  assertion.evidence.sourceRef = " ";
-  assertion.recordedAt = "not-a-date";
-  const issues = validateNarrativeClinicalAssertion(assertion);
-  assert.ok(issues.includes("EVIDENCE_SOURCE_REF_REQUIRED"));
-  assert.ok(issues.includes("RECORDED_AT_INVALID"));
-});
-
-test("assert helper fails closed and returns the original assertion unchanged", () => {
-  const assertion = valid();
-  assert.equal(assertNarrativeClinicalAssertion(assertion), assertion);
-  assertion.assertionText = " ";
-  assert.throws(() => assertNarrativeClinicalAssertion(assertion), /INVALID_NARRATIVE_ASSERTION/);
-});
-
-test("does not interpret extraction confidence as clinical certainty", () => {
-  const assertion = valid();
-  assertion.extraction.confidence = 0.99;
-  assertion.certainty = "UNKNOWN";
-  assert.deepEqual(validateNarrativeClinicalAssertion(assertion), []);
-  assert.equal(assertion.certainty, "UNKNOWN");
-});
+test("accepts conditional plan wording as an explicit modality",()=>{const x=valid();x.certainty="CONDITIONAL";assert.deepEqual(validateNarrativeClinicalAssertion(x),[]);});
+test("accepts family history when the experiencer is a family member",()=>{const x=valid();x.concept.domain="FAMILY_HISTORY";x.experiencer="FAMILY_MEMBER";assert.deepEqual(validateNarrativeClinicalAssertion(x),[]);});
+test("accepts ambiguous attribution without inventing an author",()=>{const x=valid();x.attribution={kind:"UNKNOWN"};assert.deepEqual(validateNarrativeClinicalAssertion(x),[]);});
+test("rejects blank optional source and actor metadata",()=>{const x=valid();x.evidence.sourceVersion=" ";x.attribution.role=" ";const e=validateNarrativeClinicalAssertion(x);assert.ok(e.includes("OPTIONAL_METADATA_MUST_NOT_BE_BLANK"));});

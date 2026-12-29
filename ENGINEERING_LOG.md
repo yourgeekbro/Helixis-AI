@@ -6,7 +6,7 @@
 - **Product statement:** An intelligence layer to help clinicians eliminate consultant blindness.
 - **Repository:** https://github.com/yourgeekbro/Helixis-AI
 - **Log started:** 2026-12-29
-- **Current phase:** P36 institutional infrastructure integration planning; synthetic-data demonstration only; clinical endpoints remain blocked
+- **Current phase:** P38 narrative semantic validation and deterministic structured reconciliation; synthetic-data demonstration only; clinical endpoints remain blocked
 - **Current baseline:** Initial workspace PR #1 merged into `main`; governance milestones P31–P35 subsequently merged externally. See the milestone entries below for exact PRs and CI evidence.
 
 ---
@@ -769,3 +769,40 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - Root cause: the optional `quotedText` field belongs to `NarrativeEvidenceLocator`, but validation mistakenly read it from the nested discriminated `location` union. This was a TypeScript contract error, not a PostgreSQL failure.
 - Corrected validation to read `assertion.evidence.quotedText`; no clinical semantics or persistence behavior changed.
 - A fresh complete CI run is required. Do not mark P37 validated until lint, typecheck, unit tests, build and PostgreSQL integration all pass.
+
+
+### P38 — Narrative cross-field semantic validation and deterministic reconciliation — 2026-12-29
+
+**Goal**
+- Continue P37 by strengthening narrative assertion internal consistency and adding a deterministic, provenance-preserving comparison contract against normalized structured assertions.
+
+**Changes**
+- Extended `lib/domain/clinical/narrative-assertion.ts` with cross-field validation:
+  - Unknown attribution cannot carry actor metadata.
+  - Unknown polarity requires unknown certainty.
+  - Family-history concepts require a family-member experiencer.
+  - Known point/interval times cannot use unknown precision.
+  - Blank optional coding, source-version and attribution metadata is rejected.
+- Added `lib/domain/clinical/narrative-structured-reconciliation.ts`.
+- Reconciliation groups by subject, experiencer and exact concept identity (case-sensitive coding-system identifier + code, or exact normalized display/domain when uncoded).
+- Outputs `AGREEMENT`, `CONFLICTED`, `NARRATIVE_ONLY`, `STRUCTURED_ONLY` or `INCOMPARABLE`, with deterministic reason codes and all member assertion IDs.
+- Both original input collections are returned unchanged as preserved snapshots. No source is mutated, deleted, ranked or selected as winner.
+- Unknown or non-overlapping effective times remain incomparable; they are not converted into conflict or positive agreement. Point times are expanded according to declared YEAR/MONTH/DAY precision; INSTANT remains exact.
+- No fuzzy matching, terminology crosswalk, patient identity inference or source-precedence policy is applied.
+- Added adversarial tests for unknown polarity/certainty, unknown attribution metadata, family-history experiencer, conditional modality, ambiguous attribution, invalid optional metadata, certainty/polarity conflict, unknown/non-overlapping time, copied-forward duplicate passages and unmatched records.
+- Added `docs/narrative-assertion-reconciliation.md`.
+
+**Safety and scope**
+- Synthetic fixtures only. The structured assertion type is a comparison contract, not a live FHIR/HL7 adapter.
+- No narrative extraction, NLP/LLM, document ingestion, patient identity resolution, persistence, clinician-review workflow, API/UI, live patient data, EHR/HIS integration, chart writes, autonomous clinical decisions or clinical endpoint.
+- Reconciliation is a deterministic comparison result, not clinical truth, diagnosis, recommendation or proof. Clinical source assertions remain intact.
+
+**Validation**
+- Full GitHub Actions validation is pending. Do not mark P38 validated until lint, typecheck, unit tests, production build and PostgreSQL integration all pass.
+
+**Next**
+- Review P38 semantics and CI results; then define explicit duplicate classification and governed terminology-mapping boundaries without weakening exact-match defaults or source preservation.
+
+- Follow-up review preserved coding-system identifiers as case-sensitive values to avoid collapsing distinct canonical identifiers. Initial PR workflow run #52590905653 was cancelled by the branch concurrency rule after a subsequent commit; a fresh complete CI run is required against the latest head.
+
+- Additional semantic review found that point-time precision must affect comparison rather than being treated as an exact timestamp. Implemented precision-aware temporal bounds and added a regression where a year-precision narrative date overlaps a day-precision structured date later in that year.
