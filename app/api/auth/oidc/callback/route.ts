@@ -1,4 +1,5 @@
-import { createHash } from "node:crypto";\nimport { NextRequest, NextResponse } from "next/server";
+import { createHash } from "node:crypto";
+import { NextRequest, NextResponse } from "next/server";
 import { OpenIdClientAuthenticationAdapter } from "../../../../../lib/server/auth/oidc-provider";
 import { getOidcRuntime, getPostgresAuthRepository } from "../../../../../lib/server/auth/postgres-auth-runtime";
 import { HELIXIS_SESSION_COOKIE } from "../../../../../lib/server/auth/require-current-session";

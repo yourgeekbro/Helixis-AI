@@ -1164,3 +1164,9 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - Added configuration, ID-token header/claim-mapping, encryption/tamper and PostgreSQL integration tests for concurrency, expiry, digest-only session storage and revocation.
 - No IdP vendor or issuer selected; no client registration or deployment secrets configured; no provider-specific self-registration, refresh tokens, durable membership repository, clinical data endpoint, patient data, EHR/HIS, chart writes or autonomous clinical decisions.
 - CI pending. Identity-provider configuration, database migration/least-privilege role and institutional security approval remain release gates.
+
+ 
+#### P55 initial CI lint correction
+- Run [#52608203181](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52608203181) installed dependencies, then lint failed because a literal escaped newline was present in the callback route import line. Corrected the route source to use a real line break.
+- Also removed an unused destructuring binding in the invitation safe-response mapper. The one-time bearer token remains returned once; its digest is excluded from the public invitation DTO.
+- CI rerun required.
