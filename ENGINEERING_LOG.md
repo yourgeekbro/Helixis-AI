@@ -226,6 +226,8 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - Added non-mutating runtime validators for medication assertions and coverage records.
 - Added a deterministic assessment primitive that retains all input assertions and exposes independent conflict, incomplete-coverage, and stale signals alongside a primary state.
 - Added fabricated contradictory Metformin assertions and complete/partial coverage fixtures. The fixture values are explicitly synthetic.
+- Refined conflict detection to require overlapping effective-validity intervals, preventing a historical STOPPED assertion followed by a later ACTIVE assertion from being mislabeled as a conflict.
+- Clarified that an empty evidence set is PARTIAL (with a separate stale signal), not a supported state.
 - Added `docs/clinical-domain-model.md` describing semantics, invariants, assumptions, and limitations.
 
 **Domain decisions**
@@ -233,7 +235,7 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - Clinical effective time and source-recorded time are distinct.
 - Order, dispense, administration, and patient/caregiver report are separate event types and must not be treated as interchangeable evidence.
 - Missing or incomplete coverage is not evidence of absence.
-- Conflicted is the primary state when determinate assertions disagree, while partial-coverage and stale signals remain independently visible.
+- Conflicted is the primary state when determinate assertions disagree during overlapping effective-validity intervals; sequential non-overlapping statuses are not a conflict. Partial-coverage and stale signals remain independently visible.
 - This is a deterministic data model, not a clinically validated reconciliation algorithm or medical recommendation.
 
 **Validation**
@@ -267,4 +269,4 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - Opened PR [#3 — Provenance-aware clinical medication domain model](https://github.com/yourgeekbro/Helixis-AI/pull/3).
 - Branch: `feat/clinical-domain-model`.
 - PR head at opening: `3be15e459ce26533735b3322e4d49c07b87e500b`.
-- CI run: [run #4](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52478573343); pending at the time of this entry.
+- Initial CI run [#4](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52478573343) was cancelled by the workflow's concurrency policy when follow-up commits were pushed. A fresh run is triggered for the latest branch head; its result is pending.
