@@ -682,41 +682,8 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - P31 validation pending. Do not mark complete until full GitHub Actions quality and PostgreSQL jobs pass.
 
 
-### P32 — Immutable, versioned governance register persistence
-
-- Added migration `0005_governance_register_versions.sql` with tenant-scoped version rows, sequential predecessor FK/check, idempotency uniqueness, snapshot SHA-256 and request fingerprint, verified actor metadata, forced RLS, and append-only UPDATE/DELETE trigger.
-- Added driver-neutral `PostgresGovernanceRegisterRepository` with canonical JSON hashing, snapshot metadata binding, transaction-local tenant context, append-once idempotency, conflict detection, tenant-scoped get, and bounded history listing.
-- Added unit and PostgreSQL integration tests for digesting, retries, version sequence, tenant isolation, RLS, and append-only enforcement using a restricted runtime role and synthetic governance snapshots.
-- Added `docs/versioned-governance-register-persistence.md` with deployment and trust limitations.
-- This is not a production register service: no pool, secrets, migration runner, route, schema-authenticating pipeline, backup/retention/export, or institution trust store. No clinical data, EHR/HIS integration, chart writes, or clinical endpoint.
-- P32 CI validation pending.
-
-
 ### P31 cryptographic verifier CI correction — 2026-12-29
 
 - Initial P31 quality job passed lint and TypeScript typecheck, then found one test-fixture issue in the signature-tampering case. Mutating the final base64url character could produce a non-canonical encoding, correctly rejected as `SIGNATURE_ENCODING_INVALID` before cryptographic verification.
 - Corrected the adversarial fixture to mutate the first base64url character, preserving canonical encoding while changing the signed bytes. The expected outcome is now a validly encoded but cryptographically invalid signature.
 - The implementation behavior was correct; this was a test-fixture correction. A fresh full CI run is required before P31 is marked validated.
-
-
-### P32 CI correction — 2026-12-29
-
-- Initial P32 full CI run [#52582722029](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52582722029) found two test expectation defects; application lint and typecheck passed before unit tests, while PostgreSQL integration executed the new migration and repository tests.
-- Unit test correction: an out-of-range history limit is specified to reject with a bounded validation error, not return an empty list. The assertion now checks rejection.
-- PostgreSQL test correction: the repository rejects a nonsequential version before SQL, so the integration assertion now expects the repository's sequential-version validation error rather than a database foreign-key error.
-- No production implementation changes were required for these failures. A fresh full CI run is required before P32 is marked validated.
-
-
-### P32 PostgreSQL test isolation correction — 2026-12-29
-
-- P32's initial integration assertion used two expected permission-denied statements in the same transaction. PostgreSQL marks a transaction aborted after the first expected error, so the second assertion observed SQLSTATE 25P02 rather than the intended 42501.
-- Restored the integration test and moved each expected permission denial into its own transaction with guaranteed rollback. The production RLS and append-only migration were unchanged.
-- Re-run full CI on the corrected head; P32 remains unvalidated until both jobs pass.
-
-
-### P32 stored snapshot integrity verification — 2026-12-29
-
-- Hardened canonical JSON serialization against prototype-sensitive keys and locale-dependent key ordering.
-- The version repository now recomputes SHA-256 from every stored snapshot returned by append/get/list and rejects a mismatch rather than returning a silently altered register snapshot.
-- Added a regression test that mutates a stored snapshot in the fake database and confirms reads fail closed on digest mismatch.
-- Full cumulative CI is required after this integrity check was added.
