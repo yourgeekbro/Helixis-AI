@@ -419,7 +419,7 @@ export class PostgresOrganizationAccessRepository implements
   > {
     return this.inTenant(input.tenantId, async (tx) => {
       const organization = await tx.query<{ status: string; owner_issuer: string; owner_subject: string }>(
-        "SELECT status,owner_issuer,owner_subject FROM helixis_organizations WHERE tenant_id=$1 FOR UPDATE",
+        "SELECT status,owner_issuer,owner_subject FROM helixis_organizations WHERE tenant_id=$1",
         [input.tenantId],
       );
       const org = organization.rows[0];
@@ -502,7 +502,7 @@ export class PostgresOrganizationAccessRepository implements
   > {
     return this.inTenant(input.tenantId, async (tx) => {
       const organization = await tx.query<{ status: string }>(
-        "SELECT status FROM helixis_organizations WHERE tenant_id=$1 FOR UPDATE",
+        "SELECT status FROM helixis_organizations WHERE tenant_id=$1",
         [input.tenantId],
       );
       if (!organization.rows[0] || organization.rows[0].status !== "ACTIVE") return "ORGANIZATION_INACTIVE";
