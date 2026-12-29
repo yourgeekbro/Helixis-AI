@@ -67,6 +67,21 @@ export class ClaimProofRouteOrchestrator {
         proofId,
       });
       if (!result.ok) {
+        // Only the read service can attach this context, and it does so only
+        // after resolving an active membership bound to the verified identity.
+        // Never derive the audit tenant or actor from request selectors.
+        if (result.auditContext &&
+            (result.reason === "CAPABILITY_DENIED" || result.reason === "SUBJECT_ACCESS_DENIED")) {
+          await this.dependencies.audit.append(createClaimProofAuditEvent({
+            occurredAt: new Date(this.now()).toISOString(),
+            requestId,
+            actor: result.auditContext.actor,
+            tenantId: result.auditContext.tenantId,
+            action: "READ_ONE",
+            outcome: "DENIED",
+            reason: result.reason,
+          }));
+        }
         const denied = mapClaimProofReadDenial(result.reason);
         return json(denied.status, denied.body, requestId);
       }
