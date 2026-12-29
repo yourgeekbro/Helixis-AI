@@ -7,3 +7,13 @@ test("cursor rejects tampering, unknown key, malformed token and expiry",()=>{co
 test("cursor rejects weak keys and excessive lifetime",()=>{assert.throws(()=>new HmacClaimProofCursorCodec({activeKeyId:"x",keys:{x:new Uint8Array(16)}}),/32 bytes/);assert.throws(()=>codec({ttlSeconds:901}),/between 1 and 900/);});
 test("query parser accepts bounded list request",()=>{assert.deepEqual(parseClaimProofListQuery(new URLSearchParams("tenantId=t&subjectRef=s&limit=25")),{ok:true,value:{tenantId:"t",subjectRef:"s",limit:25}});});
 test("query parser rejects duplicate, unknown, malformed and oversized parameters",()=>{for(const q of ["tenantId=a&tenantId=b&subjectRef=s","tenantId=a&subjectRef=s&extra=x","tenantId=a&subjectRef=s&limit=0","tenantId=a&subjectRef=s&limit=01","tenantId=a&subjectRef=s&limit=101","tenantId=a&subjectRef=s&cursor=short","tenantId=a&subjectRef=s&subjectRef="])assert.deepEqual(parseClaimProofListQuery(new URLSearchParams(q)),{ok:false,reason:"INVALID_REQUEST"});});
+
+test("cursor verification supports key rotation while signing with the active key", () => {
+ const oldKeys={old:new Uint8Array(32).fill(3)};
+ const oldCodec=new HmacClaimProofCursorCodec({activeKeyId:"old",keys:oldKeys,now:()=>now});
+ const oldToken=oldCodec.encode(scope,cursor);
+ const rotated=new HmacClaimProofCursorCodec({activeKeyId:"new",keys:{...oldKeys,new:new Uint8Array(32).fill(9)},now:()=>now});
+ assert.deepEqual(rotated.decode(oldToken,scope),cursor);
+ const newToken=rotated.encode(scope,cursor);
+ assert.equal(newToken.split(".")[0],"new");
+});
