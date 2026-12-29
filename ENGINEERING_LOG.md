@@ -321,3 +321,50 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 **Validation result**
 - P2 CI run #9: SUCCESS — install, lint, typecheck, unit tests, and production build all passed.
 - PR #4 remains open and stacked on PR #3. No PR has been merged as part of this work.
+
+
+### 2026-12-29 — P3 evidence-bound clinical claim contracts (implementation in progress)
+
+**Goal**
+- Add deterministic proof checks for a narrow, structured clinician-facing medication-status statement. A claim must not be labeled supported unless all declared evidence, provenance, temporal, coverage, and freshness checks pass.
+
+**Changes on `feat/evidence-bound-clinical-claims`**
+- Added `lib/domain/clinical/claim-proof.ts` with a structured medication-status claim contract and deterministic proof checker.
+- Claim evidence IDs must exactly cover all supplied assertions for the medication identity; omitted contradictory assertions and unrelated extra references prevent a positive proof.
+- Claims require explicit source IDs, coverage scope, and required coverage period. Every source contributing an assertion must have a declared coverage requirement, and each requirement must be satisfied by complete, fresh coverage.
+- Proof checks include source provenance, clinical effective time, recorded/captured timestamps, active status agreement at the claim's as-of time, source coverage, and freshness.
+- Proof outputs include status, independent check flags, reasons, assertion IDs, and inspectable source-record provenance.
+- Display wording is generated from structured medication identity/status/as-of fields, rather than accepting free-form statement text that could contradict the fields being checked.
+- Added tests for positive proof, omitted contradictory evidence, temporal conflict, missing coverage, stale evidence, unsupported expected status, missing citations, future-dated evidence, and generated statement wording.
+- Added `docs/evidence-bound-claims.md` documenting proof states, invariants, safety boundaries, and limitations.
+
+**Domain decisions**
+- `PROVEN` means consistent with all supplied evidence and explicitly declared coverage under deterministic rules; it does not mean the patient is taking the medication or that the medication is clinically appropriate.
+- Only assertions effective at the claim's clinical as-of time participate in status agreement; proof evaluation time is a separate clock.
+- A claim cannot cherry-pick supporting assertions: every supplied assertion matching the medication identity must be cited.
+- Every source contributing evidence must have explicit coverage requirements. Missing coverage cannot be treated as proof of absence.
+- The statement text is generated from structured fields to avoid mismatch between prose and the expected status being proved.
+
+**Validation**
+- P3 tests are integrated into the existing Node test runner. CI will run once the stacked PR workflow filter is expanded to include this P3 base branch.
+- No local test/build is claimed; the current execution environment cannot install dependencies or clone the repository.
+- P2 CI passed install, lint, typecheck, unit tests, and production build: [run #9](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52487146503).
+
+**Safety/privacy**
+- No live patient data, EHR/HIS connection, chart writes, autonomous clinical decisions, or medical recommendations are introduced.
+- All tests use fabricated data.
+
+**Known limitations**
+- The proof contract is intentionally narrow: medication status only.
+- Coverage requirements are caller-declared; no source registry or institution-level completeness policy is connected.
+- Concept IDs are not externally validated.
+- This is an engineering proof contract, not a clinically validated algorithm or certification.
+
+**Next**
+1. Add CI trigger support for PRs targeting `feat/medication-reconciliation-engine`, then run all checks.
+2. Open PR #5 targeting the P2 branch. Merge order remains PR #3, then #4, then #5.
+3. After proof contracts are reviewed, connect the reconciliation and proof results to the clinician workspace UI with explicit evidence inspection and non-authoritative state labels.
+4. Generate a package lockfile from a network-enabled environment and switch CI to `npm ci`.
+
+**Pull request dependency**
+- P3 is stacked on `feat/medication-reconciliation-engine` and must not merge to `main` before PR #4.
