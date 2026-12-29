@@ -77,6 +77,6 @@ test("read APIs are tenant-scoped and pagination is bounded", async () => {
   const repository = new PostgresGovernanceRegisterRepository(fake.database);
   await repository.append(base);
   assert.equal((await repository.get({ tenantId: "tenant-b", registerId: "register-a", version: 1 })), null);
-  assert.equal((await repository.list({ tenantId: "tenant-a", registerId: "register-a", limit: 101 })).length, 0);
+  await assert.rejects(() => repository.list({ tenantId: "tenant-a", registerId: "register-a", limit: 101 }), /between 1 and 100/);
   assert.equal((await repository.list({ tenantId: "tenant-a", registerId: "register-a" })).length, 1);
 });
