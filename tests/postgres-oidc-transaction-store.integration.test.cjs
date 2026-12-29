@@ -17,9 +17,10 @@ class EphemeralAesGcmTestCipher {
     this.key = randomBytes(32);
     this.keyId = "ephemeral-ci-test-key";
   }
-  async encrypt(plaintext) {
+  async encrypt(plaintext, associatedData) {
     const nonce = randomBytes(12);
     const cipher = createCipheriv("aes-256-gcm", this.key, nonce);
+    cipher.setAAD(Buffer.from(associatedData));
     const ciphertext = Buffer.concat([cipher.update(plaintext, "utf8"), cipher.final()]);
     return {
       keyId: this.keyId,
@@ -28,9 +29,10 @@ class EphemeralAesGcmTestCipher {
       ciphertext,
     };
   }
-  async decrypt(envelope) {
+  async decrypt(envelope, associatedData) {
     if (envelope.keyId !== this.keyId) throw new Error("unknown test key");
     const decipher = createDecipheriv("aes-256-gcm", this.key, Buffer.from(envelope.nonce));
+    decipher.setAAD(Buffer.from(associatedData));
     decipher.setAuthTag(Buffer.from(envelope.authenticationTag));
     return Buffer.concat([
       decipher.update(Buffer.from(envelope.ciphertext)),
@@ -117,16 +119,16 @@ test(
         ),
         false,
       );
+      await assert.rejects(
+        () => store.save(protectedTransaction),
+        (error) => error.code === "23505",
+      );
+
       const consumed = await store.consume(
         protectedTransaction.stateDigest,
         "2026-12-29T12:00:01.000Z",
       );
       assert.deepEqual(consumed, protectedTransaction);
-
-      await assert.rejects(
-        () => store.save(protectedTransaction),
-        (error) => error.code === "23505",
-      );
 
       await assert.rejects(
         () => appPool.query(
