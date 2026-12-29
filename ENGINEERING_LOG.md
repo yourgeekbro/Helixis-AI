@@ -377,7 +377,7 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - Corrected full CI run [#86](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52553662484), head `8ab2c6900d1af3ab416a6c360e7665434ecd6471`, completed successfully.
 - Quality job passed dependency installation, lint, typecheck, unit tests, and production build.
 - PostgreSQL job passed container initialization, dependency installation, the complete PostgreSQL integration suite (including migration 0004 and the new audit repository), and container teardown.
-- P20 code and migration are CI-validated in this PR branch; this does not validate a deployed database, identity adapter, institutional policy, or clinical endpoint.
+- P20 code and migration were CI-validated in the PR branch and PR #28 is now merged to `main`; this does not validate a deployed database, identity adapter, institutional policy, or clinical endpoint.
 
 **Next**
 1. Review P20 PR #28 and merge only after explicit maintainer approval.
@@ -400,4 +400,18 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - No route is registered. No live clinical data, EHR/HIS integration, chart writes, or autonomous clinical decisions.
 
 **Validation**
-- P21 full GitHub Actions quality and PostgreSQL integration runs are pending.
+- P21 full CI run [#87](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52556332795) passed lint, typecheck, unit tests, production build, and PostgreSQL integration. PR #29 remains open/unmerged.
+
+
+### 2026-12-29 — P22 signed-cursor list route orchestration
+
+**Changes on `feat/claim-proof-list-route-orchestration` (stacked on P21)**
+- Extended `ClaimProofReadService.list` to return a page object with at most the requested 1–100 records and a structured composite continuation cursor.
+- Added one-row lookahead by requesting `pageSize + 1`; the internal PostgreSQL repository limit is 101 while public limits remain 1–100. This avoids issuing continuation cursors for a full page that is actually the end of the result set.
+- Added `CURSOR_INVALID` as a distinct post-authorization denial. It carries trusted membership audit context and maps to the same generic invalid-request response.
+- Added `ClaimProofRouteOrchestrator.list`: strict query parser, authorized read service, DTO projection, signed next-cursor encoding, durable `READ_LIST` success/denial audit, no-store response, and fail-closed behavior.
+- Added unit tests for lookahead behavior, cursor encoding and scope binding, malformed query, denial audit, and audit persistence failure. Updated repository tests for the internal lookahead ceiling.
+- No Next.js route is registered. No live patient data, EHR/HIS integration, chart writes, or autonomous clinical decisions.
+
+**Validation**
+- P22 full GitHub Actions quality and PostgreSQL integration are pending.
