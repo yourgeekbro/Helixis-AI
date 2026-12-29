@@ -31,3 +31,7 @@ This is a demonstration shell, not a validated clinical decision-support system.
 The first medication evidence domain primitives are being introduced under `lib/domain/clinical`. They preserve source assertions, separate clinical effective time from source-recorded time, represent coverage explicitly, and keep order, dispense, administration and patient-reported events distinct. See [the clinical domain model specification](docs/clinical-domain-model.md).
 
 The current domain model and fixtures are engineering foundations only. They are not clinically validated and do not provide medication recommendations.
+
+## Medication reconciliation engine
+
+The P2 service in `lib/domain/clinical/reconciliation.ts` groups medication evidence conservatively, flags exact source-record duplicates without removing them, and tracks human review coverage separately from the evidence state. See [the reconciliation specification](docs/medication-reconciliation.md). It does not choose a clinically correct medication list or make treatment recommendations.
