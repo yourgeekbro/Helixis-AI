@@ -1191,3 +1191,16 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - Initial CI failures were test/source hygiene issues: a literal escaped newline in the callback route import, a redundant invitation DTO destructuring binding, pg generic typing at the concrete driver boundary, and literal escaped newlines in two newly added tests. Each was corrected; the final run is green.
 - PR [#59](https://github.com/yourgeekbro/Helixis-AI/pull/59) remains open and unmerged for review.
 - Production activation remains blocked until the institution selects/registers its OIDC provider and supplies environment secrets, applies migration 0008 and configures the least-privilege runtime DB role. No provider credentials are committed. No live clinical endpoints or data integrations are enabled.
+
+
+## P56 — PostgreSQL tenant authorization runtime — 2026-12-30
+- Added migration 0009 for tenant-scoped organizations, facilities, system-managed role templates, memberships, membership-role/facility joins and invitation records.
+- Enabled and forced PostgreSQL row-level security on every P56 tenant directory table. Each repository operation sets the tenant ID transaction-locally inside its transaction; the server repository does not trust browser-provided roles or an unverified tenant selector.
+- Added PostgresOrganizationAccessRepository implementing the organization creation, facility, membership, role and invitation repository contracts. Organization creation atomically creates a PENDING_REVIEW organization, owner membership and fixed role templates; pending organizations remain denied by the normal access resolver.
+- Facility creation atomically creates the facility and grants the creator membership its facility scope. Invitations re-resolve the active inviter from PostgreSQL, require organization member/role-management permissions, restrict facilities to the inviter's scope and block owner-role delegation.
+- Invitation acceptance validates the verified email, locks and consumes the invitation once, and atomically creates the membership and its role/facility grants. Only the token SHA-256 digest is stored; mismatch, expiry, replay and concurrent acceptance are handled without duplicate membership creation.
+- Added a shared PostgreSQL auth database adapter and getPostgresOrganizationAccessRepository server runtime factory. No HTTP endpoint was added.
+- Added PostgreSQL integration coverage for pending-organization denial, role template seeding, facility scope, cross-tenant RLS, independent clinical/integration grants, digest-only invitation storage, email mismatch non-consumption, replay and concurrent acceptance, and limited runtime privileges.
+- Added docs/postgres-tenant-authorization.md and updated the unified identity access foundation documentation.
+- P56 implementation complete; CI validation pending. The migration and grants have not been applied to a deployed database. Organization admin APIs/UI, invitation email delivery/revocation, membership suspension/offboarding and membership audit events remain unimplemented.
+- No production identity provider, clinical API, patient data, live EHR/HIS connection, chart write or autonomous clinical decision capability is enabled.

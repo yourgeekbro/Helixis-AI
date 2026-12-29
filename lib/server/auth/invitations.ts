@@ -31,7 +31,7 @@ export interface InvitationRepository {
     tenantId: string; tokenDigest: string; normalizedEmail: string;
     issuer: string; subject: string; acceptedAt: string;
   }): Promise<{ status: "ACCEPTED"; membership: OrganizationMembership } |
-    { status: "NOT_FOUND" | "EXPIRED" | "EMAIL_MISMATCH" | "ALREADY_USED" | "IDENTITY_MISMATCH" }>;
+    { status: "NOT_FOUND" | "EXPIRED" | "EMAIL_MISMATCH" | "ALREADY_USED" | "IDENTITY_MISMATCH" | "ORGANIZATION_INACTIVE" }>;
 }
 export interface InvitationResult { invitation: Omit<OrganizationInvitation, "tokenDigest">; token: string; }
 export class InvitationError extends Error {
