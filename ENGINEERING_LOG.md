@@ -451,3 +451,34 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 1. Run full CI and fix any concrete failures.
 2. Require institution-specific adapters to pass this conformance suite plus backend-level concurrency, restart, durability, retention, and access-control tests.
 3. Continue to block route registration pending institutional approval and the complete identity, membership, subject-access, audit, telemetry, and deployment gates.
+
+
+### 2026-12-29 — P24 verification and P25 privacy-minimized operational telemetry
+
+**P24 final validation**
+- Full GitHub Actions run [#95](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52561692900) passed both required jobs: lint, typecheck, unit tests, production build, and PostgreSQL repository integration.
+- PR [#32](https://github.com/yourgeekbro/Helixis-AI/pull/32) was subsequently merged externally to `main` at `faa3ff5d987da1b59a0a7edbe22a00ed93b96f30`. No merge action was taken by the assistant.
+
+**P25 goal**
+- Define a bounded, privacy-minimized operational telemetry contract without conflating diagnostic telemetry with authorization, tenant-scoped clinical audit, or pre-membership security audit.
+
+**Changes on `feat/privacy-minimized-operational-telemetry`**
+- Added `lib/server/clinical/operational-telemetry.ts` with fixed operation, outcome, dependency, and failure-code vocabularies; canonical event timestamps; optional duration bounded to integer 0–120,000 ms; strict runtime property allow-list; and frozen event objects.
+- The event schema excludes request/trace IDs, tenant and subject selectors, patient/proof/claim/assertion identifiers, actor identity, tokens, cursor/query data, arbitrary labels, clinical payloads, and exception text.
+- `UNAVAILABLE` outcomes require one allow-listed dependency and failure code. Other outcomes reject those fields.
+- Added a synchronous bounded-queue sink contract. `ACCEPTED` means queue admission only, `DROPPED` records backpressure, and the wrapper isolates adapter exceptions as `FAILED` without exposing exception details.
+- Documented explicit separation from durable clinical audit and pre-membership security audit. Telemetry enqueue success is not durable audit acknowledgement; telemetry failure cannot change authorization or clinical response decisions and cannot bypass required durable audit.
+- Added unit tests covering vocabulary, exact runtime shape, prohibited identifiers, timestamps, duration bounds, immutable events, unavailable dependencies, and accepted/dropped/failed enqueue outcomes.
+
+**Safety and limitations**
+- Contract and local boundary only: no queue implementation, exporter, network call, metrics backend, dashboard, alert, sampling policy, protected telemetry store, or route integration.
+- The sink must remain bounded and non-blocking. Deployment owners still need to select queue capacity, exporter security, destination, retention, access controls, backpressure, shutdown, and incident response.
+- No HTTP route is registered or exposed. No live patient data, EHR/HIS integration, chart writes, or autonomous clinical decisions.
+
+**Validation**
+- P25 validation is pending. Full GitHub Actions quality and PostgreSQL jobs must pass before this milestone is marked complete.
+
+**Next**
+1. Run full CI and correct only concrete failures.
+2. After validation, define a separate institution-specific telemetry adapter acceptance suite only if an approved backend and operations owner are available.
+3. Keep route registration blocked until institutional identity, membership, subject access, durable audit, protected telemetry, deployment, and authorization gates are met.
