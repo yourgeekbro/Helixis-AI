@@ -72,7 +72,7 @@ test("rejects undeclared capabilities and unexercised certified capabilities",()
   assert.ok(issues.includes("CERTIFIED_CAPABILITY_NOT_EXERCISED"));
 });
 test("rejects artifact, authorization and receipt scope mismatches",()=>{
-  const e=evidence(); e.artifactDigest="sha256:"+"b".repeat(64);
+  const e=evidence(); e.artifactDigest="sha256:"+"b".repeat(64); e.receipt.artifactDigest="sha256:"+"b".repeat(64);
   const issues=run(e).issues;
   for(const issue of ["ARTIFACT_DIGEST_MISMATCH","RECEIPT_SCOPE_MISMATCH"]) assert.ok(issues.includes(issue));
   assert.ok(run(e,manifest,certification,{...authorization,status:"REVOKED"}).issues.includes("AUTHORIZATION_INVALID"));
