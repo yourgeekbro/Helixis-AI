@@ -52,8 +52,15 @@ test("PostgreSQL clinical audit is tenant-isolated, idempotent, and append-only"
     };
     assert.equal(await repository.append(event), "APPENDED");
     assert.equal(await repository.append(event), "ALREADY_RECORDED");
-    const visible = await asTenant("tenant-a", "SELECT request_id, outcome FROM helixis_clinical_access_audit");
-    assert.deepEqual(visible.rows, [{ request_id: "request-a", outcome: "SUCCESS" }]);
+    const denialEvent = {
+      ...event, requestId: "request-denied", outcome: "DENIED", reason: "SUBJECT_ACCESS_DENIED",
+    };
+    assert.equal(await repository.append(denialEvent), "APPENDED");
+    const visible = await asTenant("tenant-a", "SELECT request_id, outcome, reason FROM helixis_clinical_access_audit ORDER BY request_id");
+    assert.deepEqual(visible.rows, [
+      { request_id: "request-a", outcome: "SUCCESS", reason: null },
+      { request_id: "request-denied", outcome: "DENIED", reason: "SUBJECT_ACCESS_DENIED" },
+    ]);
     const hidden = await asTenant("tenant-b", "SELECT request_id FROM helixis_clinical_access_audit");
     assert.equal(hidden.rows.length, 0);
     await assert.rejects(() => asTenant("tenant-a", "UPDATE helixis_clinical_access_audit SET outcome='FAILURE'"), e => e.code === "42501");

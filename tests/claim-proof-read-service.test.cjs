@@ -62,7 +62,10 @@ test("denies missing or inactive tenant membership without subject or proof look
 test("denies users without explicit read capability before subject or proof lookup", async () => {
   const ctx = fixture({ member: { ...membership, capabilities: ["clinical:medication-review:write"] } });
   const result = await ctx.service.get({ principal, requestedTenantId: "tenant-alpha", subjectRef: "subject", proofId: "proof" });
-  assert.deepEqual(result, { ok: false, reason: "CAPABILITY_DENIED" });
+  assert.deepEqual(result, {
+    ok: false, reason: "CAPABILITY_DENIED",
+    auditContext: { tenantId: "tenant-alpha", actor: { issuer: principal.issuer, subject: principal.subject } },
+  });
   assert.equal(ctx.calls.subject.length, 0);
   assert.equal(ctx.calls.get.length, 0);
 });
@@ -70,7 +73,10 @@ test("denies users without explicit read capability before subject or proof look
 test("denies subject outside the verified user's authorized scope before proof lookup", async () => {
   const ctx = fixture({ subjectAllowed: false });
   const result = await ctx.service.get({ principal, requestedTenantId: "tenant-alpha", subjectRef: "other-subject", proofId: "proof" });
-  assert.deepEqual(result, { ok: false, reason: "SUBJECT_ACCESS_DENIED" });
+  assert.deepEqual(result, {
+    ok: false, reason: "SUBJECT_ACCESS_DENIED",
+    auditContext: { tenantId: "tenant-alpha", actor: { issuer: principal.issuer, subject: principal.subject } },
+  });
   assert.equal(ctx.calls.get.length, 0);
 });
 

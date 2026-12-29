@@ -46,3 +46,12 @@ Persist the P19 metadata-only claim-proof read audit event in PostgreSQL with te
 - The first migration shape check failed on PostgreSQL 16 with SQLSTATE 22P02; replacing it with `jsonb_object_length` then failed because that function is not available in the PostgreSQL runtime used by CI.
 - The audit table now stores only normalized typed metadata columns (including schema version and event type), rather than a redundant JSONB event blob. This makes the database field set explicit and avoids depending on non-portable JSON object functions.
 - The repository enforces the exact P19 event and actor key allow-lists before insert. Full PostgreSQL integration must pass on this schema before validation is claimed.
+
+
+## P21 — Post-membership denial auditing
+- `ClaimProofReadService` attaches a private audit context only to capability and subject-access denials, and only after `resolveTenantAccess` has verified an active membership whose issuer, subject, and tenant exactly match the verified identity and requested tenant.
+- The context contains the resolved tenant and verified actor identity; it does not contain the subject reference, proof ID, query, or clinical content.
+- `ClaimProofRouteOrchestrator` persists `DENIED` events for those two post-membership denial classes before returning the same generic 404 used for all authorization denials.
+- Missing, inactive, mismatched, or invalid membership results have no audit context and therefore cannot cause a tenant-scoped clinical audit write. The route never copies the caller's tenant selector into an audit event.
+- If denial-audit persistence fails, the route returns a generic 500. No clinical content is returned.
+- This is not the pre-membership security audit channel. Unauthenticated and membership-resolution failures still require an institution-selected security logging/audit service with approved identity, minimization, retention, and access controls. No caller-supplied tenant or subject selector may be placed into that channel by default.

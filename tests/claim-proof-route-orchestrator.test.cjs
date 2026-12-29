@@ -56,11 +56,58 @@ test("audit persistence failure fails closed without returning clinical content"
   assert.equal(JSON.stringify(body).includes("database detail"), false);
 });
 
-test("authorization denials use the generic not-found response and are not written to tenant audit", async () => {
-  const d = dependencies({ reads: { async get() { d.order.push("read"); return { ok: false, reason: "SUBJECT_ACCESS_DENIED" }; } } });
+test("post-membership capability and subject denials are durably audited without exposing denial detail", async () => {
+  for (const reason of ["CAPABILITY_DENIED", "SUBJECT_ACCESS_DENIED"]) {
+    const events = [];
+    const d = dependencies({
+      reads: { async get() {
+        d.order.push("read");
+        return {
+          ok: false, reason,
+          auditContext: { tenantId: "tenant-a", actor: { issuer: "https://issuer.example", subject: "actor-a" } },
+        };
+      } },
+      audit: { async append(event) { d.order.push("audit"); events.push(event); return "APPENDED"; } },
+    });
+    const response = await new ClaimProofRouteOrchestrator(d.value).get(request(), "proof-a");
+    assert.equal(response.status, 404);
+    assert.deepEqual(d.order, ["identity", "read", "audit"]);
+    assert.equal(events[0].tenantId, "tenant-a");
+    assert.equal(events[0].outcome, "DENIED");
+    assert.equal(events[0].reason, reason);
+    assert.equal(events[0].actor.subject, "actor-a");
+    assert.equal("subjectRef" in events[0], false);
+    assert.equal("proofId" in events[0], false);
+    const body = await response.json();
+    assert.equal(body.error.code, "NOT_FOUND");
+  }
+});
+
+test("pre-membership denials without trusted audit context never write tenant audit rows", async () => {
+  const d = dependencies({ reads: { async get() {
+    d.order.push("read");
+    return { ok: false, reason: "MEMBERSHIP_NOT_FOUND" };
+  } } });
   const response = await new ClaimProofRouteOrchestrator(d.value).get(request(), "proof-a");
   assert.equal(response.status, 404);
   assert.deepEqual(d.order, ["identity", "read"]);
+});
+
+test("failure to persist a post-membership denial audit fails closed", async () => {
+  const d = dependencies({
+    reads: { async get() {
+      d.order.push("read");
+      return { ok: false, reason: "CAPABILITY_DENIED",
+        auditContext: { tenantId: "tenant-a", actor: { issuer: "https://issuer.example", subject: "actor-a" } } };
+    } },
+    audit: { async append() { d.order.push("audit"); throw new Error("private database detail"); } },
+  });
+  const response = await new ClaimProofRouteOrchestrator(d.value).get(request(), "proof-a");
+  assert.equal(response.status, 500);
+  assert.deepEqual(d.order, ["identity", "read", "audit"]);
+  const body = await response.json();
+  assert.equal(body.error.code, "INTERNAL_ERROR");
+  assert.equal(JSON.stringify(body).includes("private database detail"), false);
 });
 
 test("invalid query and unauthenticated requests return generic boundary errors", async () => {
