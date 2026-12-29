@@ -299,7 +299,7 @@ test("PostgreSQL tenant authorization enforces RLS, granular roles, facility sco
     const tokenExpires = new Date(Date.now() + 60 * 60 * 1000);
     const insertSyntheticSession = async (identity) => {
       const sessionRef = randomUUID();
-      const digest = hash("synthetic-session-" + identity.subject, "utf8").digest("hex");
+      const digest = hash("sha256").update("synthetic-session-" + identity.subject, "utf8").digest("hex");
       const issuedAt = new Date().toISOString();
       await admin.query(
         "INSERT INTO helixis_web_sessions " +
