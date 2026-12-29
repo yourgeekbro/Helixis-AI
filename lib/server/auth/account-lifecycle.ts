@@ -14,7 +14,8 @@ export interface AccountAuthenticationProvider {
   /** Provider handles password hashing, credential policy and account uniqueness. */
   register(input: { email: string; displayName: string; password: string }): Promise<AccountProviderRegistration>;
   /** Returned identity must have been cryptographically verified by the provider adapter. */
-  signIn(input: { email: string; password: string }): Promise<AccountProviderSignIn>;\n  completeMfaChallenge(input: { challengeRef: string; verificationCode: string }): Promise<{ status: "AUTHENTICATED"; identity: VerifiedIdentity }>;
+  signIn(input: { email: string; password: string }): Promise<AccountProviderSignIn>;
+  completeMfaChallenge(input: { challengeRef: string; verificationCode: string }): Promise<{ status: "AUTHENTICATED"; identity: VerifiedIdentity }>;
   verifyEmail(input: { token: string }): Promise<IdentityKey>;
   requestPasswordRecovery(input: { email: string }): Promise<void>;
   completePasswordRecovery(input: { token: string; newPassword: string }): Promise<void>;
@@ -68,7 +69,14 @@ export class AccountLifecycleService {
     return this.provider.signIn({ email, password: input.password });
   }
 
-  async completeMfaChallenge(input: { challengeRef: string; verificationCode: string }): Promise<{ status: "AUTHENTICATED"; identity: VerifiedIdentity }> {\n    if (!input.challengeRef || input.challengeRef.length > 512 || !input.verificationCode || input.verificationCode.length > 256) {\n      throw new AccountLifecycleError("AUTHENTICATION_FAILED");\n    }\n    return this.provider.completeMfaChallenge(input);\n  }\n\n  async verifyEmail(token: string): Promise<IdentityKey> {
+  async completeMfaChallenge(input: { challengeRef: string; verificationCode: string }): Promise<{ status: "AUTHENTICATED"; identity: VerifiedIdentity }> {
+    if (!input.challengeRef || input.challengeRef.length > 512 || !input.verificationCode || input.verificationCode.length > 256) {
+      throw new AccountLifecycleError("AUTHENTICATION_FAILED");
+    }
+    return this.provider.completeMfaChallenge(input);
+  }
+
+  async verifyEmail(token: string): Promise<IdentityKey> {
     if (typeof token !== "string" || token.length < 20 || token.length > 4096) {
       throw new AccountLifecycleError("VERIFICATION_TOKEN_INVALID");
     }

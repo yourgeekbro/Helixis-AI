@@ -34,7 +34,10 @@ export async function requireWebSession(
   const session = await provider.resolveSession(opaqueCookie);
   if (!session || !session.sessionRef?.trim() || !session.principal?.issuer?.trim() || !session.principal?.subject?.trim() ||
       !Number.isFinite(Date.parse(session.issuedAt)) || !Number.isFinite(Date.parse(session.expiresAt)) ||
-      !Number.isFinite(Date.parse(session.lastAuthenticatedAt)) ||\n      !session.principal?.issuer?.trim() || !session.principal?.subject?.trim() ||\n      !Number.isFinite(Date.parse(session.principal.authenticatedAt)) || Date.parse(session.principal.authenticatedAt) > now() ||\n      !Number.isFinite(Date.parse(session.principal.expiresAt)) || Date.parse(session.principal.expiresAt) <= now()) return { ok: false, reason: "SESSION_INVALID" };
+      !Number.isFinite(Date.parse(session.lastAuthenticatedAt)) ||
+      !session.principal?.issuer?.trim() || !session.principal?.subject?.trim() ||
+      !Number.isFinite(Date.parse(session.principal.authenticatedAt)) || Date.parse(session.principal.authenticatedAt) > now() ||
+      !Number.isFinite(Date.parse(session.principal.expiresAt)) || Date.parse(session.principal.expiresAt) <= now()) return { ok: false, reason: "SESSION_INVALID" };
   if (session.revoked) return { ok: false, reason: "SESSION_REVOKED" };
   if (Date.parse(session.expiresAt) <= now()) return { ok: false, reason: "SESSION_EXPIRED" };
   if (Date.parse(session.issuedAt) > now() || Date.parse(session.lastAuthenticatedAt) > now()) {
