@@ -115,9 +115,9 @@ export function createOperationalTelemetryEvent(
   ) {
     throw new Error("Operational telemetry event failed contract validation.");
   }
-  const hasDuration = Object.hasOwn(input, "durationMs");
-  const hasDependency = Object.hasOwn(input, "dependency");
-  const hasFailureCode = Object.hasOwn(input, "failureCode");
+  const hasDuration = Object.prototype.hasOwnProperty.call(input, "durationMs");
+  const hasDependency = Object.prototype.hasOwnProperty.call(input, "dependency");
+  const hasFailureCode = Object.prototype.hasOwnProperty.call(input, "failureCode");
   if (
     (hasDuration &&
       (!Number.isSafeInteger(input.durationMs) ||
