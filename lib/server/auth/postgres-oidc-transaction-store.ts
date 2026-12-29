@@ -145,8 +145,12 @@ export class PostgresOidcAuthorizationTransactionStore implements OidcAuthorizat
       nonceDigest: payload.nonceDigest,
       pkceVerifier: payload.pkceVerifier,
       redirectUri: payload.redirectUri,
-      createdAt: new Date(row.created_at).toISOString(),
-      expiresAt: new Date(row.expires_at).toISOString(),
+      createdAt: toIsoString(row.created_at),
+      expiresAt: toIsoString(row.expires_at),
     };
   }
+}
+
+function toIsoString(value: Date | string): string {
+  return value instanceof Date ? value.toISOString() : new Date(value).toISOString();
 }
