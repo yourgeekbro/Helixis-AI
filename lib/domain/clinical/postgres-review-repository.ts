@@ -39,6 +39,7 @@ export class PostgresReviewDecisionRepository implements ReviewDecisionRepositor
 
   async appendIfAbsent(input: {
     tenantId: string;
+    medicationGroupKey: string;
     idempotencyKey: string;
     requestFingerprint: string;
     decision: ReconciliationDecision;
@@ -60,9 +61,7 @@ export class PostgresReviewDecisionRepository implements ReviewDecisionRepositor
         [
           input.tenantId,
           input.decision.id,
-          // Group key is not part of ReconciliationDecision; it is carried
-          // as a persistence attribute by the request fingerprint envelope below.
-          this.groupKeyFromFingerprint(input.requestFingerprint),
+          input.medicationGroupKey,
           input.idempotencyKey,
           input.requestFingerprint,
           input.decision.supersedesDecisionId ?? null,
@@ -93,15 +92,5 @@ export class PostgresReviewDecisionRepository implements ReviewDecisionRepositor
 
   private decodeDecision(value: ReconciliationDecision | string): ReconciliationDecision {
     return (typeof value === "string" ? JSON.parse(value) : value) as ReconciliationDecision;
-  }
-
-  private groupKeyFromFingerprint(fingerprint: string): string {
-    // The service fingerprint is stable JSON. Extract its medicationGroupKey
-    // instead of duplicating a potentially divergent value in repository input.
-    const parsed = JSON.parse(fingerprint) as { medicationGroupKey?: unknown };
-    if (typeof parsed.medicationGroupKey !== "string" || !parsed.medicationGroupKey) {
-      throw new Error("Review request fingerprint must include medicationGroupKey.");
-    }
-    return parsed.medicationGroupKey;
   }
 }
