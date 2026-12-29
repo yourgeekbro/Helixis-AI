@@ -812,3 +812,33 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 **Next gate**
 - Do not implement provider-specific authentication or session lifecycle behavior until the pilot institution supplies its IdP, authoritative membership source, MFA/assurance policy, session lifecycle/logout/revocation requirements, and operational ownership.
 - Safe independent work can continue on clinical evidence persistence and data-integrity design, using synthetic data and without connecting to a live EHR/HIS.
+
+
+### 2026-12-29 — P12 clinical evidence persistence foundation
+
+**Goal**
+- Establish a tenant- and subject-scoped PostgreSQL persistence schema for source provenance, medication assertions, and coverage records without connecting to live systems.
+
+**Changes**
+- Added `db/migrations/0002_clinical_evidence.sql` with source, assertion, and coverage tables; composite tenant/subject foreign keys; temporal/coverage constraints; forced RLS; and append-only triggers.
+- Added `tests/postgres-clinical-evidence.integration.test.cjs` with synthetic rows and a temporary non-owner, non-superuser, non-BYPASSRLS role.
+- Added `docs/clinical-evidence-persistence.md` documenting the schema, controls, and limitations.
+- Expanded the PostgreSQL test command and CI PR-base filter to include this milestone.
+
+**Domain/security decisions**
+- Source assertions and coverage remain separate append-only records. Reconciliation does not overwrite source evidence.
+- Composite foreign keys bind evidence to both tenant and opaque subject reference.
+- Raw source text/document content is excluded until encryption, key management, retention, and access controls are reviewed.
+- All fixtures are synthetic. No patient registry, source connector, EHR/HIS connection, chart write, or clinical decision logic is added.
+
+**Validation**
+- GitHub Actions must pass lint, typecheck, unit tests, production build, and PostgreSQL integration. No local test/build is claimed.
+
+**Known limitations**
+- No runtime repository/driver or migration deployment process exists for these tables; subject/source reference generation is not implemented.
+- Evidence-to-review foreign keys, lifecycle-event persistence, raw source storage, encryption/key rotation, retention, export, and recovery remain future work.
+
+**Next**
+1. Inspect both CI jobs, especially PostgreSQL RLS, foreign-key, constraint, and append-only behavior.
+2. Add a typed repository only after subject-reference and encryption/key-management boundaries are agreed.
+3. Design claim-proof persistence after the evidence repository contract is established.
