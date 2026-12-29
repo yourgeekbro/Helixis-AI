@@ -6,7 +6,7 @@
 - **Product statement:** An intelligence layer to help clinicians eliminate consultant blindness.
 - **Repository:** https://github.com/yourgeekbro/Helixis-AI
 - **Log started:** 2026-12-29
-- **Current phase:** P39 multi-tenant integration registry contracts; synthetic-data demonstration only; clinical endpoints remain blocked
+- **Current phase:** P40 connector capability manifests and publisher certification contracts; synthetic-data demonstration only; clinical endpoints remain blocked
 - **Current baseline:** Initial workspace PR #1 merged into `main`; governance milestones P31–P35 subsequently merged externally. See the milestone entries below for exact PRs and CI evidence.
 
 ---
@@ -866,7 +866,42 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - No credentials, secrets, network connections, FHIR/HL7 adapters, sync workers, patient data, live EHR/HIS integration, chart writes, autonomous clinical decisions or clinical endpoint.
 
 **Validation**
-- Initial P39 run [#52592015092](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52592015092): lint and typecheck passed; PostgreSQL repository integration tests passed; unit tests had one fixture assertion failure. The revocation-terminal test supplied stale expectedStateVersion 1 after the revoke transition had advanced the record to version 3, so the implementation correctly returned VERSION_CONFLICT before reaching the terminal-transition assertion. Corrected the test to submit version 3. Full rerun pending.
+- Initial P39 run [#52592015092](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52592015092) exposed one test-fixture version mismatch; the PostgreSQL integration job passed. Corrected the revocation-terminal test to submit state version 3 after revocation.
 
 **Next**
 - P40: define connector capability manifests, immutable version identity, publisher submission and version/capability-specific certification contracts. Keep certification separate from institution connection authorization.
+
+
+**P39 validation and repository state correction**
+- Corrected full GitHub Actions run [#52592290268](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52592290268) completed successfully. Both jobs passed: lint, typecheck, unit tests, production build and PostgreSQL repository integration.
+- GitHub reports PR [#50](https://github.com/yourgeekbro/Helixis-AI/pull/50) closed and merged at `7c2312f88036b43841d69fa0ed5cec71d1229964`. This is observed repository state; no merge action was performed by the assistant.
+
+### P40 — Connector capability manifests, versioning and publisher certification — 2026-12-30
+
+**Product rule**
+- Publisher certification is a platform decision about an exact connector artifact/version and an explicit capability subset.
+- Institutional connection authorization remains a separate hospital-controlled decision scoped to tenant, organization, facilities and permitted access. A publisher certification never grants hospital access, and an institution may authorize less than the connector declares or the publisher certification covers.
+
+**Implementation on `feat/connector-capability-certification`**
+- Added `lib/domain/integration/connector-certification.ts` with versioned capability-manifest types for FHIR R4/R5, HL7 v2, REST and webhooks; interaction patterns; data direction; explicit resource types/scopes; authentication methods; data classes; incremental-sync and deletion-event declarations.
+- Added deterministic manifest validation for semantic versions, SHA-256 artifact digests, immutable source commit IDs, unique capability IDs, explicit non-empty scopes, wildcard-scope rejection, supported protocol/auth/data declarations and required metadata.
+- Added publisher submission and certification decision contracts. Certification is bound to publisher, integration, connector version, artifact digest, manifest digest and an explicit subset of requested capability IDs.
+- Certification requires a verified reviewer context with `PUBLISHER_CERTIFICATION_REVIEW`; reviewer identity is a trusted server-side prerequisite, not a browser claim.
+- Added exact-match helper for P39 production-gate consumption. It checks artifact/version/capability scope, status and expiry. Production integration must additionally verify certification authority signatures and current revocation state.
+- Added `tests/connector-certification.test.cjs` covering malformed versions/digests, duplicate and wildcard scopes, unsupported declarations, reviewer authorization, artifact/version mismatch, undeclared/unrequested capabilities, rejected decisions, expiry, revocation and separation from hospital authorization.
+- Added `docs/connector-capability-certification.md` describing immutable release identity, certification semantics, authority boundaries and limitations.
+
+**Safety and scope**
+- Manifest capabilities are declarations, not granted permissions or proof of connector behavior. A certified capability is not a clinical validation result.
+- P40 does not download or execute connector artifacts, scan for malware, verify build provenance, run sandbox tests, implement cryptographic certification signatures/revocation storage, persist submissions, expose routes/portal, or enforce runtime scopes.
+- No institutional authorization service, credentials, live network connections, FHIR/HL7 adapter, sync worker, live patient data, EHR/HIS integration, chart writes, autonomous clinical decisions or clinical endpoint.
+- Synthetic metadata only. No production connector is certified by this code change.
+
+**Validation**
+- Initial P40 run [#52592922873](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52592922873): lint and typecheck passed; PostgreSQL integration passed; unit tests found one incorrect test expectation. A valid REJECTED certification decision with an empty certified-capability set is intentionally accepted as a recorded rejection, but the test incorrectly expected an exception. Corrected the test to assert the REJECTED status and empty capability set.
+- Corrected full GitHub Actions run [#52593376094](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52593376094) passed both jobs: lint, typecheck, unit tests, production build and PostgreSQL repository integration.
+
+**Next**
+1. Complete P40 CI and address any failures with adversarial tests and log updates.
+2. P41: define hospital-owned connection authorization and non-secret credential-reference contracts; ensure institution-scoped permissions remain independent from publisher certification.
+3. P43: implement sandbox conformance and certification evidence test harnesses before considering executable third-party connector artifacts.
