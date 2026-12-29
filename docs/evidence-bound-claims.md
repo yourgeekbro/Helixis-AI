@@ -7,7 +7,7 @@
 ## Contract
 
 A medication-status claim includes:
-- stable claim ID and clinician-facing statement text;
+- stable claim ID and structured claim fields; the displayed statement is generated from the medication identity, expected status, and as-of time so free text cannot contradict the proof fields.
 - a conservative medication identity;
 - expected source-asserted status;
 - explicit clinical `asOf` time;
