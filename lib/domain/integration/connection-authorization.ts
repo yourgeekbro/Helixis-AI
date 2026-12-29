@@ -106,7 +106,9 @@ export function authorizeInstitutionalConnection(
   const declared = new Map(manifest.capabilities.map((c) => [c.capabilityId, c]));
   for (const grant of request.capabilityGrants) {
     const capability = declared.get(grant.capabilityId);
-    if (!capability) deny("CAPABILITY_GRANT_INVALID");
+    if (capability === undefined) {
+      throw new ConnectionAuthorizationError("CAPABILITY_GRANT_INVALID");
+    }
     if (!unique(grant.scopes) || !unique(grant.resourceTypes) || !unique(grant.authMethods)) {
       deny("CAPABILITY_GRANT_INVALID");
     }
