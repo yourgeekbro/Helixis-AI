@@ -90,7 +90,6 @@ test("duplicate approvals and malformed input fail closed", () => {
 
 test("internal approvals and passed gates yield review-ready without institutional authority approval", () => {
   const value = readyRegister();
-  value.approvals = value.approvals.filter(a => a.role !== "INSTITUTIONAL_AUTHORITY").map(a => a.role === "INSTITUTIONAL_AUTHORITY" ? a : a);
   const authority = value.approvals.find(a => a.role === "INSTITUTIONAL_AUTHORITY");
   assert.ok(authority);
   authority.status = "PENDING";
