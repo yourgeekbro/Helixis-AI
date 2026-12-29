@@ -109,7 +109,7 @@ function findDuplicateClusters(
 
   return [...buckets.entries()]
     .filter(([, members]) => members.length > 1)
-    .map(([fingerprint, members]) => {
+    .map(([, members]) => {
       const ordered = [...members].sort((a, b) => compareText(a.id, b.id));
       return {
         representativeAssertionId: ordered[0].id,

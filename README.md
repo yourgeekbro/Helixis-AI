@@ -35,3 +35,11 @@ The current domain model and fixtures are engineering foundations only. They are
 ## Medication reconciliation engine
 
 The P2 service in `lib/domain/clinical/reconciliation.ts` groups medication evidence conservatively, flags exact source-record duplicates without removing them, and tracks human review coverage separately from the evidence state. See [the reconciliation specification](docs/medication-reconciliation.md). It does not choose a clinically correct medication list or make treatment recommendations.
+
+## Evidence-bound clinical claims
+
+The P3 proof contract in `lib/domain/clinical/claim-proof.ts` evaluates structured medication-status claims against complete source assertions, provenance, temporal validity, declared source coverage, and freshness. Claim wording is generated from structured fields, and proof output carries inspectable source references. See [the evidence-bound claim specification](docs/evidence-bound-claims.md). A `PROVEN` result means supported under the supplied evidence contract, not proof of adherence or clinical appropriateness.
+
+## Evidence inspection workspace
+
+The current P4 patient drawer consumes the medication reconciliation and claim-proof services for one explicitly synthetic example. It shows the proof state, individual checks, reasons, and source assertion provenance. See [the evidence inspection UI specification](docs/evidence-inspection-workspace.md). Other demo patients do not inherit that fixture.
