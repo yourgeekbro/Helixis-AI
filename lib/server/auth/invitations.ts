@@ -15,11 +15,23 @@ export interface OrganizationInvitation {
   invitedBy: string;
 }
 export interface InvitationRepository {
-  createInvitation(input: OrganizationInvitation): Promise<void>;
-  /** Must atomically check one-time token digest/expiry/email and append the membership. */
+  /**
+   * Must atomically re-resolve the actor membership, verify assignable role
+   * delegation and facility scope, then append the invitation.
+   */
+  createInvitation(input: {
+    invitation: OrganizationInvitation;
+    actorMembershipId: string;
+  }): Promise<"CREATED" | "ROLE_ASSIGNMENT_DENIED" | "FACILITY_SCOPE_DENIED" | "ACTOR_MEMBERSHIP_INACTIVE">;
+  /**
+   * Must atomically match token digest, tenant, verified email and issuer+subject,
+   * consume the invitation once and append membership for that exact identity.
+   */
   consumeInvitation(input: {
-    tenantId: string; tokenDigest: string; normalizedEmail: string; acceptedAt: string;
-  }): Promise<{ status: "ACCEPTED"; membership: OrganizationMembership } | { status: "NOT_FOUND" | "EXPIRED" | "EMAIL_MISMATCH" | "ALREADY_USED" }>;
+    tenantId: string; tokenDigest: string; normalizedEmail: string;
+    issuer: string; subject: string; acceptedAt: string;
+  }): Promise<{ status: "ACCEPTED"; membership: OrganizationMembership } |
+    { status: "NOT_FOUND" | "EXPIRED" | "EMAIL_MISMATCH" | "ALREADY_USED" | "IDENTITY_MISMATCH" }>;
 }
 export interface InvitationResult { invitation: OrganizationInvitation; token: string; }
 export class InvitationError extends Error {
@@ -36,13 +48,16 @@ export async function createOrganizationInvitation(
   now: string,
 ): Promise<InvitationResult> {
   if (!access.permissions.has("organization.members.manage")) throw new InvitationError("PERMISSION_DENIED");
+  if (typeof input.email !== "string") throw new InvitationError("INPUT_INVALID");
   const normalizedEmail = input.email.trim().toLowerCase();
-  if (typeof input.email !== "string" || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail) || normalizedEmail.length > 254 ||
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail) || normalizedEmail.length > 254 ||
       !input.invitationId?.trim() || !Array.isArray(input.roleIds) || !input.roleIds.length ||
-      input.roleIds.some((id) => typeof id !== "string" || !id.trim()) || new Set(input.roleIds).size !== input.roleIds.length ||
+      input.roleIds.some((id) => typeof id !== "string" || !id.trim()) ||
+      new Set(input.roleIds).size !== input.roleIds.length ||
       !Array.isArray(input.facilityIds) || new Set(input.facilityIds).size !== input.facilityIds.length ||
       input.facilityIds.some((id) => !access.facilityIds.has(id)) ||
-      !Number.isFinite(Date.parse(input.expiresAt)) || Date.parse(input.expiresAt) <= Date.parse(now) ||
+      !Number.isFinite(Date.parse(now)) || !Number.isFinite(Date.parse(input.expiresAt)) ||
+      Date.parse(input.expiresAt) <= Date.parse(now) ||
       Date.parse(input.expiresAt) > Date.parse(now) + 14 * 24 * 60 * 60 * 1000) {
     throw new InvitationError("INPUT_INVALID");
   }
@@ -53,7 +68,10 @@ export async function createOrganizationInvitation(
     tokenDigest: digestInvitationToken(token), expiresAt: input.expiresAt,
     status: "PENDING", invitedBy: access.principal.issuer + "|" + access.principal.subject,
   };
-  await repository.createInvitation(invitation);
+  const result = await repository.createInvitation({
+    invitation, actorMembershipId: access.membership.membershipId,
+  });
+  if (result !== "CREATED") throw new InvitationError(result);
   return { invitation, token };
 }
 
@@ -63,10 +81,12 @@ export async function acceptOrganizationInvitation(
   repository: InvitationRepository,
 ): Promise<OrganizationMembership> {
   if (!principal.emailVerified || !principal.email?.trim()) throw new InvitationError("VERIFIED_EMAIL_REQUIRED");
-  if (!input.token || input.token.length > 256 || !Number.isFinite(Date.parse(input.acceptedAt))) throw new InvitationError("INPUT_INVALID");
+  if (!input.tenantId?.trim() || !input.token || input.token.length > 256 ||
+      !Number.isFinite(Date.parse(input.acceptedAt))) throw new InvitationError("INPUT_INVALID");
   const result = await repository.consumeInvitation({
     tenantId: input.tenantId, tokenDigest: digestInvitationToken(input.token),
-    normalizedEmail: principal.email.trim().toLowerCase(), acceptedAt: input.acceptedAt,
+    normalizedEmail: principal.email.trim().toLowerCase(),
+    issuer: principal.issuer, subject: principal.subject, acceptedAt: input.acceptedAt,
   });
   if (result.status !== "ACCEPTED") throw new InvitationError(result.status);
   if (result.membership.issuer !== principal.issuer || result.membership.subject !== principal.subject ||

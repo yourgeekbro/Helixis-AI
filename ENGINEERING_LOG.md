@@ -1121,3 +1121,10 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - Added unit tests for role isolation, identity lifecycle delegation, recovery enumeration resistance, atomic-organization contract, facility permissions, membership and facility scope, invite token handling, session expiry/MFA and independent product authorization.
 - These are provider-neutral domain/service contracts plus web shell. They do not establish a live account provider, durable membership/invitation store, session-cookie issuer, API route middleware, identity federation or institutional approval.
 - CI pending. P47–P54 are not validated until both quality and PostgreSQL integration jobs pass.
+
+ 
+#### P47–P54 initial CI parser correction and invitation hardening
+- Initial run [#52604818726](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52604818726) failed during lint because newline escape text was accidentally written literally into the account-lifecycle and session-security TypeScript modules. No lint/typecheck/tests/build conclusions could be drawn beyond this parser failure; PostgreSQL integration was still in progress.
+- Corrected both modules to contain real line breaks; account service now exposes provider-delegated MFA challenge completion and session validation checks the verified principal timestamps.
+- Hardened invitation repository contracts: invitation creation must atomically re-resolve the inviter and reject non-delegable role grants; acceptance binds the verified email plus issuer and subject inside the one-time consume transaction. The raw invitation token is never persisted.
+- Full CI rerun required.
