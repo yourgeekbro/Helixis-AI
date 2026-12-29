@@ -712,3 +712,11 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - P32's initial integration assertion used two expected permission-denied statements in the same transaction. PostgreSQL marks a transaction aborted after the first expected error, so the second assertion observed SQLSTATE 25P02 rather than the intended 42501.
 - Restored the integration test and moved each expected permission denial into its own transaction with guaranteed rollback. The production RLS and append-only migration were unchanged.
 - Re-run full CI on the corrected head; P32 remains unvalidated until both jobs pass.
+
+
+### P32 stored snapshot integrity verification — 2026-12-29
+
+- Hardened canonical JSON serialization against prototype-sensitive keys and locale-dependent key ordering.
+- The version repository now recomputes SHA-256 from every stored snapshot returned by append/get/list and rejects a mismatch rather than returning a silently altered register snapshot.
+- Added a regression test that mutates a stored snapshot in the fake database and confirms reads fail closed on digest mismatch.
+- Full cumulative CI is required after this integrity check was added.
