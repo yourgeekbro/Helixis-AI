@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { validateReadinessRegister } from "./readiness-register-validator";
 import type { GovernanceTrustKey, SignedGovernanceEnvelope } from "./governance-signature-verifier";
 import type {
@@ -41,7 +42,6 @@ export interface InstitutionalGovernanceWorkflowDependencies {
   audit: GovernanceAuditStore;
   trustKeys(): Promise<readonly GovernanceTrustKey[]>;
   validateSnapshot(snapshot: unknown): boolean;
-  createId(): string;
 }
 
 export class GovernanceWorkflowError extends Error {
@@ -110,7 +110,7 @@ export class InstitutionalGovernanceReviewWorkflow {
       actor: { issuer: actor.actorIssuer, subject: actor.actorSubject }, snapshot: input.snapshot,
     });
     await this.appendAudit(actor, input.registerId, input.version, input.idempotencyKey,
-      "REGISTER_VERSION_APPENDED", "PUBLISH_REGISTER_VERSION", "SUCCESS", null);
+      "REGISTER_VERSION_APPENDED", "PUBLISH_REGISTER_VERSION", "SUCCESS", null, result.record.createdAt);
     return result;
   }
 
@@ -137,12 +137,12 @@ export class InstitutionalGovernanceReviewWorkflow {
       input.payload.eventType === "SUPERSEDED" ? "APPROVAL_SUPERSEDED" : "APPROVAL_EVENT_APPENDED";
     await this.appendAudit(actor, input.payload.registerId, input.payload.registerVersion,
       input.idempotencyKey, auditType, "RECORD_APPROVAL_LIFECYCLE_EVENT", "SUCCESS",
-      input.payload.reason);
+      input.payload.reason, input.payload.occurredAt);
     return result;
   }
 
   async evaluateRegister(input: {
-    registerId: string; version: number; idempotencyKey: string; now?: Date;
+    registerId: string; version: number; idempotencyKey: string; now: Date;
   }): Promise<{
     register: StoredGovernanceRegisterVersion;
     computedDecision: string;
@@ -176,7 +176,7 @@ export class InstitutionalGovernanceReviewWorkflow {
     const candidate = { ...snapshot, approvals };
     const validation = validateReadinessRegister(candidate, input.now);
     await this.appendAudit(actor, input.registerId, input.version, input.idempotencyKey,
-      "DECISION_COMPUTED", "COMPUTE_READINESS_DECISION", "SUCCESS", null);
+      "DECISION_COMPUTED", "COMPUTE_READINESS_DECISION", "SUCCESS", null, input.now.toISOString());
     return {
       register, computedDecision: validation.computedDecision,
       declaredDecision: validation.declaredDecision, consistent: validation.consistent,
@@ -197,14 +197,16 @@ export class InstitutionalGovernanceReviewWorkflow {
     actor: GovernanceWorkflowActor, registerId: string, registerVersion: number,
     idempotencyKey: string, eventType: "REGISTER_VERSION_APPENDED" | "APPROVAL_EVENT_APPENDED" |
       "APPROVAL_REVOKED" | "APPROVAL_SUPERSEDED" | "DECISION_COMPUTED",
-    action: string, outcome: "SUCCESS", reason: string | null,
+    action: string, outcome: "SUCCESS", reason: string | null, occurredAt: string,
   ): Promise<void> {
     try {
+      const auditId = "gov-audit-" + createHash("sha256")
+        .update(actor.tenantId + ":" + registerId + ":" + idempotencyKey).digest("hex").slice(0, 32);
       await this.dependencies.audit.append({
         tenantId: actor.tenantId, idempotencyKey: "governance:" + idempotencyKey,
         payload: {
-          auditId: this.dependencies.createId(), registerId, registerVersion, eventType,
-          action, outcome, occurredAt: new Date().toISOString(),
+          auditId, registerId, registerVersion, eventType,
+          action, outcome, occurredAt,
           actorIssuer: actor.actorIssuer, actorSubject: actor.actorSubject,
           reason, requestId: actor.requestId,
         },
