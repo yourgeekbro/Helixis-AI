@@ -6,7 +6,7 @@
 - **Product statement:** An intelligence layer to help clinicians eliminate consultant blindness.
 - **Repository:** https://github.com/yourgeekbro/Helixis-AI
 - **Log started:** 2026-12-29
-- **Current phase:** P38 integration-platform architecture; synthetic-data demonstration only; clinical endpoints remain blocked
+- **Current phase:** P39 multi-tenant integration registry contracts; synthetic-data demonstration only; clinical endpoints remain blocked
 - **Current baseline:** Initial workspace PR #1 merged into `main`; governance milestones P31–P35 subsequently merged externally. See the milestone entries below for exact PRs and CI evidence.
 
 ---
@@ -840,7 +840,33 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - Synthetic data and sandbox-only demonstrations remain mandatory until institutional authorization and infrastructure release gates are evidenced.
 
 **Validation**
-- GitHub Actions full validation is pending on the P38 documentation branch. Do not mark P38 validated until quality and PostgreSQL integration jobs both pass.
+- P38 full GitHub Actions run [#52591534043](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52591534043) completed successfully: lint, TypeScript typecheck, unit tests, production build and PostgreSQL repository integration all passed.
 
 **Next**
 - P39: implement multi-tenant integration registry and lifecycle contracts as vendor-neutral domain/API contracts, including organization/facility scoping, explicit state transitions, ownership and authorization checks. No live connections or secret material.
+
+
+### P39 — Multi-tenant integration registry and lifecycle contracts — 2026-12-29
+
+**Goal**
+- Define vendor-neutral control-plane contracts for tenant/organization/facility-scoped integration registration and safe lifecycle changes, without selecting a database or connecting to an institution.
+
+**Implementation on `feat/multi-tenant-integration-registry`**
+- Added `lib/domain/integration/integration-registry.ts` with registration metadata, immutable environment identity, lifecycle states/actions, verified manager context, production gate attestations, transition events and a repository interface.
+- Added deterministic registration validation and transition logic. Transitions require authoritative tenant, organization and complete facility scope, `INTEGRATION_MANAGE` capability, expected state version, bounded idempotency key, rationale and server timestamp.
+- Defined explicit REGISTERED / ACTIVE / SUSPENDED / REVOKED / RETIRED transition rules. Retired registrations are terminal; revoked registrations can only be retired.
+- Production activation requires two independent, current and exact-scope attestations: publisher certification for the exact publisher/integration/version, and institution authorization for the exact tenant/organization/facility set/integration/version.
+- Environment is immutable for a registration. Promotion must create a separate registration, preserving environment-specific approval history.
+- Added `tests/integration-registry.test.cjs` for tenant and facility isolation, capability denial, stale versions, invalid transitions, suspension/resumption, production dual-gate enforcement, version/scope mismatch, expiry and input immutability.
+- Added `docs/multi-tenant-integration-registry.md` describing the lifecycle, authorization boundary, atomic persistence requirements and non-goals.
+
+**Important implementation boundary**
+- Actor context and production attestations are trusted server-side inputs, not browser claims. The P39 pure transition function does not authenticate or verify those dependencies.
+- The repository interface is a contract only. No database schema, transaction implementation, durable idempotency, auth provider, membership/facility resolver, publisher certification authority, production connection authorization service, API route or UI is implemented.
+- No credentials, secrets, network connections, FHIR/HL7 adapters, sync workers, patient data, live EHR/HIS integration, chart writes, autonomous clinical decisions or clinical endpoint.
+
+**Validation**
+- Initial P39 run [#52592015092](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52592015092): lint and typecheck passed; PostgreSQL repository integration tests passed; unit tests had one fixture assertion failure. The revocation-terminal test supplied stale expectedStateVersion 1 after the revoke transition had advanced the record to version 3, so the implementation correctly returned VERSION_CONFLICT before reaching the terminal-transition assertion. Corrected the test to submit version 3. Full rerun pending.
+
+**Next**
+- P40: define connector capability manifests, immutable version identity, publisher submission and version/capability-specific certification contracts. Keep certification separate from institution connection authorization.
