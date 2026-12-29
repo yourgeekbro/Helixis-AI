@@ -15,8 +15,8 @@ export interface EncryptedOidcPayload {
  * encryption and support decrypting envelopes created by still-valid keys.
  */
 export interface OidcTransactionCipher {
-  encrypt(plaintext: string): Promise<EncryptedOidcPayload>;
-  decrypt(envelope: EncryptedOidcPayload): Promise<string>;
+  encrypt(plaintext: string, associatedData: string): Promise<EncryptedOidcPayload>;
+  decrypt(envelope: EncryptedOidcPayload, associatedData: string): Promise<string>;
 }
 
 export interface OidcTransactionSqlExecutor {
@@ -75,12 +75,15 @@ export class PostgresOidcAuthorizationTransactionStore implements OidcAuthorizat
       throw new Error("OIDC authorization transaction is invalid.");
     }
 
+    const createdAtIso = new Date(createdAt).toISOString();
+    const expiresAtIso = new Date(expiresAt).toISOString();
+    const aad = transactionAssociatedData(transaction.stateDigest, createdAtIso, expiresAtIso);
     const protectedPayload: ProtectedTransactionPayload = {
       nonceDigest: transaction.nonceDigest,
       pkceVerifier: transaction.pkceVerifier,
       redirectUri: transaction.redirectUri,
     };
-    const envelope = await this.cipher.encrypt(JSON.stringify(protectedPayload));
+    const envelope = await this.cipher.encrypt(JSON.stringify(protectedPayload), aad);
 
     await this.database.query(
       `INSERT INTO helixis_oidc_authorization_transactions
@@ -89,8 +92,8 @@ export class PostgresOidcAuthorizationTransactionStore implements OidcAuthorizat
        VALUES ($1, $2, $3, $4, $5, $6, $7)`,
       [
         transaction.stateDigest,
-        transaction.createdAt,
-        transaction.expiresAt,
+        createdAtIso,
+        expiresAtIso,
         envelope.keyId,
         Buffer.from(envelope.nonce),
         Buffer.from(envelope.authenticationTag),
@@ -116,12 +119,17 @@ export class PostgresOidcAuthorizationTransactionStore implements OidcAuthorizat
     const row = result.rows[0];
     if (!row || Date.parse(String(row.expires_at)) <= Date.parse(now)) return null;
 
-    const plaintext = await this.cipher.decrypt({
-      keyId: row.encryption_key_id,
-      nonce: row.encryption_nonce,
-      authenticationTag: row.encryption_auth_tag,
-      ciphertext: row.encrypted_payload,
-    });
+    const createdAt = toIsoString(row.created_at);
+    const expiresAt = toIsoString(row.expires_at);
+    const plaintext = await this.cipher.decrypt(
+      {
+        keyId: row.encryption_key_id,
+        nonce: row.encryption_nonce,
+        authenticationTag: row.encryption_auth_tag,
+        ciphertext: row.encrypted_payload,
+      },
+      transactionAssociatedData(stateDigest, createdAt, expiresAt),
+    );
 
     let payload: ProtectedTransactionPayload;
     try {
@@ -145,12 +153,16 @@ export class PostgresOidcAuthorizationTransactionStore implements OidcAuthorizat
       nonceDigest: payload.nonceDigest,
       pkceVerifier: payload.pkceVerifier,
       redirectUri: payload.redirectUri,
-      createdAt: toIsoString(row.created_at),
-      expiresAt: toIsoString(row.expires_at),
+      createdAt,
+      expiresAt,
     };
   }
 }
 
 function toIsoString(value: Date | string): string {
   return value instanceof Date ? value.toISOString() : new Date(value).toISOString();
+}
+
+function transactionAssociatedData(stateDigest: string, createdAt: string, expiresAt: string): string {
+  return JSON.stringify({ stateDigest, createdAt, expiresAt });
 }
