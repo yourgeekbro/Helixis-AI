@@ -1,0 +1,114 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const { ClaimProofReadService } = require("../.test-dist/lib/server/clinical/claim-proof-read-service.js");
+
+const now = Date.parse("2026-12-29T12:00:00.000Z");
+const principal = {
+  issuer: "https://identity.example.test",
+  subject: "clinician-123",
+  displayName: "Verified Clinician",
+  authenticatedAt: "2026-12-29T11:00:00.000Z",
+  expiresAt: "2026-12-29T13:00:00.000Z",
+};
+const membership = {
+  membershipId: "membership-1",
+  issuer: principal.issuer,
+  subject: principal.subject,
+  tenantId: "tenant-alpha",
+  status: "ACTIVE",
+  role: "CONSULTANT",
+  displayName: "Consultant",
+  capabilities: ["clinical:medication-review:read"],
+};
+
+function fixture({ member = membership, subjectAllowed = true, proofs = {} } = {}) {
+  const calls = { membership: [], subject: [], get: [], list: [] };
+  const service = new ClaimProofReadService({
+    now: () => now,
+    memberships: { async findMembership(input) { calls.membership.push(input); return member; } },
+    subjects: { async canReadSubject(input) { calls.subject.push(input); return subjectAllowed; } },
+    proofs: {
+      async get(input) { calls.get.push(input); return proofs.get ?? null; },
+      async list(input) { calls.list.push(input); return proofs.list ?? []; },
+    },
+  });
+  return { service, calls };
+}
+
+test("get resolves active tenant, read capability, and subject authorization before repository access", async () => {
+  const ctx = fixture({ proofs: { get: { proofId: "proof-1" } } });
+  const result = await ctx.service.get({
+    principal, requestedTenantId: "tenant-alpha", subjectRef: "opaque-subject-1", proofId: "proof-1",
+  });
+  assert.deepEqual(result, { ok: true, value: { proofId: "proof-1" } });
+  assert.equal(ctx.calls.subject[0].tenantId, "tenant-alpha");
+  assert.equal(ctx.calls.subject[0].subjectRef, "opaque-subject-1");
+  assert.deepEqual(ctx.calls.get[0], {
+    tenantId: "tenant-alpha", subjectRef: "opaque-subject-1", proofId: "proof-1",
+  });
+});
+
+test("denies missing or inactive tenant membership without subject or proof lookup", async () => {
+  for (const [member, reason] of [[null, "MEMBERSHIP_NOT_FOUND"], [{ ...membership, status: "SUSPENDED" }, "MEMBERSHIP_INACTIVE"]]) {
+    const ctx = fixture({ member });
+    const result = await ctx.service.get({ principal, requestedTenantId: "tenant-alpha", subjectRef: "subject", proofId: "proof" });
+    assert.deepEqual(result, { ok: false, reason });
+    assert.equal(ctx.calls.subject.length, 0);
+    assert.equal(ctx.calls.get.length, 0);
+  }
+});
+
+test("denies users without explicit read capability before subject or proof lookup", async () => {
+  const ctx = fixture({ member: { ...membership, capabilities: ["clinical:medication-review:write"] } });
+  const result = await ctx.service.get({ principal, requestedTenantId: "tenant-alpha", subjectRef: "subject", proofId: "proof" });
+  assert.deepEqual(result, { ok: false, reason: "CAPABILITY_DENIED" });
+  assert.equal(ctx.calls.subject.length, 0);
+  assert.equal(ctx.calls.get.length, 0);
+});
+
+test("denies subject outside the verified user's authorized scope before proof lookup", async () => {
+  const ctx = fixture({ subjectAllowed: false });
+  const result = await ctx.service.get({ principal, requestedTenantId: "tenant-alpha", subjectRef: "other-subject", proofId: "proof" });
+  assert.deepEqual(result, { ok: false, reason: "SUBJECT_ACCESS_DENIED" });
+  assert.equal(ctx.calls.get.length, 0);
+});
+
+test("list applies the same authorization chain and passes only resolved tenant scope", async () => {
+  const ctx = fixture({ proofs: { list: [{ proofId: "proof-1" }] } });
+  const result = await ctx.service.list({
+    principal, tenantId: "tenant-alpha", subjectRef: "opaque-subject-1", limit: 5,
+    before: "2026-12-30T00:00:00.000Z",
+  });
+  assert.deepEqual(result, { ok: true, value: [{ proofId: "proof-1" }] });
+  assert.deepEqual(ctx.calls.list[0], {
+    tenantId: "tenant-alpha", subjectRef: "opaque-subject-1", limit: 5,
+    before: "2026-12-30T00:00:00.000Z",
+  });
+});
+
+test("list rejects invalid pagination before performing authorization or repository access", async () => {
+  const ctx = fixture();
+  const result = await ctx.service.list({ principal, tenantId: "tenant-alpha", subjectRef: "subject", limit: 101 });
+  assert.deepEqual(result, { ok: false, reason: "INVALID_REQUEST" });
+  assert.equal(ctx.calls.membership.length, 0);
+  assert.equal(ctx.calls.list.length, 0);
+});
+
+test("get rejects missing selectors before performing authorization or repository access", async () => {
+  const ctx = fixture();
+  const result = await ctx.service.get({ principal, requestedTenantId: " ", subjectRef: "subject", proofId: "proof" });
+  assert.deepEqual(result, { ok: false, reason: "INVALID_REQUEST" });
+  assert.equal(ctx.calls.membership.length, 0);
+  assert.equal(ctx.calls.get.length, 0);
+});
+
+test("expired identity is denied before subject or proof lookup", async () => {
+  const ctx = fixture();
+  const result = await ctx.service.get({
+    principal: { ...principal, expiresAt: "2026-12-29T11:59:00.000Z" },
+    requestedTenantId: "tenant-alpha", subjectRef: "subject", proofId: "proof",
+  });
+  assert.deepEqual(result, { ok: false, reason: "IDENTITY_INVALID" });
+  assert.equal(ctx.calls.subject.length, 0);
+  assert.equal(ctx.calls.get.length, 0);
+});
