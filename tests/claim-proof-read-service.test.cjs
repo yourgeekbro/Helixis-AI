@@ -78,13 +78,13 @@ test("list decodes signed cursor only after the complete authorization chain", a
   const ctx = fixture({ proofs: { list: [{ proofId: "proof-1" }] } });
   const result = await ctx.service.list({
     principal, tenantId: "tenant-alpha", subjectRef: "opaque-subject-1", limit: 5,
-    before: { evaluatedAt: "2026-12-29T10:00:00.000Z", proofId: "proof-older" },
+    cursorToken: "signed.cursor.token",
   });
   assert.deepEqual(result, { ok: true, value: [{ proofId: "proof-1" }] });
   assert.deepEqual(ctx.calls.cursor[0], { token: "signed.cursor.token", scope: { tenantId: "tenant-alpha", subjectRef: "opaque-subject-1" } });
   assert.deepEqual(ctx.calls.list[0], {
     tenantId: "tenant-alpha", subjectRef: "opaque-subject-1", limit: 5,
-    before: "2026-12-30T00:00:00.000Z",
+    before: { evaluatedAt: "2026-12-29T10:00:00.000Z", proofId: "proof-older" },
   });
 });
 
@@ -94,6 +94,7 @@ test("list rejects invalid pagination before performing authorization or reposit
   assert.deepEqual(result, { ok: false, reason: "INVALID_REQUEST" });
   assert.equal(ctx.calls.membership.length, 0);
   assert.equal(ctx.calls.list.length, 0);
+  assert.equal(ctx.calls.cursor.length, 0);
 });
 
 test("get rejects missing selectors before performing authorization or repository access", async () => {
