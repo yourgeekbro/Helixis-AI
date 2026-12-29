@@ -50,7 +50,7 @@ function isCanonicalTimestamp(value: string): boolean {
 
 /** Collapse authorization denials to the same public response to prevent enumeration. */
 export function mapClaimProofReadDenial(reason: ClaimProofReadDenial): HttpResult<ClaimProofApiError> {
-  if (reason === "INVALID_REQUEST") {
+  if (reason === "INVALID_REQUEST" || reason === "CURSOR_INVALID") {
     return { status: 400, body: { error: { code: "INVALID_REQUEST", message: "The request is invalid." } } };
   }
   return { status: 404, body: { error: { code: "NOT_FOUND", message: "The requested resource was not found." } } };
