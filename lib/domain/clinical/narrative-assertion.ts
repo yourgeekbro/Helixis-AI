@@ -164,7 +164,7 @@ export function validateNarrativeClinicalAssertion(
     issues.push("EVIDENCE_SECTION_REQUIRED");
   }
 
-  if (locator.quotedText !== undefined && !locator.quotedText.trim()) {
+  if (assertion.evidence.quotedText !== undefined && !assertion.evidence.quotedText.trim()) {
     issues.push("QUOTED_EVIDENCE_MUST_NOT_BE_BLANK");
   }
   return issues;
