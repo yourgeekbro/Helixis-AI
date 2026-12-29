@@ -44,8 +44,10 @@ function fixture() {
   };
   const input = {
     tenantId: "tenant-a",
+    medicationGroupKey: "medication:synthetic",
     idempotencyKey: "key-1",
     requestFingerprint: JSON.stringify({
+      actorId: "reviewer-1",
       medicationGroupKey: "medication:synthetic",
       outcome: "DEFERRED",
       rationale: decision.rationale,
