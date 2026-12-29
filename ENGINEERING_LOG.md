@@ -261,3 +261,10 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - Added `tsconfig.test.json` to compile only the domain model into an ignored temporary output directory.
 - Added `npm test` using Node's built-in test runner, with tests covering the initial model invariants.
 - Extended GitHub Actions to execute the test suite before the production build.
+
+
+**Pull request**
+- Opened PR [#3 — Provenance-aware clinical medication domain model](https://github.com/yourgeekbro/Helixis-AI/pull/3).
+- Branch: `feat/clinical-domain-model`.
+- PR head at opening: `3be15e459ce26533735b3322e4d49c07b87e500b`.
+- CI run: [run #4](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52478573343); pending at the time of this entry.
