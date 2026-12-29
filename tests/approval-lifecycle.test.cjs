@@ -24,6 +24,7 @@ function makeEvent(eventType, sequence, extra = {}) {
     role, sequence, eventType, actorRef: "actor-" + actorRole,
     occurredAt: "2026-12-29T11:00:00.000Z",
     approvalExpiresAt: eventType === "APPROVED" ? "2027-01-29T11:00:00.000Z" : null,
+    scope: eventType === "APPROVED" ? "Institutional staging review" : null,
     reason: eventType === "REVOKED" || eventType === "SUPERSEDED" ? "Documented governance reason" : null,
     supersededByRegisterVersion: eventType === "SUPERSEDED" ? 2 : null,
     ...extra,
