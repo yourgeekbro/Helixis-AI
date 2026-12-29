@@ -78,10 +78,10 @@ test("list decodes signed cursor only after the complete authorization chain", a
   const ctx = fixture({ proofs: { list: [{ proofId: "proof-1" }] } });
   const result = await ctx.service.list({
     principal, tenantId: "tenant-alpha", subjectRef: "opaque-subject-1", limit: 5,
-    cursorToken: "signed.cursor.token",
+    cursorToken: "signed.cursor.token-123",
   });
   assert.deepEqual(result, { ok: true, value: [{ proofId: "proof-1" }] });
-  assert.deepEqual(ctx.calls.cursor[0], { token: "signed.cursor.token", scope: { tenantId: "tenant-alpha", subjectRef: "opaque-subject-1" } });
+  assert.deepEqual(ctx.calls.cursor[0], { token: "signed.cursor.token-123", scope: { tenantId: "tenant-alpha", subjectRef: "opaque-subject-1" } });
   assert.deepEqual(ctx.calls.list[0], {
     tenantId: "tenant-alpha", subjectRef: "opaque-subject-1", limit: 5,
     before: { evaluatedAt: "2026-12-29T10:00:00.000Z", proofId: "proof-older" },
@@ -118,13 +118,13 @@ test("expired identity is denied before subject or proof lookup", async () => {
 
 test("list denies membership and subject access before cursor decoding or proof reads", async () => {
   const noMembership = fixture({ member: null });
-  const denied = await noMembership.service.list({ principal, tenantId: "tenant-alpha", subjectRef: "subject", cursorToken: "signed.cursor.token" });
+  const denied = await noMembership.service.list({ principal, tenantId: "tenant-alpha", subjectRef: "subject", cursorToken: "signed.cursor.token-123" });
   assert.deepEqual(denied, { ok: false, reason: "MEMBERSHIP_NOT_FOUND" });
   assert.equal(noMembership.calls.cursor.length, 0);
   assert.equal(noMembership.calls.list.length, 0);
 
   const noSubject = fixture({ subjectAllowed: false });
-  const subjectDenied = await noSubject.service.list({ principal, tenantId: "tenant-alpha", subjectRef: "subject", cursorToken: "signed.cursor.token" });
+  const subjectDenied = await noSubject.service.list({ principal, tenantId: "tenant-alpha", subjectRef: "subject", cursorToken: "signed.cursor.token-123" });
   assert.deepEqual(subjectDenied, { ok: false, reason: "SUBJECT_ACCESS_DENIED" });
   assert.equal(noSubject.calls.cursor.length, 0);
   assert.equal(noSubject.calls.list.length, 0);
