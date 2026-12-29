@@ -14,3 +14,8 @@ test("extraction confidence is not clinical certainty",()=>{const x=valid();x.ex
 test("rejects unknown polarity paired with known certainty",()=>{const x=valid();x.polarity="UNKNOWN";assert.ok(validateNarrativeClinicalAssertion(x).includes("UNKNOWN_POLARITY_REQUIRES_UNKNOWN_CERTAINTY"));});
 test("rejects actor metadata for unknown attribution",()=>{const x=valid();x.attribution={kind:"UNKNOWN",actorRef:"actor"};assert.ok(validateNarrativeClinicalAssertion(x).includes("UNKNOWN_ATTRIBUTION_MUST_NOT_CARRY_ACTOR_METADATA"));});
 test("requires family member experiencer for family history",()=>{const x=valid();x.concept.domain="FAMILY_HISTORY";assert.ok(validateNarrativeClinicalAssertion(x).includes("FAMILY_HISTORY_REQUIRES_FAMILY_MEMBER_EXPERIENCER"));});
+
+test("accepts conditional plan wording as an explicit modality",()=>{const x=valid();x.certainty="CONDITIONAL";assert.deepEqual(validateNarrativeClinicalAssertion(x),[]);});
+test("accepts family history when the experiencer is a family member",()=>{const x=valid();x.concept.domain="FAMILY_HISTORY";x.experiencer="FAMILY_MEMBER";assert.deepEqual(validateNarrativeClinicalAssertion(x),[]);});
+test("accepts ambiguous attribution without inventing an author",()=>{const x=valid();x.attribution={kind:"UNKNOWN"};assert.deepEqual(validateNarrativeClinicalAssertion(x),[]);});
+test("rejects blank optional source and actor metadata",()=>{const x=valid();x.evidence.sourceVersion=" ";x.attribution.role=" ";const e=validateNarrativeClinicalAssertion(x);assert.ok(e.includes("OPTIONAL_METADATA_MUST_NOT_BE_BLANK"));});
