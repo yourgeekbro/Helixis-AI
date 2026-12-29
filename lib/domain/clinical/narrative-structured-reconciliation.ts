@@ -24,7 +24,7 @@ export interface NarrativeStructuredReconciliationResult {
  issues: Array<{ assertionId: string; source: "NARRATIVE" | "STRUCTURED"; code: string }>;
 }
 function conceptKey(c: NarrativeConcept): string | null {
- if (c.system && c.code) return "code:" + c.system.trim().toLowerCase() + "|" + c.code.trim();
+ if (c.system && c.code) return "code:" + c.system.trim() + "|" + c.code.trim();
  const display = c.display.trim().replace(/\s+/g, " ").toLowerCase();
  return display ? "display:" + c.domain + "|" + display : null;
 }
