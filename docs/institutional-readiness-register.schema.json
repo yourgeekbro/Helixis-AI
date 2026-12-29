@@ -1,0 +1,262 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:helixis:institutional-readiness-register:v1",
+  "title": "Helixis Institutional Readiness Register",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "registerId",
+    "profileVersion",
+    "reviewedAt",
+    "environment",
+    "decision",
+    "decisionBasis",
+    "approvals",
+    "gates",
+    "openRisks"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "registerId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "profileVersion": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+    },
+    "reviewedAt": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time"
+    },
+    "environment": {
+      "enum": [
+        "DEVELOPMENT",
+        "TEST",
+        "STAGING",
+        "PRODUCTION",
+        "UNSPECIFIED"
+      ]
+    },
+    "decision": {
+      "enum": [
+        "BLOCKED",
+        "CONDITIONAL",
+        "READY_FOR_INSTITUTIONAL_REVIEW",
+        "INSTITUTIONALLY_APPROVED"
+      ]
+    },
+    "decisionBasis": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 2000
+    },
+    "approvals": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "role",
+          "status",
+          "approverRef",
+          "approvedAt",
+          "scope"
+        ],
+        "properties": {
+          "role": {
+            "enum": [
+              "SERVICE_OWNER",
+              "SECURITY",
+              "PRIVACY",
+              "CLINICAL_GOVERNANCE",
+              "INFRASTRUCTURE",
+              "INSTITUTIONAL_AUTHORITY"
+            ]
+          },
+          "status": {
+            "enum": [
+              "NOT_REQUESTED",
+              "PENDING",
+              "APPROVED",
+              "REJECTED",
+              "EXPIRED"
+            ]
+          },
+          "approverRef": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 256
+          },
+          "approvedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "scope": {
+            "type": "string",
+            "maxLength": 500
+          }
+        }
+      }
+    },
+    "gates": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "gateId",
+          "category",
+          "status",
+          "mandatory",
+          "ownerRef",
+          "dueDate",
+          "evidenceRefs",
+          "lastVerifiedAt",
+          "notes"
+        ],
+        "properties": {
+          "gateId": {
+            "type": "string",
+            "pattern": "^[A-Z0-9_]{2,64}$"
+          },
+          "category": {
+            "enum": [
+              "AVAILABILITY",
+              "CAPACITY",
+              "EVENT_LOSS",
+              "EXPORTER_RECOVERY",
+              "RETENTION",
+              "ACCESS_CONTROL",
+              "TRANSPORT_STORAGE",
+              "AUDIT_DEPENDENCY",
+              "MONITORING_RESPONSE",
+              "RESILIENCE",
+              "IDENTITY",
+              "TENANT_MEMBERSHIP",
+              "SUBJECT_ACCESS",
+              "DEPLOYMENT",
+              "INSTITUTIONAL_AUTHORIZATION"
+            ]
+          },
+          "status": {
+            "enum": [
+              "NOT_EVIDENCED",
+              "IN_PROGRESS",
+              "PASS",
+              "FAIL",
+              "NOT_APPLICABLE_APPROVED"
+            ]
+          },
+          "mandatory": {
+            "type": "boolean"
+          },
+          "ownerRef": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 256
+          },
+          "dueDate": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "evidenceRefs": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            "uniqueItems": true
+          },
+          "lastVerifiedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "notes": {
+            "type": "string",
+            "maxLength": 2000
+          }
+        }
+      }
+    },
+    "openRisks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "riskId",
+          "severity",
+          "description",
+          "ownerRef",
+          "dueDate",
+          "status"
+        ],
+        "properties": {
+          "riskId": {
+            "type": "string",
+            "pattern": "^[A-Z0-9_]{2,64}$"
+          },
+          "severity": {
+            "enum": [
+              "LOW",
+              "MEDIUM",
+              "HIGH",
+              "CRITICAL"
+            ]
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          },
+          "ownerRef": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 256
+          },
+          "dueDate": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "status": {
+            "enum": [
+              "OPEN",
+              "MITIGATING",
+              "ACCEPTED_BY_AUTHORITY",
+              "CLOSED"
+            ]
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,249 @@
+{
+  "schemaVersion": 1,
+  "registerId": "helixis-institutional-readiness",
+  "profileVersion": "P27-v1",
+  "reviewedAt": null,
+  "environment": "UNSPECIFIED",
+  "decision": "BLOCKED",
+  "decisionBasis": "Template only. No institution-approved SLOs, operational owner, production deployment evidence, retention policy, audit operations evidence, or institutional approvals have been supplied. Missing evidence is not a pass.",
+  "approvals": [
+    {
+      "role": "SERVICE_OWNER",
+      "status": "NOT_REQUESTED",
+      "approverRef": null,
+      "approvedAt": null,
+      "scope": ""
+    },
+    {
+      "role": "SECURITY",
+      "status": "NOT_REQUESTED",
+      "approverRef": null,
+      "approvedAt": null,
+      "scope": ""
+    },
+    {
+      "role": "PRIVACY",
+      "status": "NOT_REQUESTED",
+      "approverRef": null,
+      "approvedAt": null,
+      "scope": ""
+    },
+    {
+      "role": "CLINICAL_GOVERNANCE",
+      "status": "NOT_REQUESTED",
+      "approverRef": null,
+      "approvedAt": null,
+      "scope": ""
+    },
+    {
+      "role": "INFRASTRUCTURE",
+      "status": "NOT_REQUESTED",
+      "approverRef": null,
+      "approvedAt": null,
+      "scope": ""
+    },
+    {
+      "role": "INSTITUTIONAL_AUTHORITY",
+      "status": "NOT_REQUESTED",
+      "approverRef": null,
+      "approvedAt": null,
+      "scope": ""
+    }
+  ],
+  "gates": [
+    {
+      "gateId": "TELEMETRY_AVAILABILITY",
+      "category": "AVAILABILITY",
+      "status": "NOT_EVIDENCED",
+      "mandatory": true,
+      "ownerRef": null,
+      "dueDate": null,
+      "evidenceRefs": [],
+      "lastVerifiedAt": null,
+      "notes": "No institutional evidence supplied; do not infer completion."
+    },
+    {
+      "gateId": "QUEUE_CAPACITY",
+      "category": "CAPACITY",
+      "status": "NOT_EVIDENCED",
+      "mandatory": true,
+      "ownerRef": null,
+      "dueDate": null,
+      "evidenceRefs": [],
+      "lastVerifiedAt": null,
+      "notes": "No institutional evidence supplied; do not infer completion."
+    },
+    {
+      "gateId": "EVENT_LOSS_ACCOUNTING",
+      "category": "EVENT_LOSS",
+      "status": "NOT_EVIDENCED",
+      "mandatory": true,
+      "ownerRef": null,
+      "dueDate": null,
+      "evidenceRefs": [],
+      "lastVerifiedAt": null,
+      "notes": "No institutional evidence supplied; do not infer completion."
+    },
+    {
+      "gateId": "EXPORTER_RECOVERY",
+      "category": "EXPORTER_RECOVERY",
+      "status": "NOT_EVIDENCED",
+      "mandatory": true,
+      "ownerRef": null,
+      "dueDate": null,
+      "evidenceRefs": [],
+      "lastVerifiedAt": null,
+      "notes": "No institutional evidence supplied; do not infer completion."
+    },
+    {
+      "gateId": "RETENTION_AND_DELETION",
+      "category": "RETENTION",
+      "status": "NOT_EVIDENCED",
+      "mandatory": true,
+      "ownerRef": null,
+      "dueDate": null,
+      "evidenceRefs": [],
+      "lastVerifiedAt": null,
+      "notes": "No institutional evidence supplied; do not infer completion."
+    },
+    {
+      "gateId": "ACCESS_CONTROL",
+      "category": "ACCESS_CONTROL",
+      "status": "NOT_EVIDENCED",
+      "mandatory": true,
+      "ownerRef": null,
+      "dueDate": null,
+      "evidenceRefs": [],
+      "lastVerifiedAt": null,
+      "notes": "No institutional evidence supplied; do not infer completion."
+    },
+    {
+      "gateId": "TRANSPORT_AND_STORAGE",
+      "category": "TRANSPORT_STORAGE",
+      "status": "NOT_EVIDENCED",
+      "mandatory": true,
+      "ownerRef": null,
+      "dueDate": null,
+      "evidenceRefs": [],
+      "lastVerifiedAt": null,
+      "notes": "No institutional evidence supplied; do not infer completion."
+    },
+    {
+      "gateId": "CLINICAL_AUDIT_DEPENDENCY",
+      "category": "AUDIT_DEPENDENCY",
+      "status": "NOT_EVIDENCED",
+      "mandatory": true,
+      "ownerRef": null,
+      "dueDate": null,
+      "evidenceRefs": [],
+      "lastVerifiedAt": null,
+      "notes": "No institutional evidence supplied; do not infer completion."
+    },
+    {
+      "gateId": "PRE_MEMBERSHIP_AUDIT_DEPENDENCY",
+      "category": "AUDIT_DEPENDENCY",
+      "status": "NOT_EVIDENCED",
+      "mandatory": true,
+      "ownerRef": null,
+      "dueDate": null,
+      "evidenceRefs": [],
+      "lastVerifiedAt": null,
+      "notes": "No institutional evidence supplied; do not infer completion."
+    },
+    {
+      "gateId": "MONITORING_AND_INCIDENT_RESPONSE",
+      "category": "MONITORING_RESPONSE",
+      "status": "NOT_EVIDENCED",
+      "mandatory": true,
+      "ownerRef": null,
+      "dueDate": null,
+      "evidenceRefs": [],
+      "lastVerifiedAt": null,
+      "notes": "No institutional evidence supplied; do not infer completion."
+    },
+    {
+      "gateId": "RESILIENCE_AND_RECOVERY",
+      "category": "RESILIENCE",
+      "status": "NOT_EVIDENCED",
+      "mandatory": true,
+      "ownerRef": null,
+      "dueDate": null,
+      "evidenceRefs": [],
+      "lastVerifiedAt": null,
+      "notes": "No institutional evidence supplied; do not infer completion."
+    },
+    {
+      "gateId": "IDENTITY_PROVIDER",
+      "category": "IDENTITY",
+      "status": "NOT_EVIDENCED",
+      "mandatory": true,
+      "ownerRef": null,
+      "dueDate": null,
+      "evidenceRefs": [],
+      "lastVerifiedAt": null,
+      "notes": "No institutional evidence supplied; do not infer completion."
+    },
+    {
+      "gateId": "TENANT_MEMBERSHIP",
+      "category": "TENANT_MEMBERSHIP",
+      "status": "NOT_EVIDENCED",
+      "mandatory": true,
+      "ownerRef": null,
+      "dueDate": null,
+      "evidenceRefs": [],
+      "lastVerifiedAt": null,
+      "notes": "No institutional evidence supplied; do not infer completion."
+    },
+    {
+      "gateId": "SUBJECT_ACCESS",
+      "category": "SUBJECT_ACCESS",
+      "status": "NOT_EVIDENCED",
+      "mandatory": true,
+      "ownerRef": null,
+      "dueDate": null,
+      "evidenceRefs": [],
+      "lastVerifiedAt": null,
+      "notes": "No institutional evidence supplied; do not infer completion."
+    },
+    {
+      "gateId": "DEPLOYMENT_EVIDENCE",
+      "category": "DEPLOYMENT",
+      "status": "NOT_EVIDENCED",
+      "mandatory": true,
+      "ownerRef": null,
+      "dueDate": null,
+      "evidenceRefs": [],
+      "lastVerifiedAt": null,
+      "notes": "No institutional evidence supplied; do not infer completion."
+    },
+    {
+      "gateId": "INSTITUTIONAL_AUTHORIZATION",
+      "category": "INSTITUTIONAL_AUTHORIZATION",
+      "status": "NOT_EVIDENCED",
+      "mandatory": true,
+      "ownerRef": null,
+      "dueDate": null,
+      "evidenceRefs": [],
+      "lastVerifiedAt": null,
+      "notes": "No institutional evidence supplied; do not infer completion."
+    }
+  ],
+  "openRisks": [
+    {
+      "riskId": "NO_APPROVED_PRODUCTION_PROFILE",
+      "severity": "CRITICAL",
+      "description": "No approved operational profile, named service owner, production telemetry backend, or institutional authorization is recorded.",
+      "ownerRef": null,
+      "dueDate": null,
+      "status": "OPEN"
+    },
+    {
+      "riskId": "CLINICAL_ENDPOINT_EXPOSURE_BLOCKED",
+      "severity": "CRITICAL",
+      "description": "Clinical route registration and live endpoint exposure remain prohibited until identity, authorization, audit, telemetry, deployment, and governance gates are evidenced and approved.",
+      "ownerRef": null,
+      "dueDate": null,
+      "status": "OPEN"
+    }
+  ]
+}
