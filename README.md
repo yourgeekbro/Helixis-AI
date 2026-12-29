@@ -1,2 +1,27 @@
-# Helixis-AI
-An intelligence layer to help clinicians eliminate consultant blindness.
+# Helixis AI
+
+**An intelligence layer to help clinicians eliminate consultant blindness.**
+
+Helixis is being built around two capabilities:
+
+- **Clinical State Reconciliation (CSR):** reconstruct a time-aware, coverage-aware clinical state while preserving conflicting source assertions.
+- **Evidence-Bound Clinical Outputs (EBCO):** produce clinician-facing statements with claim-level, inspectable evidence and deterministic proof checks.
+
+## Current application
+
+The initial interface is a responsive synthetic-data clinical intelligence workspace with:
+- Workspace overview and patient directory preview
+- Explicit Supported, Conflicted, Partial and Stale clinical states
+- Reconciliation queue and patient context drawer
+- Evidence integrity indicators and source coverage
+- Patient search and state filtering
+
+All patient names, identifiers, clinical examples, queue items and metrics are fabricated demonstration data. They are not real patient records or measured product performance.
+
+## Product direction
+
+The first workflow is consultant encounter preparation for complex General Medicine OPD patients. The first technical vertical slice should focus on medication lifecycle reconciliation and evidence proof contracts before expanding to more clinical domains.
+
+## Safety boundary
+
+This is a demonstration shell, not a validated clinical decision-support system. It does not connect to a hospital system, generate medical advice, write to a chart, or make autonomous clinical decisions. Future clinical data access must be read-only by default, institutionally authorized, server-side scoped and auditable. Missing or unavailable sources must never be presented as proof that a condition, medication or event does not exist.
