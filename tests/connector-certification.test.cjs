@@ -66,8 +66,12 @@ test("cannot certify capability absent from manifest", () =>
   denied(() => decidePublisherCertification(manifest(), submission({ requestedCapabilityIds: ["admin.all"] }), decision(), reviewer, now), "CAPABILITY_NOT_DECLARED"));
 test("cannot certify capability not requested by publisher", () =>
   denied(() => decidePublisherCertification(manifest(), submission(), decision({ certifiedCapabilityIds: ["admin.all"] }), reviewer, now), "DECISION_INVALID"));
-test("rejected submission cannot carry certified capabilities", () =>
-  denied(() => decidePublisherCertification(manifest(), submission(), decision({ status: "REJECTED", certifiedCapabilityIds: [] }), reviewer, now), "DECISION_INVALID"));
+test("rejected submission is recorded without certified capabilities", () => {
+  const result = decidePublisherCertification(manifest(), submission(),
+    decision({ status: "REJECTED", certifiedCapabilityIds: [] }), reviewer, now);
+  assert.equal(result.status, "REJECTED");
+  assert.deepEqual(result.certifiedCapabilityIds, []);
+});
 test("rejects expired certification and future-dated submission", () => {
   denied(() => decidePublisherCertification(manifest(), submission(), decision({ expiresAt: now }), reviewer, now), "CERTIFICATION_TIME_INVALID");
   denied(() => decidePublisherCertification(manifest(), submission({ submittedAt: "2027-01-01T00:00:00.000Z" }), decision(), reviewer, now), "CERTIFICATION_TIME_INVALID");
