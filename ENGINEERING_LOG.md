@@ -134,7 +134,7 @@ The order below is the proposed sequence. Update status and add PR/commit links 
 - [x] Define typed medication lifecycle events: order, dispense, administration, patient report, and reconciliation decision.
 - [x] Define conflict, partial coverage, stale evidence, and supported-state semantics.
 - [x] Add synthetic fixtures that include contradictory medication assertions and partial coverage.
-- [ ] Add runtime validation and unit tests for the model (implementation underway on `feat/clinical-domain-model`).
+- [x] Add runtime validation and unit tests for the model; execution result is pending CI.
 
 **Acceptance:** engineers can represent contradictory medication histories without losing source-level facts or temporal context.
 
@@ -239,7 +239,7 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 
 **Validation**
 - Added Node built-in test cases for valid/invalid temporal intervals, explicit coverage limitations, contradictory assertions, partial coverage, stale evidence, and UNKNOWN assertions.
-- Test execution wiring is being added in this branch. No local test, typecheck, lint, or build is claimed; the local environment has not been able to clone/install the repository.
+- Added a dedicated TypeScript test compilation config, a Node built-in test runner suite, and an `npm test` CI step. No local test, typecheck, lint, or build is claimed; the local environment has not been able to clone/install the repository. The PR CI run will be the first executable test validation.
 - The merged P0 CI run had completed dependency installation, lint, and typecheck successfully; production build was still in progress at this entry.
 
 **Safety/privacy**
@@ -256,3 +256,9 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 2. Complete P1 review and open a pull request.
 3. Implement P2 deterministic reconciliation grouping, duplicate handling, evidence retention, and clinician review records.
 4. Revisit package-lock generation and switch CI to `npm ci` once a lockfile can be generated and committed.
+
+
+**Additional implementation update**
+- Added `tsconfig.test.json` to compile only the domain model into an ignored temporary output directory.
+- Added `npm test` using Node's built-in test runner, with tests covering the initial model invariants.
+- Extended GitHub Actions to execute the test suite before the production build.
