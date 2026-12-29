@@ -293,7 +293,7 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - Invalid review decisions are not silently ignored; they are returned in a deduplicated rejection list with reasons.
 
 **Validation**
-- Added P2 test cases to the existing `npm test` suite. CI for this branch was not initially triggered because the workflow only targeted pull requests with base `main`. The P1 branch's workflow filter has now been expanded to include `feat/clinical-domain-model`; a fresh P2 run is expected once the updated base branch is available. No local test/build is claimed because the current execution environment cannot install dependencies or clone the repository.
+- Added P2 test cases to the existing `npm test` suite. GitHub Actions run #9 passed all gates on 2026-12-29: dependency installation, lint, typecheck, unit tests, and production build. [Run #9](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52487146503). The run used commit `59b26ce21a0c2fcb9aeb92c4056e353c294610e5`; subsequent branch commits updated documentation/log only. No local test/build is claimed because the current execution environment cannot install dependencies or clone the repository.
 - P1 CI passed on the latest P1 branch head: [run #8](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52478770064).
 
 **Safety/privacy**
@@ -316,4 +316,8 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 
 **CI workflow adjustment**
 - Updated the P1 base branch and this branch so pull-request CI also runs when a stacked pull request targets `feat/clinical-domain-model`, while retaining CI for PRs targeting `main`.
-- This avoids treating an untriggered workflow as a passing check. Verify the new PR #4 run before considering P2 validated.
+- This avoids treating an untriggered workflow as a passing check. PR #4 run #9 completed successfully.
+
+**Validation result**
+- P2 CI run #9: SUCCESS — install, lint, typecheck, unit tests, and production build all passed.
+- PR #4 remains open and stacked on PR #3. No PR has been merged as part of this work.
