@@ -520,7 +520,7 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 
 **Changes on `test/operational-telemetry-sink-conformance`**
 - Added `tests/helpers/operational-telemetry-sink-contract.cjs`, a reusable suite parameterized by adapter factory, immutable event factory, and test capacity.
-- The suite requires `ACCEPTED` until capacity is full, then `DROPPED` for new events; verifies that accepted events are not evicted or overwritten; verifies queue bounds across repeated overflow; rejects Promise/thenable-style admission; and checks accepted/dropped input event immutability.
+- The suite requires `ACCEPTED` until capacity is full, then `DROPPED` for new events; verifies that accepted events are not evicted or overwritten; verifies queue bounds across repeated overflow; rejects Promise/thenable-style admission; checks accepted/dropped input event immutability; and verifies that test inspection returns a snapshot rather than mutable internal queue storage.
 - Added `tests/fixtures/in-memory-operational-telemetry-sink.cjs`, a synthetic bounded FIFO fixture with validated capacity. It exists only to execute the conformance harness.
 - Added `tests/operational-telemetry-sink-contract.test.cjs` and `docs/operational-telemetry-sink-conformance.md`.
 - Documented backend-specific acceptance evidence still required for peak-load latency, queue memory bounds, concurrent producers, exporter stalls/restarts/shutdown, transport protection, access controls, retention, and incident response.
