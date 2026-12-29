@@ -27,6 +27,7 @@ export interface OidcTransactionSqlExecutor {
 }
 
 interface StoredTransactionRow {
+  created_at: Date | string;
   expires_at: Date | string;
   encryption_key_id: string;
   encryption_nonce: Uint8Array;
@@ -108,7 +109,7 @@ export class PostgresOidcAuthorizationTransactionStore implements OidcAuthorizat
     const result = await this.database.query<StoredTransactionRow>(
       `DELETE FROM helixis_oidc_authorization_transactions
         WHERE state_digest = $1
-        RETURNING expires_at, encryption_key_id, encryption_nonce,
+        RETURNING created_at, expires_at, encryption_key_id, encryption_nonce,
                   encryption_auth_tag, encrypted_payload`,
       [stateDigest],
     );
@@ -144,7 +145,7 @@ export class PostgresOidcAuthorizationTransactionStore implements OidcAuthorizat
       nonceDigest: payload.nonceDigest,
       pkceVerifier: payload.pkceVerifier,
       redirectUri: payload.redirectUri,
-      createdAt: new Date(row.expires_at).toISOString(), // replaced below from protected metadata
+      createdAt: new Date(row.created_at).toISOString(),
       expiresAt: new Date(row.expires_at).toISOString(),
     };
   }
