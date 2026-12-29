@@ -2,12 +2,12 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import type { GovernanceSignaturePayload, GovernanceTrustKey, SignedGovernanceEnvelope } from "./governance-signature-verifier";
 import { canonicalizeGovernancePayload, verifyGovernanceSignature } from "./governance-signature-verifier";
 
-export interface GovernanceAuditPayload extends GovernanceSignaturePayload {
+export interface GovernanceAuditAppendPayload extends GovernanceSignaturePayload {
   auditId: string;
   registerId: string;
   registerVersion: number;
-  sequence: number;
-  eventType: string;
+  eventType: "REGISTER_VERSION_APPENDED" | "APPROVAL_EVENT_APPENDED" | "APPROVAL_REVOKED" |
+    "APPROVAL_SUPERSEDED" | "REVIEW_SUBMITTED" | "DECISION_COMPUTED";
   action: string;
   outcome: "SUCCESS" | "DENIED" | "REJECTED" | "FAILURE";
   occurredAt: string;
@@ -15,6 +15,9 @@ export interface GovernanceAuditPayload extends GovernanceSignaturePayload {
   actorSubject: string;
   reason: string | null;
   requestId: string;
+}
+export interface GovernanceAuditPayload extends GovernanceAuditAppendPayload {
+  sequence: number;
 }
 export interface GovernanceAuditLedgerEntry {
   payload: GovernanceAuditPayload;
@@ -36,7 +39,7 @@ export interface GovernanceAuditVerificationResult {
 export interface GovernanceAuditAppendInput {
   tenantId: string;
   idempotencyKey: string;
-  payload: Omit<GovernanceAuditPayload, "sequence">;
+  payload: GovernanceAuditAppendPayload;
 }
 export interface GovernanceAuditRepository {
   append(input: GovernanceAuditAppendInput): Promise<GovernanceAuditLedgerEntry>;
