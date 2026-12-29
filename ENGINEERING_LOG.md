@@ -1043,3 +1043,10 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - Trust metadata is platform control-plane data, not tenant clinical data; no tenant RLS is applied. Dedicated role must be non-owner/non-superuser/no-BYPASSRLS and SELECT/INSERT only.
 - No private key storage, operator authentication, trust-management API, HSM/KMS integration, live runner, artifact execution, patient data, EHR/HIS or clinical endpoint.
 - CI pending; P45 is not validated until both required jobs pass.
+
+
+#### P45 CI failure correction — 2026-12-30
+- Initial run [#52600737299](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52600737299) passed lint, typecheck, unit tests and production build; PostgreSQL integration failed in one test fixture.
+- Root cause: the test intended to exercise reusing an existing issuer/key ID with different public-key material, but accidentally changed the key ID. That made it a distinct valid key registration while reusing the first registration's globally unique event ID, so PostgreSQL correctly rejected the duplicate event primary key before the intended identity-conflict assertion.
+- Corrected the fixture to retain the same issuer and key ID while changing only the public key. The repository should then reject the attempted key replacement as `TRUST_KEY_IDENTITY_CONFLICT`, before inserting another event.
+- No production implementation change was made for this fixture error. Full CI rerun required; P45 remains unvalidated until both jobs pass.
