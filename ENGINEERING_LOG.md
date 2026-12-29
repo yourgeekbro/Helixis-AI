@@ -526,6 +526,7 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - Added an append-only trigger rejecting UPDATE and DELETE. Runtime role provisioning guidance explicitly excludes UPDATE, DELETE, TRUNCATE, ownership, and BYPASSRLS.
 - Added `PostgresReviewDecisionRepository`, which sets tenant context in the transaction, uses unique-conflict-safe insert semantics, returns the original record for matching idempotent retries, and rejects idempotency-key reuse with a different fingerprint.
 - Added a driver-neutral transactional SQL interface; no database package or connection secret was added.
+- Made medication group scope an explicit repository input rather than parsing it from the fingerprint. Bound the stable request fingerprint to the authenticated actor ID as well as normalized review request fields, preventing an idempotency key from replaying under a different reviewer.
 - Added fake-SQL adapter tests and `docs/review-audit-persistence.md` describing deployment requirements and validation limits.
 - Expanded CI pull-request base filters for the P7 stacked branch.
 
@@ -553,4 +554,5 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 4. Define evidence/source persistence and audit retention with clinical, security, and institutional stakeholders.
 
 **Pull request**
-- P7 PR details will be added after the pull request is opened and CI is observed.
+- Opened [PR #9 — Tenant-scoped review audit persistence foundation](https://github.com/yourgeekbro/Helixis-AI/pull/9), targeting `feat/server-side-review-workflow` and stacked on PR #8.
+- CI run [#27](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52496004226) was queued when first checked; subsequent commits to the branch retrigger CI. Final status is pending.
