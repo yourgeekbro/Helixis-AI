@@ -624,8 +624,8 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 
 **Validation**
 - P8 PostgreSQL CI run #35 passed: https://github.com/yourgeekbro/Helixis-AI/actions/runs/52497790821
-- P9 unit tests, lint, typecheck, build, and the inherited PostgreSQL job are pending the new PR workflow.
-- No local test/build is claimed.
+- P9 CI run [#37](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52499029064) completed successfully: lint, typecheck, unit tests, production build, and PostgreSQL repository integration all passed.
+- No local test/build is claimed; validation evidence is from GitHub Actions.
 
 **Known limitations**
 - A TypeScript interface cannot prove a principal was cryptographically verified; the future auth adapter and module boundaries must enforce this trust contract.
@@ -642,4 +642,47 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 
 **Pull request**
 - P9 branch: feat/identity-tenant-authorization-contract, based on P8 merge commit 337024bd1f7a0b074c73f48152ccf5ea733a9356.
-- PR link and CI run details will be appended after creation.
+- Opened [PR #11 — Identity and tenant authorization boundary](https://github.com/yourgeekbro/Helixis-AI/pull/11). It remains open and unmerged.
+- CI run [#37](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52499029064) passed both jobs.
+
+
+### 2026-12-29 — P10 authentication threat model and provider decision record
+
+**Goal**
+- Convert the P9 identity/tenant boundary into a reviewable security design baseline, while avoiding an unsupported identity-provider or membership-directory choice.
+
+**Changes on `docs/authentication-threat-model`**
+- Added `docs/authentication-threat-model.md` covering security objectives, assets, trust boundaries, threat scenarios, required mitigations, a minimum protected-request authorization sequence, pre-launch verification gates, open institutional decisions, and explicit limitations.
+- Added `docs/identity-provider-decision.md` as ADR-001. It records that provider selection is deferred until a pilot institution confirms its IdP, tenant model, authoritative membership source, MFA/assurance policy, session requirements, and operational ownership.
+- Updated this engineering log with P9 PR #11 and CI run #37 final results.
+
+**Architecture and security decisions**
+- Retain the P9 provider-neutral contracts. Do not choose Entra ID, Okta, Keycloak, Auth0, or another provider by assumption; examples in ADR-001 are illustrative only.
+- Protected operations must fail closed across identity verification, session validation, membership resolution, capability checks, tenant-scoped database context, request validation, and durable audit append.
+- Explicitly cover cross-tenant access through routes, repositories, connection pools, caches, background jobs, and audit retrieval—not only the initial membership lookup.
+- No provider-specific adapter, login, session, membership directory, API route, or production security control is implemented in P10.
+
+**Validation**
+- P9 GitHub Actions run [#37](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52499029064) passed both jobs: lint/typecheck/unit tests/production build and PostgreSQL repository integration.
+- P10 changes are documentation/architecture only. No local build or tests are claimed; CI for this branch is pending.
+- P9 PR [#11](https://github.com/yourgeekbro/Helixis-AI/pull/11) remains open and unmerged.
+
+**Safety and privacy**
+- No live patient data, EHR/HIS connection, chart write, medical advice, or autonomous clinical decision logic added.
+- The threat model is a design baseline, not an institutional security assessment, penetration test, compliance attestation, or production-readiness claim.
+
+**Known limitations**
+- The participating institution has not supplied its identity provider, membership authority, MFA/assurance requirements, session policy, deployment architecture, or role-to-capability policy.
+- No production authentication, authorization directory, protected route, session lifecycle, security monitoring, or incident response capability exists yet.
+- Threats and controls require validation by institutional security/privacy stakeholders and against the actual deployment topology.
+
+**Next**
+1. Review P10 threat model and ADR with the pilot institution; record actual IdP and membership source decisions before coding a vendor adapter.
+2. Once those decisions exist, implement the provider adapter and server-managed session with protocol-level tests for signature, issuer, audience, time, nonce/state/PKCE, key rotation, revocation, and assurance.
+3. Implement the authoritative tenant membership repository and institutional role-to-capability mapping, including revocation freshness.
+4. Only after the trust chain is implemented and tested, design the protected review API route and verify CSRF/origin, tenant isolation, audit persistence, idempotency, rate limits, and security events.
+
+**Pull request**
+- P10 branch: `docs/authentication-threat-model`, based on `feat/identity-tenant-authorization-contract`.
+- Opened [PR #12 — Authentication threat model and provider decision record](https://github.com/yourgeekbro/Helixis-AI/pull/12), targeting `feat/identity-tenant-authorization-contract`.
+- No Actions run was visible at the time of this update; verify PR checks after GitHub schedules them.
