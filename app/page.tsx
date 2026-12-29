@@ -5,11 +5,10 @@ import { reconcileMedicationEvidence } from "../lib/domain/clinical/reconciliati
 import { proveMedicationStatusClaim } from "../lib/domain/clinical/claim-proof";
 import { completeMedicationCoverage, syntheticMedicationAssertions } from "../lib/domain/clinical/fixtures/medication-evidence";
 import {
-  Activity, AlertCircle, AlertTriangle, ArrowDownRight, ArrowRight, ArrowUpRight,
-  Bell, CalendarDays, Check, CheckCircle2, ChevronDown, ChevronRight, CircleHelp,
-  Clock3, Command, FileCheck2, FileText, Filter, FlaskConical, HeartPulse, LayoutDashboard,
-  Menu, MoreHorizontal, Pill, Plus, Search, Settings2, ShieldCheck, SlidersHorizontal,
-  Sparkles, Stethoscope, UserRound, Users, X, Zap
+  Activity, AlertCircle, AlertTriangle, ArrowRight, Bell, CalendarDays, CheckCircle2,
+  ChevronDown, ChevronRight, CircleHelp, FileCheck2, FileText, FlaskConical, HeartPulse,
+  LayoutDashboard, Menu, MoreHorizontal, Pill, Plus, Search, Settings2, ShieldCheck,
+  SlidersHorizontal, Sparkles, Users, X
 } from "lucide-react";
 
 type Patient = {
@@ -79,7 +78,7 @@ export default function Home() {
   const [selected, setSelected] = useState<Patient>(patients[0]);
   const [showPatient, setShowPatient] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
-  const [resolved, setResolved] = useState<string[]>([]);
+  const resolved: string[] = [];
   const [mobileNav, setMobileNav] = useState(false);
 
   const filteredPatients = useMemo(() => patients.filter(p => {
@@ -208,7 +207,7 @@ export default function Home() {
             <p className="drawer-disclaimer">A PROVEN result means supported under the declared evidence contract only. It does not prove adherence, clinical appropriateness, or medical truth. This example is fabricated.</p>
           </div> : <div className="drawer-section">
             <div className="drawer-section-title">EVIDENCE-BOUND OUTPUT <span>NOT WIRED</span></div>
-            <p className="drawer-disclaimer">This synthetic patient has no patient-specific medication proof fixture in the current demonstration build. No evidence state is inferred from another patient's example.</p>
+            <p className="drawer-disclaimer">This synthetic patient has no patient-specific medication proof fixture in the current demonstration build. No evidence state is inferred from another patient&apos;s example.</p>
           </div>}<div className="drawer-section"><div className="drawer-section-title">CLINICAL CONTEXT</div><ContextItem icon={Pill} title="Medication history" value={selected.status==="CONFLICTED"?"1 unresolved status conflict":"No verified active discrepancy"} state={selected.status==="CONFLICTED"?"Review required":"Source-linked"}/><ContextItem icon={HeartPulse} title="Conditions & allergies" value="Available records require clinician confirmation" state="Reviewable"/><ContextItem icon={FlaskConical} title="Investigations" value="Recent observations available in sample record" state="Source-linked"/><ContextItem icon={CalendarDays} title="Prior encounters" value="Encounter history is time-stamped" state="Coverage varies"/></div><div className="drawer-section"><div className="drawer-section-title">SOURCE COVERAGE</div><div className="coverage-line"><span>Hospital record (demo)</span><b className="coverage-complete">Complete</b></div><div className="coverage-line"><span>Prior facility history</span><b className="coverage-partial">Partial</b></div><div className="coverage-line"><span>External records</span><b className="coverage-unknown">Not connected</b></div><p className="drawer-disclaimer">An unavailable or incomplete source is not evidence that a condition, medication or event does not exist.</p></div><div className="drawer-actions"><button className="secondary-btn" onClick={()=>setShowPatient(false)}>Close</button><button className="primary-btn" onClick={()=>{setShowPatient(false);setActiveNav("Clinical briefs");}}><FileText size={16}/> Prepare clinical brief</button></div></aside></div>}
     </main>
   );
