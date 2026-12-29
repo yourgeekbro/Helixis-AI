@@ -1079,3 +1079,45 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - Root cause: the test imported `../lib/domain/integration/sandbox-trust-governance` instead of the compiled module path used by all existing domain unit tests.
 - Corrected the test to require `../.test-dist/lib/domain/integration/sandbox-trust-governance.js`. No production code change.
 - Full CI rerun required; P46 remains unvalidated until both jobs pass.
+
+ 
+## P47–P54 — Unified identity and product access foundation — 2026-12-30
+
+### P47 — Shared identity and access architecture
+- Established a single person identity keyed by verified issuer+subject and separate organization, facility, membership, role and capability models.
+- Added a closed granular permission vocabulary and system role templates. Platform authority is distinct from tenant roles; integration permissions never imply clinical permissions.
+- Documented the provider-neutral shared control-plane architecture and preserved prior P9 identity/tenant contracts.
+
+### P48 — Account lifecycle contracts
+- Added provider-neutral account service contracts for registration, sign-in/MFA challenge, email verification, password recovery and sign-out.
+- Password hashing and credential storage are delegated to the identity provider; Helixis code stores no password. Recovery responses are enumeration-resistant.
+- No production provider is selected or configured. The account screens are intentionally not-submitting until issuer, callback, secrets, email delivery, session keys and operational policy are approved.
+
+### P49 — Organization and facility onboarding contracts
+- Added organization creation requiring a verified identity. Repository must atomically create a PENDING_REVIEW tenant and initial owner membership; pending organizations grant no product access.
+- Added permission-gated facility creation. Concrete persistence and institutional onboarding approval remain adapters/policies to be selected.
+
+### P50 — Membership, invitations and granular RBAC
+- Added multi-tenant membership and multi-role permission resolution with active organization and explicit facility scope.
+- Added invite creation and acceptance contracts. Invite token is high-entropy, returned once and stored only as SHA-256 digest; acceptance binds verified email and relies on atomic one-time consume in repository adapter.
+- Added cross-role isolation and facility-scope tests.
+
+### P51 — Session, MFA and offboarding security contracts
+- Added provider-resolved opaque web session validation, Secure/HttpOnly/SameSite=Lax cookie policy, session revocation interfaces and ten-minute step-up checks for sensitive permissions.
+- Membership is re-resolved per protected request; sessions do not preserve stale organization authorization. Provider MFA enrollment and production session issuance still require provider configuration.
+
+### P52 — Shared web application shell
+- Added central landing page and routes for sign-in, sign-up, verification, recovery, invitation acceptance and dashboard onboarding.
+- Preserved the previous synthetic clinical dashboard at /demo. The account UI states clearly that the provider is not configured and does not accept passwords or simulate a successful sign-in.
+
+### P53 — Integration Console authorization
+- Added server-side authorization function separating integration/developer permission allow-list from clinical permissions and validating facility scope through active tenant membership.
+
+### P54 — Clinical Workspace authorization
+- Added server-side clinical authorization function requiring explicit facility assignment and clinical permission; integration-only permission cannot satisfy clinical access.
+- No live clinical endpoint, patient data, EHR/HIS integration, chart writes or autonomous clinical decisions.
+
+**Validation and release boundary**
+- Added unit tests for role isolation, identity lifecycle delegation, recovery enumeration resistance, atomic-organization contract, facility permissions, membership and facility scope, invite token handling, session expiry/MFA and independent product authorization.
+- These are provider-neutral domain/service contracts plus web shell. They do not establish a live account provider, durable membership/invitation store, session-cookie issuer, API route middleware, identity federation or institutional approval.
+- CI pending. P47–P54 are not validated until both quality and PostgreSQL integration jobs pass.
