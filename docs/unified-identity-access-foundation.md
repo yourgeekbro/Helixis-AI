@@ -1,0 +1,63 @@
+# Unified identity, organization and product access foundation (P47–P54)
+
+## Product rule
+A person has one identity-provider subject. Organizations (tenants), facilities, memberships, roles and permissions are separate records. A person may join several organizations using the same identity. Registration does not create a membership, and membership does not imply access to every facility or product area.
+
+## P47 — Shared identity and access architecture
+- One identity issuer+subject is the global person key.
+- Organization/tenant, facility, membership, role and product grants are separate entities.
+- Authentication provider is an adapter; no provider is selected by this change.
+- Existing P9 tenant authorization contracts remain and are extended by a generic permission/facility access resolver.
+
+## P48 — Account lifecycle
+- Provider-neutral server contract covers account registration, sign-in, MFA challenge result, email verification, password recovery and sign-out.
+- The provider owns password hashing, credential storage, account uniqueness and recovery-token generation. Helixis persists no password or bearer recovery token.
+- Email normalization occurs before provider calls; sign-in errors are generic; password recovery always returns an accepted response to avoid account enumeration.
+- **Activation blocker:** no identity provider, tenant configuration, callback URLs, email delivery, secret references or production environment has been selected/configured. The web UI communicates this rather than collecting credentials into an inert form.
+
+## P49 — Organizations and facilities
+- Organization creation requires a verified personal identity and atomically creates a PENDING_REVIEW organization plus its initial owner membership.
+- Pending-review organizations grant no product access.
+- Facility creation is separately permissioned. Repository adapters must ensure tenant scoping and persist facility/owner linkage atomically where required.
+- Organization creation policy/activation remains an operator-controlled onboarding decision.
+
+## P50 — Membership, invitations and RBAC
+- One user may hold multiple tenant memberships and multiple roles in each tenant.
+- Roles expand only into a closed permission vocabulary. Integration permissions do not grant clinical permissions and vice versa.
+- Membership binds explicit facility IDs; clinical authorization requires a facility selector inside that scope.
+- Invitations bind normalized verified email, tenant, role set and facility set. The bearer token is returned once; only SHA-256 digest is persisted. Acceptance requires verified matching email and atomic one-time consumption.
+- Membership status and roles must be resolved server-side on every request; browser role/tenant claims are never authorization evidence.
+
+## P51 — Sessions, MFA and account security
+- Opaque sessions are resolved by the configured provider adapter. Session cookies are HttpOnly, Secure and SameSite=Lax.
+- High-impact operations require fresh MFA/step-up (10-minute policy default in this contract).
+- Offboarding must revoke memberships/authorization grants and proactively revoke sessions; all protected requests still re-resolve active membership to prevent stale-session access.
+- Provider-specific MFA enrollment, recovery codes, risk scoring and abuse controls need provider selection and deployment configuration.
+
+## P52 — Shared web application shell
+- Adds public landing, sign-in, sign-up, email verification, password recovery and invitation acceptance routes plus a shared organization dashboard shell.
+- Existing clinical dashboard is retained at /demo and remains synthetic fixture data only.
+- Pages clearly show provider-not-configured state. No fake sign-in, localStorage identity, client-created roles or mock protected session is used.
+
+## P53 — Integration Console authorization
+- A shared server-side policy authorizes only integration/developer permissions.
+- Connection authorization, credential rotation and connector administration are distinct permissions; facility targets must remain within membership scope.
+- Personal login sessions are not permanent API credentials. Future integrations require scoped service identities/tokens.
+
+## P54 — Clinical Workspace authorization
+- A separate server-side policy authorizes clinical permissions only and requires an explicit facility inside the membership scope.
+- An integration-only membership cannot access clinical product capabilities; a clinical role does not receive integration credential privileges.
+- No clinical HTTP endpoint, patient data source or chart-writing operation is exposed by this milestone.
+
+## Storage and provider posture
+Firestore is still a candidate control-plane metadata store, not selected. The repository interfaces are provider-neutral. Clinical evidence, claim proofs and immutable audit remain on the PostgreSQL side of the existing architecture. Never store identity-provider passwords, session bearer tokens, API secrets or connector private keys in general organization metadata.
+
+## Required before real account activation
+1. Select an institutional identity provider and approve user registration policy, domains, email verification and recovery process.
+2. Configure issuer/client identifiers, redirect URIs, client secrets or secret references, cookie/session keys, trusted domains and email delivery.
+3. Implement and test the concrete provider adapter, callback/PKCE or provider session validation, CSRF protections, MFA and logout/revocation behavior.
+4. Select and deploy an authoritative membership/role store and atomic invitation repository with tenant/facility isolation.
+5. Add protected route/API middleware to each real product endpoint; run authorization tests across tenants/facilities and verify audit events.
+6. Complete institutional security/privacy review and operational readiness.
+
+Until these gates pass, the account screens are intentionally non-submitting and no clinical or integration data endpoint should rely on this foundation as though live authentication were established.

@@ -1079,3 +1079,77 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - Root cause: the test imported `../lib/domain/integration/sandbox-trust-governance` instead of the compiled module path used by all existing domain unit tests.
 - Corrected the test to require `../.test-dist/lib/domain/integration/sandbox-trust-governance.js`. No production code change.
 - Full CI rerun required; P46 remains unvalidated until both jobs pass.
+
+ 
+## P47–P54 — Unified identity and product access foundation — 2026-12-30
+
+### P47 — Shared identity and access architecture
+- Established a single person identity keyed by verified issuer+subject and separate organization, facility, membership, role and capability models.
+- Added a closed granular permission vocabulary and system role templates. Platform authority is distinct from tenant roles; integration permissions never imply clinical permissions.
+- Documented the provider-neutral shared control-plane architecture and preserved prior P9 identity/tenant contracts.
+
+### P48 — Account lifecycle contracts
+- Added provider-neutral account service contracts for registration, sign-in/MFA challenge, email verification, password recovery and sign-out.
+- Password hashing and credential storage are delegated to the identity provider; Helixis code stores no password. Recovery responses are enumeration-resistant.
+- No production provider is selected or configured. The account screens are intentionally not-submitting until issuer, callback, secrets, email delivery, session keys and operational policy are approved.
+
+### P49 — Organization and facility onboarding contracts
+- Added organization creation requiring a verified identity. Repository must atomically create a PENDING_REVIEW tenant and initial owner membership; pending organizations grant no product access.
+- Added permission-gated facility creation. Concrete persistence and institutional onboarding approval remain adapters/policies to be selected.
+
+### P50 — Membership, invitations and granular RBAC
+- Added multi-tenant membership and multi-role permission resolution with active organization and explicit facility scope.
+- Added invite creation and acceptance contracts. Invite token is high-entropy, returned once and stored only as SHA-256 digest; acceptance binds verified email and relies on atomic one-time consume in repository adapter.
+- Added cross-role isolation and facility-scope tests.
+
+### P51 — Session, MFA and offboarding security contracts
+- Added provider-resolved opaque web session validation, Secure/HttpOnly/SameSite=Lax cookie policy, session revocation interfaces and ten-minute step-up checks for sensitive permissions.
+- Membership is re-resolved per protected request; sessions do not preserve stale organization authorization. Provider MFA enrollment and production session issuance still require provider configuration.
+
+### P52 — Shared web application shell
+- Added central landing page and routes for sign-in, sign-up, verification, recovery, invitation acceptance and dashboard onboarding.
+- Preserved the previous synthetic clinical dashboard at /demo. The account UI states clearly that the provider is not configured and does not accept passwords or simulate a successful sign-in.
+
+### P53 — Integration Console authorization
+- Added server-side authorization function separating integration/developer permission allow-list from clinical permissions and validating facility scope through active tenant membership.
+
+### P54 — Clinical Workspace authorization
+- Added server-side clinical authorization function requiring explicit facility assignment and clinical permission; integration-only permission cannot satisfy clinical access.
+- No live clinical endpoint, patient data, EHR/HIS integration, chart writes or autonomous clinical decisions.
+
+**Validation and release boundary**
+- Added unit tests for role isolation, identity lifecycle delegation, recovery enumeration resistance, atomic-organization contract, facility permissions, membership and facility scope, invite token handling, session expiry/MFA and independent product authorization.
+- These are provider-neutral domain/service contracts plus web shell. They do not establish a live account provider, durable membership/invitation store, session-cookie issuer, API route middleware, identity federation or institutional approval.
+- CI pending. P47–P54 are not validated until both quality and PostgreSQL integration jobs pass.
+
+ 
+#### P47–P54 initial CI parser correction and invitation hardening
+- Initial run [#52604818726](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52604818726) failed during lint because newline escape text was accidentally written literally into the account-lifecycle and session-security TypeScript modules. No lint/typecheck/tests/build conclusions could be drawn beyond this parser failure; PostgreSQL integration was still in progress.
+- Corrected both modules to contain real line breaks; account service now exposes provider-delegated MFA challenge completion and session validation checks the verified principal timestamps.
+- Hardened invitation repository contracts: invitation creation must atomically re-resolve the inviter and reject non-delegable role grants; acceptance binds the verified email plus issuer and subject inside the one-time consume transaction. The raw invitation token is never persisted.
+- Full CI rerun required.
+
+ 
+#### P47–P54 typecheck correction — 2026-12-30
+- Corrected run [#52605081912](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52605081912) passed lint, then typecheck found a missing runtime import for the strict role-permission allow-list validator in `organization-access.ts`.
+- Added the explicit value import. The PostgreSQL integration job was still running at the time of this entry; full CI rerun required.
+
+ 
+#### P47–P54 unit-test fixture correction and invitation response hardening
+- Run [#52605295552](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52605295552) passed lint and typecheck; PostgreSQL integration passed. The unit suite exposed one test-fixture wiring error: the organization-access test passed the combined fixture object instead of its `memberships` repository. Corrected to pass the explicit repository interface; production resolver unchanged.
+- Invitation creation now returns a safe invitation DTO without the stored token digest. The raw random token is returned once; the digest stays repository-side.
+- Integration connection authorization and credential rotation now require an explicit in-scope facility target.
+- Full CI rerun required.
+
+ 
+### P46 — Final CI validation and merge confirmation
+- Corrected run [#52603416029](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52603416029) passed both required jobs: lint, typecheck, unit tests, production build and PostgreSQL repository integration.
+- PR [#57](https://github.com/yourgeekbro/Helixis-AI/pull/57) was externally merged into `main` at `a2f5d9f3a2aab8cf7f1ab05162770c0365916f71`. No merge action was performed here.
+
+### P47–P54 — Final CI validation — 2026-12-30
+- Corrected run [#52605622763](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52605622763) passed both required jobs.
+- Quality job passed lint, TypeScript typecheck, all unit tests and production build.
+- PostgreSQL repository integration job passed.
+- PR [#58](https://github.com/yourgeekbro/Helixis-AI/pull/58) remains open and unmerged for review.
+- These milestones deliver provider-neutral account lifecycle, organization and permission contracts plus a web portal shell. They do not activate real user registration or sign-in because no identity provider, callback/configuration, email delivery or session deployment is selected. Membership/invitation persistence adapters and protected application API middleware also remain required.
+- Vercel preview/deployment is a separate status from GitHub Actions; no deployment success is claimed.
