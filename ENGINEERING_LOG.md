@@ -292,9 +292,28 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - All tests use synthetic fixtures.
 
 **Validation**
-- GitHub Actions run [#69](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52528341935), head `4dce17ace9f8ca424fe5b2ec2ba08009f3d39da2`, completed successfully. Lint, typecheck, unit tests, production build, and PostgreSQL repository integration all passed.
+- GitHub Actions run [#70](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52528568825), head `66b67a8c51898de1067ac377d9887bb002963666`, completed successfully. Lint, typecheck, unit tests, production build, and PostgreSQL repository integration all passed.
 
 **Next**
 1. Validate P16 in CI and fix any concrete failures.
 2. Implement and test authoritative subject-access and membership adapters only after institutional policy and identity-provider decisions are supplied.
 3. Add route-level validation, audit events, rate limiting, and operational controls before any endpoint exposure.
+
+
+### 2026-12-29 — P17 stable claim-proof pagination (verified)
+
+- P17 PR [#25](https://github.com/yourgeekbro/Helixis-AI/pull/25) merged to `main` at `3b526a4e5a66dd76d87bca5c8f389048846756ac`.
+- CI run [#72](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52544389599) completed successfully. Both quality and PostgreSQL integration jobs passed.
+- Composite `(evaluatedAt, proofId)` cursor and exclusive tuple comparison preserve page boundaries for equal timestamps. No failures required correction.
+
+### 2026-12-29 — P18 signed cursor and API request-boundary contract
+
+- Added HMAC-SHA-256 cursor signing, version/audience binding, key IDs, strict payload shape, constant-time verification, tenant/subject binding, expiry (maximum 15 minutes), and injected key material supporting rotation.
+- Added strict query allow-list parsing, duplicate/unknown-field rejection, canonical limit bounds, and selector/token size limits.
+- Updated the authorized read service to decode signed cursors only after identity, active tenant membership, explicit read capability, and authoritative subject authorization pass.
+- Carried P17's composite repository cursor into this P16-based branch to align persistence and application contracts.
+- Added synthetic tests and `docs/claim-proof-api-boundary.md`.
+- No HTTP route, real authentication, institutional membership/subject adapters, production key manager, audit pipeline, rate limiter, or clinical data exposure is included.
+- Validation pending GitHub Actions.
+
+**Next:** validate P18 in CI; keep routes unexposed until institutional identity, membership, subject-access, key-management, audit, and privacy/security approvals are implemented.
