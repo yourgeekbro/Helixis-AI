@@ -394,7 +394,7 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - Evidence proof is shown as a structured contract result, not as a clinical recommendation or claim of adherence.
 
 **Validation**
-- Initial P4 CI run #11 failed at lint because of one unescaped apostrophe in JSX and existing unused imports/state; no typecheck, tests, or build ran in that attempt. These lint issues were corrected in follow-up commits. Fresh run #12 is pending: [run #12](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52488261421). P3 CI passed all gates: [run #10](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52487711548).
+- Initial P4 CI run #11 failed at lint because of one unescaped apostrophe in JSX and existing unused imports/state; no typecheck, tests, or build ran in that attempt. These lint issues were corrected. Intermediate run #12 was cancelled by the concurrency policy when the engineering log was updated. Latest run #13 passed dependency installation, lint, typecheck, unit tests, and production build: [run #13](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52488315003). P3 CI passed all gates: [run #10](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52487711548).
 - No local build is claimed because this environment cannot clone/install the repository.
 
 **Safety/privacy**
@@ -415,4 +415,10 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 
 **CI correction**
 - Removed unused UI imports and unused setter, escaped the JSX apostrophe, and removed an unused binding in the reconciliation helper.
-- Fresh CI run #12 was triggered for the corrected branch head; verify its full result before marking P4 validated.
+- Latest CI run #13 passed all five gates on the corrected P4 branch head.
+
+**Pull request and validation**
+- Opened PR [#6 — Connect evidence proof and source inspection to workspace](https://github.com/yourgeekbro/Helixis-AI/pull/6).
+- PR #6 targets `feat/evidence-bound-clinical-claims` and is stacked on PR #5.
+- Latest CI run #13 passed install, lint, typecheck, unit tests, and production build. [Run #13](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52488315003).
+- No PR has been merged as part of P4.
