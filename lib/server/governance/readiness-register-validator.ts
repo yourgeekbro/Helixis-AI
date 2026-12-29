@@ -77,7 +77,7 @@ export function validateReadinessRegister(
 
   if (!Array.isArray(input.gates) || !Array.isArray(input.approvals) || !Array.isArray(input.openRisks)) {
     add("REGISTER_COLLECTIONS_INVALID", "$", "Gates, approvals, and openRisks must be arrays.");
-    return { declaredDecision, computedDecision: "BLOCKED", consistent: declaredDecision === "BLOCKED", issues };
+    return { declaredDecision, computedDecision: "BLOCKED", consistent: false, issues };
   }
 
   const approvals = new Map<string, Record<string, unknown>>();
@@ -196,7 +196,7 @@ export function validateReadinessRegister(
   return {
     declaredDecision,
     computedDecision,
-    consistent: declaredDecision === computedDecision && issues.length === 0,
+    consistent: declaredDecision === computedDecision && !issues.some(issue => issue.code === "DECISION_INVALID" || issue.code === "REGISTER_COLLECTIONS_INVALID"),
     issues,
   };
 }
