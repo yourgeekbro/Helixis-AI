@@ -580,7 +580,7 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 
 **Validation**
 - P7 standard CI run #30 completed successfully: dependency installation, lint, typecheck, unit tests, and production build. https://github.com/yourgeekbro/Helixis-AI/actions/runs/52496115980
-- P8 PostgreSQL integration job is configured but has not yet completed on this branch. Do not claim PostgreSQL integration tests pass until the new GitHub Actions run reports success.
+- First P8 run [#32](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52497450084) passed lint, typecheck, unit tests, and production build. The PostgreSQL assertions executed through the expected RLS, permission, foreign-key, and append-only checks, but test teardown failed because the temporary role still held a schema grant. Added DROP OWNED before DROP ROLE and corrected the cleanup statement; rerun is pending. Do not claim PostgreSQL integration tests pass until the rerun reports success.
 - No local test/build is claimed.
 
 **Known limitations**
