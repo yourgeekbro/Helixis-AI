@@ -9,6 +9,7 @@ P17 adds a PostgreSQL adapter for the existing one-time OIDC transaction-store c
 - Raw browser state is never stored. The lookup key is the state digest.
 - The nonce digest, PKCE verifier, and redirect URI are encrypted before persistence through an injected `OidcTransactionCipher`.
 - Ciphertext, nonce, authentication tag, and key identifier are stored separately. The key identifier allows a deployment's key manager to retain decrypt capability across key rotation.
+- The cipher receives authenticated associated data binding the ciphertext to its state digest and canonical creation/expiry timestamps, preventing ciphertext or row-metadata substitution without authentication failure.
 - `consume` uses one PostgreSQL `DELETE .. RETURNING` statement. A successful consume removes the row before returning its payload; concurrent callbacks across processes can have at most one winner.
 - Expired matching rows are deleted and rejected. The expiry index supports a separately scheduled cleanup operation for abandoned rows.
 - The pre-authentication table has no tenant key because no authenticated tenant context exists at login initiation. Use a dedicated, narrowly privileged runtime database role.
@@ -21,6 +22,6 @@ The runtime role must be non-owner, non-superuser and have no BYPASSRLS. Grant o
 
 ## Validation and limitations
 
-The PostgreSQL integration suite runs the shared OIDC transaction-store conformance harness against PostgreSQL 16 and a deliberately test-only cipher. It checks unknown state, one-time consumption, concurrent consumption, expiry, ciphertext-at-rest behavior, and restricted role permissions. The test cipher is not cryptographically secure and is never application code.
+The PostgreSQL integration suite runs the shared OIDC transaction-store conformance harness against PostgreSQL 16 and a deliberately test-only cipher. It checks unknown state, one-time consumption, concurrent consumption, expiry, duplicate state digests, ciphertext-at-rest behavior, and restricted role permissions. The test cipher authenticates the row metadata as associated data. The test cipher is not cryptographically secure and is never application code.
 
 This milestone does not prove a production cipher, KMS configuration, state/nonce entropy, PKCE exchange, ID-token verification, issuer/audience checks, session security, CSRF/origin protection, tenant membership, or institutional readiness. No live patient data or EHR/HIS integration is involved.
