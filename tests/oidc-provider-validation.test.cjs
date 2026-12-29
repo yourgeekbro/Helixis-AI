@@ -53,7 +53,8 @@ test("does not infer email verification or MFA from unconfigured claims",()=>{
 
 test("rejects a wrong issuer, client audience, expired token or stale authentication",()=>{
  assert.throws(()=>mapVerifiedOidcClaims(claims({iss:"https://attacker.example"}),runtime,now),/CLAIMS_INVALID/);
- assert.throws(()=>mapVerifiedOidcClaims(claims({aud:"another-client"}),runtime,now),/CLAIMS_INVALID/);\n assert.throws(()=>mapVerifiedOidcClaims(claims({aud:["helixis-web","another-client"],azp:"another-client"}),runtime,now),/CLAIMS_INVALID/);
+ assert.throws(()=>mapVerifiedOidcClaims(claims({aud:"another-client"}),runtime,now),/CLAIMS_INVALID/);
+ assert.throws(()=>mapVerifiedOidcClaims(claims({aud:["helixis-web","another-client"],azp:"another-client"}),runtime,now),/CLAIMS_INVALID/);
  assert.throws(()=>mapVerifiedOidcClaims(claims({exp:epoch-1}),runtime,now),/TIME_INVALID/);
  assert.throws(()=>mapVerifiedOidcClaims(claims({auth_time:epoch-3600}),runtime,now),/TIME_INVALID/);
  assert.throws(()=>mapVerifiedOidcClaims(claims({auth_time:epoch+360}),runtime,now),/TIME_INVALID/);

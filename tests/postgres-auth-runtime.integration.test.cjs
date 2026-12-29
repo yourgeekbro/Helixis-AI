@@ -72,7 +72,8 @@ test("PostgreSQL OIDC transactions are encrypted, one-time and web sessions are 
   assert.ok(Date.parse(issued.session.expiresAt)<=Date.parse(identity.expiresAt));
   assert.notEqual(issued.cookieValue,sha(issued.cookieValue));
   const digestRow=await admin.query("SELECT session_token_digest FROM helixis_web_sessions WHERE session_ref=$1",[issued.session.sessionRef]);
-  assert.equal(digestRow.rows[0].session_token_digest,sha(issued.cookieValue));\n  assert.notEqual(digestRow.rows[0].session_token_digest,issued.cookieValue);
+  assert.equal(digestRow.rows[0].session_token_digest,sha(issued.cookieValue));
+  assert.notEqual(digestRow.rows[0].session_token_digest,issued.cookieValue);
   const resolved=await repository.resolveSession(issued.cookieValue);
   assert.equal(resolved.principal.issuer,identity.issuer);
   assert.equal(resolved.principal.emailVerified,true);

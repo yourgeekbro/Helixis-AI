@@ -1176,3 +1176,9 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - Run [#52608426028](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52608426028) passed lint, then TypeScript identified the `pg` driver's generic row constraint at the adapter boundary. Kept the repository's driver-neutral generic interface and moved the cast to the two concrete `pg` query calls only.
 - Removed a redundant dynamic hash import in the callback route; the existing Node crypto import is now used for provider-error state consumption.
 - Lint passed on this run; typecheck and downstream jobs require a fresh full rerun.
+
+ 
+#### P55 test-source newline correction
+- Run [#52608650092](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52608650092) passed lint and typecheck. Unit tests then found two test files with literal escaped newline characters introduced while adding assertions: the OIDC multi-audience/azp case and the PostgreSQL session-digest assertion.
+- Corrected those source files to contain real line breaks. PostgreSQL job reached TypeScript test compilation and stopped on the same syntax errors before running database assertions.
+- Full CI rerun required.
