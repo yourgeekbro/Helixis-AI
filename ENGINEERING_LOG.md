@@ -215,3 +215,27 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - Opened PR [#2 — Establish CI and TypeScript quality gates](https://github.com/yourgeekbro/Helixis-AI/pull/2).
 - Branch head at PR creation: `2975400f371ec821e0b60b4470438518d2dfe11c`.
 - PR is open and not merged. CI outcome has not yet been verified.
+
+
+### 2026-12-29 — PR #14 complete CI verification
+
+**Goal**
+- Verify the corrected OIDC redirect-validation test and the full required CI matrix before further authentication work.
+
+**Pull request state**
+- GitHub reports PR [#14 — Correct OIDC insecure redirect expectation](https://github.com/yourgeekbro/Helixis-AI/pull/14) as merged.
+- Merge commit: `fecf4d39c563c5d3a3810d37921541b2399d0e49`. This merge is repository state reported by GitHub; do not attribute the merge action to this work.
+
+**Validation**
+- CI run [#45](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52502105270), head commit `e768b1a277f95074ca596064d7ec9dfab5a67e8b`, completed with conclusion `success`.
+- `Lint, typecheck, and build`: success. All listed steps passed, including lint, typecheck, unit tests, and production build.
+- `PostgreSQL repository integration`: success. PostgreSQL container initialization, dedicated integration-test step, and container teardown all passed.
+- Both jobs were completed successfully; the dedicated PostgreSQL integration job was not skipped.
+
+**Safety and scope**
+- The change corrected a test expectation only. Production OIDC validation behavior was not changed; HTTPS-only callback enforcement remains in place.
+- This CI result validates the repository's automated checks, not a deployed identity provider, production authentication, or clinical-system integration.
+
+**Next**
+1. Keep provider-specific OIDC implementation gated on institutional decisions: selected IdP/issuer and client model, authoritative tenant-membership source, MFA/assurance requirements, and session policy.
+2. Until those decisions are supplied, continue only with provider-neutral contracts, test harnesses, and threat-model refinements; do not invent production authentication behavior.
