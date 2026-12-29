@@ -720,3 +720,28 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - P11 branch: `feat/oidc-integration-seam`, descended from the P10 authentication design commit.
 - Opened cumulative [PR #13 — Tenant authorization and OIDC integration contracts](https://github.com/yourgeekbro/Helixis-AI/pull/13), targeting `feat/review-audit-persistence-foundation`. PR #13 remains open and unmerged.
 - GitHub Actions run for the P11 head commit has not yet appeared; verify CI and resolve any failures before treating this milestone as validated.
+
+
+### 2026-12-29 — P11 CI failure triage and correction
+
+**Trigger**
+- Reviewed the uploaded GitHub Actions Unit tests log for run [#43](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52501250327).
+- The suite reported 49 passed, 1 failed, and 1 skipped. The sole failure was the OIDC redirect validation test: `javascript:alert(1)` is parsed by the platform URL parser, then rejected by the validator's HTTPS-only policy as `REDIRECT_URI_MUST_USE_HTTPS`; the test incorrectly expected `REDIRECT_URI_INVALID`.
+
+**Correction**
+- Updated `tests/oidc-contracts.test.cjs` to assert `REDIRECT_URI_MUST_USE_HTTPS` for a syntactically parseable but insecure callback scheme.
+- No production validator behavior was weakened or changed. The HTTPS-only callback policy remains intact.
+- Created branch `fix/oidc-redirect-validation-test` from the merged P11 foundation and committed the test correction.
+
+**Validation**
+- The uploaded run #43 log establishes the original failure. A new CI run for the correction is pending; no passing rerun is claimed.
+- The PostgreSQL integration test was skipped in this run's general unit-test job; the dedicated PostgreSQL workflow job must be checked separately.
+
+**PR state clarification**
+- GitHub currently reports PR #13 merged at merge commit `68ab809fc1381614f7f4cc348d5906c2f10f913e`. This merge occurred in repository state outside this assistant's action; do not attribute it to this work.
+- The correction is on `fix/oidc-redirect-validation-test`; open a follow-up PR against `feat/review-audit-persistence-foundation` and verify its checks.
+
+**Next**
+1. Open the focused test-correction PR and inspect all CI jobs, including the dedicated PostgreSQL integration job.
+2. If CI passes, retain the correction; if it fails, inspect the failing job logs and fix the underlying issue.
+3. Resume concrete OIDC implementation only after the pilot institution identifies its IdP, authoritative membership source, MFA/assurance and session policies.
