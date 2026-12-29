@@ -401,3 +401,30 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 
 **Validation**
 - P21 full GitHub Actions quality and PostgreSQL integration runs are pending.
+
+
+### 2026-12-29 — P23 pre-membership security-audit contract
+
+**Goal**
+- Define a separate, minimized security-audit boundary for rejected clinical-read attempts before trusted tenant membership is established. Do not place these events in the tenant-scoped clinical access audit repository.
+
+**Changes on `feat/pre-membership-security-audit-contract`**
+- Added `lib/server/clinical/pre-membership-security-audit.ts` with a versioned, fixed-shape event contract, bounded reason codes, optional independently verified actor identity, and an injected `PreMembershipSecurityAuditSink` acknowledgement interface.
+- Added strict validation for canonical server timestamps, request correlation, reason codes, and verified actor fields.
+- The event schema has no tenant ID, requested subject reference, proof/claim/evidence ID, query string, cursor, clinical payload, arbitrary metadata, or exception text.
+- Added `tests/pre-membership-security-audit.test.cjs` for unauthenticated minimization, verified-actor handling, invalid fields, and forbidden selector absence.
+- Added `docs/pre-membership-security-audit.md` describing future integration ordering, delivery expectations, institutional decisions, and release gates.
+
+**Safety and limitations**
+- Contract only: no sink implementation, vendor, network call, database migration, route integration, identity provider, membership resolver, telemetry exporter, or retry queue.
+- Unauthenticated events omit actor identity. A verified issuer/subject pair may be included only after cryptographic identity verification. Caller-supplied tenant and subject selectors are never audited as trusted context.
+- The sink must be institution-selected and separately owned from tenant clinical audit storage. Its retention, access, availability, incident response, and failure policy remain institutional decisions.
+- No Next.js route is registered or exposed. No live patient data, EHR/HIS integration, chart writes, or autonomous clinical decisions.
+
+**Validation**
+- GitHub Actions validation is pending. Do not mark P23 complete until lint, typecheck, unit tests, production build, and PostgreSQL integration pass.
+
+**Next**
+1. Validate P23 with full CI and fix any concrete failures.
+2. After approval of an institutional security-audit provider and its operational policy, implement an adapter and explicitly integrate it into pre-membership rejection paths.
+3. Keep route registration blocked until identity, membership, subject access, audit, telemetry, deployment, and institutional authorization gates are met.
