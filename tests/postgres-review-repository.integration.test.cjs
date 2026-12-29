@@ -37,7 +37,7 @@ test(
         `SELECT r.rolsuper, r.rolbypassrls, c.relowner::regrole::text AS table_owner
            FROM pg_roles r
            CROSS JOIN pg_class c
-          WHERE r.rolname = $1 AND c.relname = 'helixis_review_decisions'`,
+          WHERE r.rolname = $1 AND c.relname = 'helixis_review_decisions'\n            AND c.relnamespace = 'public'::regnamespace`,
         [role],
       );
       assert.equal(roleMetadata.rows.length, 1);
