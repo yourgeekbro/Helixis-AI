@@ -265,55 +265,32 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - Synthetic fixtures only; no live patient data, EHR/HIS connector, chart write, or autonomous clinical decision.
 
 **Validation**
-- P15 CI validation completed successfully in GitHub Actions run [#66](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52523832509), head `f5a73948acc481e407f78356597f8d62c814a84b`. Lint, typecheck, unit tests, production build, and PostgreSQL repository integration all passed. GitHub reports PR [#23](https://github.com/yourgeekbro/Helixis-AI/pull/23) merged to `main` at `5b5a44ed143941b43fd62de9545d4e75cc1c6af8`; this is repository state, not an instruction to merge other open PRs.
+- P15 CI validation completed successfully in GitHub Actions run [#66](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52523832509), head `f5a73948acc481e407f78356597f8d62c814a84b`. Lint, typecheck, unit tests, production build, and PostgreSQL repository integration all passed. GitHub reports PR [#23](https://github.com/yourgeekbro/Helixis-AI/pull/23) merged to `main` at `5b5a44ed143941b43fd62de9545d4e75cc1c6af8`; this is repository state, not an instruction to merge other PRs.
 
 **Next**
-1. Validate P15 on GitHub Actions and correct any real failures.
-2. Add a server authorization façade only after binding reads to verified identity, active tenant membership, and an explicit read capability; do not expose the repository directly to an HTTP route.
+1. Add a server authorization façade only after binding reads to verified identity, active tenant membership, explicit read capability, and subject-level authorization.
 
 
-### 2026-12-29 — P16 authorized claim-proof read service
+### 2026-12-29 — P17 stable claim-proof pagination
 
 **Goal**
-- Add an application-service authorization boundary before persisted claim-proof snapshots can be retrieved.
+- Remove page-boundary ambiguity when multiple immutable proof snapshots share the same evaluation timestamp.
 
 **Changes**
-- Added `lib/server/clinical/claim-proof-read-service.ts` with authorized `get` and `list` operations.
-- Each operation resolves the verified identity against the authoritative tenant-membership contract, requires explicit `clinical:medication-review:read`, and then checks the opaque subject reference through an injected `ClaimProofSubjectAccessRepository`.
-- The proof repository is called only after all authorization checks pass. The service passes the resolved tenant ID, not an independently trusted client tenant selector.
-- Added unit tests for success, missing/inactive membership, missing read capability, subject denial, invalid selectors/pagination, and expired identity.
-- Added `docs/authorized-claim-proof-read-service.md` with the required integration sequence and deployment prerequisites.
+- Added the structured `ClaimProofCursor` with both `evaluatedAt` and `proofId`.
+- Changed list filtering to a PostgreSQL row-value comparison on `(evaluated_at, proof_id)`, matching the descending sort order and using both values as an exclusive cursor.
+- Kept the list limit bounded to 1–100 and retained tenant/subject scoping and transaction-local RLS context.
+- Added tests for both cursor fields, SQL tuple comparison, and malformed timestamp/empty proof ID rejection; updated the repository documentation.
 
 **Safety and limitations**
-- The service accepts only the existing `VerifiedIdentity` contract; it does not authenticate tokens or create identities from request data.
-- The membership repository and subject-access repository remain injected contracts. No authoritative institutional membership store or subject directory has been implemented.
-- No HTTP route, session middleware, OIDC provider, runtime DB pool, deployment wiring, audit-event pipeline, rate limiting, or live clinical data is introduced.
-- Successful empty reads do not establish clinical absence. The service is read-only and does not recalculate or mutate proof snapshots.
-- All tests use synthetic fixtures.
+- Read-only behavior and immutable proof snapshots are unchanged. Synthetic test data only.
+- The repository accepts a structured cursor; an HTTP layer must still encode and validate both values in a tamper-resistant token before exposing pagination externally.
+- No HTTP route, authentication provider, membership store, subject directory, live clinical data, EHR/HIS integration, or chart write is added.
 
 **Validation**
-- GitHub Actions run [#70](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52528568825), head `66b67a8c51898de1067ac377d9887bb002963666`, completed successfully. Lint, typecheck, unit tests, production build, and PostgreSQL repository integration all passed.
+- CI is pending for this branch. Do not mark P17 complete until lint, typecheck, unit tests, production build, and PostgreSQL integration pass.
 
 **Next**
-1. Validate P16 in CI and fix any concrete failures.
-2. Implement and test authoritative subject-access and membership adapters only after institutional policy and identity-provider decisions are supplied.
-3. Add route-level validation, audit events, rate limiting, and operational controls before any endpoint exposure.
-
-
-### 2026-12-29 — P17 stable claim-proof pagination (verified)
-
-- P17 PR [#25](https://github.com/yourgeekbro/Helixis-AI/pull/25) merged to `main` at `3b526a4e5a66dd76d87bca5c8f389048846756ac`.
-- CI run [#72](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52544389599) completed successfully. Both quality and PostgreSQL integration jobs passed.
-- Composite `(evaluatedAt, proofId)` cursor and exclusive tuple comparison preserve page boundaries for equal timestamps. No failures required correction.
-
-### 2026-12-29 — P18 signed cursor and API request-boundary contract
-
-- Added HMAC-SHA-256 cursor signing, version/audience binding, key IDs, strict payload shape, constant-time verification, tenant/subject binding, expiry (maximum 15 minutes), and injected key material supporting rotation.
-- Added strict query allow-list parsing, duplicate/unknown-field rejection, canonical limit bounds, and selector/token size limits.
-- Updated the authorized read service to decode signed cursors only after identity, active tenant membership, explicit read capability, and authoritative subject authorization pass.
-- Carried P17's composite repository cursor into this P16-based branch to align persistence and application contracts.
-- Added synthetic tests and `docs/claim-proof-api-boundary.md`.
-- No HTTP route, real authentication, institutional membership/subject adapters, production key manager, audit pipeline, rate limiter, or clinical data exposure is included.
-- Validation pending GitHub Actions.
-
-**Next:** validate P18 in CI; keep routes unexposed until institutional identity, membership, subject-access, key-management, audit, and privacy/security approvals are implemented.
+1. Validate P17 in GitHub Actions and fix concrete failures.
+2. Keep P16 subject/membership repositories as institutional integration contracts until authoritative sources and policy are supplied.
+3. Design a signed opaque pagination token at the future API boundary, not in the persistence adapter.
