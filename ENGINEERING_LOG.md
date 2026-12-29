@@ -899,3 +899,5 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 
 **Validation**
 - P14 is not yet CI-validated. Run lint, typecheck, unit tests, production build, and PostgreSQL integration tests before treating the slice as validated.
+- PostgreSQL integration test files share the same ephemeral CI database; the `test:postgres` script runs them with concurrency 1 to prevent migrations and teardown from racing across test processes.
+
