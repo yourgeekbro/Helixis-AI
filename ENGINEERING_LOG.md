@@ -201,20 +201,19 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - Add the standard App Router TypeScript environment declaration file.
 
 **Validation and outstanding caveats**
-- CI is the first executable validation gate; its actual run result must be checked after the PR is opened.
+- GitHub Actions run #3 passed on 2026-12-29: dependency installation, lint, TypeScript check, and production build all succeeded. [Run #3](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52478154502).
 - A lockfile is still outstanding. The initial repository did not contain one, and this environment could not reach GitHub/npm to generate and verify a lockfile locally. CI currently uses `npm install`; move to `npm ci` after a reviewed `package-lock.json` is generated and committed.
 - The existing `next lint` script is retained for the current Next.js 15 line. Revisit the command if upgrading to Next.js 16, where the built-in lint command is no longer available.
 
 **Next**
-1. Review CI execution and address real lint/typecheck/build failures.
-2. Generate and commit a package lockfile from a network-enabled development environment.
-3. Add unit-test infrastructure alongside the first clinical domain model in P1; do not add meaningless placeholder tests just to report a test count.
-4. Update this log with the CI run URL, commit, and exact results.
+1. Generate and commit a package lockfile from a network-enabled development environment, then switch CI to `npm ci`.
+2. Continue P1 domain-model work and run its new unit tests in CI.
+3. Update this log with the exact results of each subsequent CI run.
 
 **Pull request**
 - Opened PR [#2 — Establish CI and TypeScript quality gates](https://github.com/yourgeekbro/Helixis-AI/pull/2).
 - Branch head at PR creation: `2975400f371ec821e0b60b4470438518d2dfe11c`.
-- PR #2 was merged into `main` at `70bb70422edd91f26da4794190993251feea0766`. The push-triggered CI run is `https://github.com/yourgeekbro/Helixis-AI/actions/runs/52478154502`; dependency installation, lint, and typecheck completed successfully. Production build was still running at the time of this entry.
+- PR #2 was merged into `main` at `70bb70422edd91f26da4794190993251feea0766`. The push-triggered CI run #3 passed all four gates: dependency installation, lint, typecheck, and production build. [Run #3](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52478154502).
 
 
 ### 2026-12-29 — P1 clinical domain model (implementation in progress)
