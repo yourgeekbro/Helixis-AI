@@ -415,3 +415,18 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 
 **Validation**
 - P22 full GitHub Actions quality and PostgreSQL integration are pending.
+
+
+### 2026-12-29 — P22 signed-cursor list route orchestration
+
+**Changes on `feat/claim-proof-list-route-orchestration` (stacked on P21)**
+- Extended `ClaimProofReadService.list` to return a page object with at most the requested 1–100 records and a structured composite continuation cursor.
+- Added one-row lookahead by requesting `pageSize + 1`; the internal PostgreSQL repository limit is 101 while public limits remain 1–100. This avoids issuing continuation cursors for a full page that is actually the end of the result set.
+- Added `CURSOR_INVALID` as a distinct post-authorization denial. It carries trusted membership audit context and maps to the generic invalid-request response.
+- Added `ClaimProofRouteOrchestrator.list`: strict query parser, authorized read service, DTO projection, signed next-cursor encoding, durable `READ_LIST` success/denial audit, no-store response, and fail-closed behavior.
+- Added unit tests for lookahead behavior, cursor encoding and scope binding, malformed query, denial audit, and audit persistence failure. Updated repository tests for the internal lookahead ceiling.
+- Extended the CI pull-request base-branch allow-list to include the P21/P22 stacked branches so required checks execute for this PR chain.
+- No Next.js route is registered. No live patient data, EHR/HIS integration, chart writes, or autonomous clinical decisions.
+
+**Validation**
+- P22 full GitHub Actions quality and PostgreSQL integration are pending.
