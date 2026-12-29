@@ -17,6 +17,7 @@ export interface ApprovalLifecyclePayload extends GovernanceSignaturePayload {
   actorRef: string;
   occurredAt: string;
   approvalExpiresAt: string | null;
+  scope: string | null;
   reason: string | null;
   supersededByRegisterVersion: number | null;
 }
@@ -149,7 +150,8 @@ export async function recordApprovalLifecycleEvent(input: {
     throw new ApprovalLifecycleError("EVENT_INVALID");
   }
   if (event.eventType === "APPROVED" &&
-      (!isTimestamp(event.approvalExpiresAt) || Date.parse(event.approvalExpiresAt) <= now.getTime())) {
+      (!isTimestamp(event.approvalExpiresAt) || Date.parse(event.approvalExpiresAt) <= now.getTime() ||
+       typeof event.scope !== "string" || event.scope.trim().length === 0 || event.scope.length > 500)) {
     throw new ApprovalLifecycleError("APPROVAL_EXPIRY_INVALID");
   }
   if ((event.eventType === "REVOKED" || event.eventType === "SUPERSEDED") &&
