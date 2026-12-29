@@ -27,10 +27,11 @@ CREATE TABLE IF NOT EXISTS helixis_clinical_access_audit (
     event_data->>'tenantId' = tenant_id AND
     event_data->>'action' = action AND
     event_data->>'outcome' = outcome AND
+    jsonb_typeof(event_data->'actor') = 'object' AND
+    jsonb_object_length(event_data) IN (8, 9) AND
+    jsonb_object_length(event_data->'actor') = 2 AND
     event_data->'actor'->>'issuer' = actor_issuer AND
-    event_data->'actor'->>'subject' = actor_subject AND
-    event_data - ARRAY['schemaVersion','eventType','occurredAt','requestId','actor','tenantId','action','outcome','reason'] = '{}'::jsonb AND
-    event_data->'actor' - ARRAY['issuer','subject'] = '{}'::jsonb
+    event_data->'actor'->>'subject' = actor_subject
   )
 );
 
