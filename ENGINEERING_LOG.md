@@ -792,3 +792,23 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 **Validation status**
 - Corrections are committed to the PR #16 branch; CI rerun is required. Do not claim the fixes pass until both the general quality job and dedicated PostgreSQL integration job complete successfully.
 - No production OIDC authentication or provider integration was added.
+
+
+### 2026-12-29 — PR #16 corrected CI verification
+
+**Validation evidence**
+- Corrected head commit: `64f39c0f6ab031f5d6a0c80b4cc18e8c000f8c13`.
+- GitHub Actions run [#50](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52506220283) completed successfully.
+- `Lint, typecheck, and build`: success. Lint, typecheck, unit tests, and production build all completed.
+- `PostgreSQL repository integration`: success. PostgreSQL integration tests completed, including concurrent idempotency coverage.
+- Vercel reported the PR preview deployment as Ready.
+- PR [#16](https://github.com/yourgeekbro/Helixis-AI/pull/16) remains open and unmerged. No merge was performed by this work.
+
+**Outcome**
+- Awaiting nested test registrations resolves the cancelled OIDC contract tests.
+- Untargeted `ON CONFLICT DO NOTHING` resolves the duplicate-primary-key race without treating an unrelated primary-key collision as a successful idempotent retry; a matching idempotency-key record is still required before returning an existing decision.
+- The OIDC transaction-store fixture remains test-only. No runtime authentication, provider integration, or persistent OIDC transaction store has been added.
+
+**Next gate**
+- Do not implement provider-specific authentication or session lifecycle behavior until the pilot institution supplies its IdP, authoritative membership source, MFA/assurance policy, session lifecycle/logout/revocation requirements, and operational ownership.
+- Safe independent work can continue on clinical evidence persistence and data-integrity design, using synthetic data and without connecting to a live EHR/HIS.
