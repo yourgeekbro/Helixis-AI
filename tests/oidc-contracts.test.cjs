@@ -24,7 +24,7 @@ test("rejects insecure or malformed issuer and callback URLs", () => {
     redirectUri: "javascript:alert(1)",
   });
   assert.ok(issues.includes("ISSUER_URL_MUST_USE_HTTPS"));
-  assert.ok(issues.includes("REDIRECT_URI_INVALID"));
+  assert.ok(issues.includes("REDIRECT_URI_MUST_USE_HTTPS"));
 });
 
 test("requires a client ID and the OIDC openid scope", () => {
