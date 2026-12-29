@@ -294,3 +294,35 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 1. Validate P17 in GitHub Actions and fix concrete failures.
 2. Keep P16 subject/membership repositories as institutional integration contracts until authoritative sources and policy are supplied.
 3. Design a signed opaque pagination token at the future API boundary, not in the persistence adapter.
+
+
+### 2026-12-29 — P17/P18 validation and P19 API boundary contracts
+
+**P17/P18 repository state**
+- GitHub reports P18 PR [#26](https://github.com/yourgeekbro/Helixis-AI/pull/26) merged to `main` at `ead9901ac2914014c398d4a43880056b665a99be`. This is repository state reported by GitHub; no merge action is attributed to this implementation session.
+- P18 CI run [#75](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52550761150), head `85fb064ce22bf3f19de3510fd9a76d7734f4da05`, completed successfully: lint, typecheck, unit tests, production build, and PostgreSQL integration all passed.
+- P17 CI run [#72](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52544389599) passed both quality and PostgreSQL integration jobs.
+- Vercel deployment checks on PR #26 reported an account/team deployment-rate limit. This is separate from GitHub Actions CI; no successful deployment is claimed.
+
+**P19 goal**
+- Define response projection, non-enumerating public error mapping, and metadata-only audit event contracts before adding any HTTP route.
+
+**Changes**
+- Added `lib/server/clinical/claim-proof-http-contracts.ts`.
+- Added explicit claim-proof response projection. It validates supported status, canonical timestamps, claim/proof metadata agreement, and evidence assertion-link consistency; tenant and opaque subject selectors are not serialized.
+- Added stable public error mapping: malformed requests map to 400; all authorization denials collapse to the same 404 response; infrastructure failures map to a generic 500 without exception detail.
+- Added a versioned metadata-only audit event contract with request correlation, verified actor, tenant, action, outcome, and bounded reason codes. Subject references, proof/claim IDs, evidence IDs, snapshots, query strings, cursor tokens, signing material, and exception text are excluded.
+- Added unit tests and `docs/claim-proof-http-contracts.md`.
+
+**Safety and limitations**
+- These are pure contracts only. No HTTP route, error handler, audit sink, delivery guarantee, authentication adapter, authoritative membership/subject source, rate limiter, or deployment wiring is implemented.
+- The response DTO contains clinical claim/proof snapshots and must only be constructed after the full authorization chain.
+- A future route must integrate a durable, access-controlled audit pipeline and define audit-delivery failure behavior before exposing clinical data.
+- Synthetic fixtures only; no live patient data, EHR/HIS integration, chart writes, or autonomous clinical decisions.
+
+**Validation**
+- P19 CI validation is pending. Do not mark P19 complete until lint, typecheck, unit tests, production build, and PostgreSQL integration pass.
+
+**Next**
+1. Validate P19 in GitHub Actions and fix concrete failures.
+2. If validated, design route orchestration and audit-pipeline integration as separate slices; do not expose an endpoint until institutional identity, membership, subject-access, key management, and durable audit dependencies are supplied.
