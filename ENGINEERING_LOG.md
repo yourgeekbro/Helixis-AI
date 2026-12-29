@@ -464,3 +464,48 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - PR #7 targets `feat/evidence-inspection-workspace` and is stacked on PR #6.
 - CI run #14 passed install, lint, typecheck, unit tests, and production build. [Run #14](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52488733324).
 - No PR has been merged as part of P5.
+
+
+### 2026-12-29 — P6 server-side clinician review workflow contract
+
+**Goal**
+- Define a secure server-side review recording boundary without introducing a misleading mock API or claiming persistence before authentication and database infrastructure are selected.
+
+**Changes on `feat/server-side-review-workflow`**
+- Added `lib/domain/clinical/review-workflow.ts` with typed authenticated reviewer context, review request/result contracts, and an append-only repository interface.
+- Added deterministic validation for reviewer identity, authorization capability, tenant scope, group identity, rationale, unique and in-group assertion references, server timestamp, and same-group supersession references.
+- Reviewer identity and decision timestamp are populated from trusted server-side context/dependencies; neither is accepted from the review request.
+- Added tenant-scoped idempotency contract. Repository implementations must atomically append once, return the original record for an identical retry, and reject reuse of a key with a different request fingerprint.
+- Added `tests/review-workflow.test.cjs` for trusted actor/timestamp, authorization and tenant checks, foreign assertion rejection, idempotent retries, and rationale/reference validation.
+- Added `docs/review-workflow-architecture.md` describing authentication, authorization, transaction requirements, append-only history, tenant isolation, supersession, and remaining production work.
+- Updated CI pull-request base filters to include the P5 and P6 stacked branches.
+
+**Domain and architecture decisions**
+- The repository API exposes append-if-absent only; there is no update/delete operation.
+- Idempotency is scoped by tenant. A production adapter must enforce uniqueness and fingerprint comparison atomically inside a transaction or equivalent concurrency-safe operation.
+- A review decision remains separate from source evidence and proof state. Review does not erase contradictions or establish medication truth.
+- Supersession is an explicit link to a prior decision, not mutation of that decision.
+- The service receives an authenticated reviewer context; actual identity-provider integration and role policy remain outside this milestone.
+
+**Safety/privacy**
+- No live patient data, actual user identity, database, identity provider, EHR/HIS connection, chart write, or HTTP API route was added.
+- The in-memory repository exists only in unit tests. It is not durable and must not be deployed as production storage.
+- Tenant scope and authorization are contract inputs, not claims that production isolation or access control is already enforced.
+
+**Validation**
+- Added service-level unit tests compiled by the existing TypeScript test build and executed by Node's test runner in CI.
+- CI results are pending; no local dependency install, test, lint, typecheck, or production build is claimed.
+
+**Known limitations**
+- A production database adapter must implement atomic append/idempotency and enforce tenant/group/evidence constraints.
+- Authentication, tenant membership lookup, role policy, API route protections, audit retention, and institutional supersession policy are not implemented.
+- No database concurrency or cross-tenant integration test is possible until the production persistence technology is selected.
+
+**Next**
+1. Run the full CI pipeline and fix any failures.
+2. Review the contract with engineering/security and clinical workflow owners.
+3. Select the identity and persistence architecture before implementing a server route or replacing the local-only UI.
+4. Add transactional database and authorization integration tests once those dependencies are approved.
+
+**Pull request**
+- P6 is intended to target P5 branch `feat/clinician-review-prototype`; PR details will be added after CI is observed.
