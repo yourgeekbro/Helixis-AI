@@ -43,3 +43,7 @@ The P3 proof contract in `lib/domain/clinical/claim-proof.ts` evaluates structur
 ## Evidence inspection workspace
 
 The current P4 patient drawer consumes the medication reconciliation and claim-proof services for one explicitly synthetic example. It shows the proof state, individual checks, reasons, and source assertion provenance. See [the evidence inspection UI specification](docs/evidence-inspection-workspace.md). Other demo patients do not inherit that fixture.
+
+## Clinician review prototype
+
+The P5 synthetic evidence panel includes a local-only review interaction that creates a typed decision, updates review coverage through the reconciliation service, and keeps the evidence state separate. It is ephemeral and not a durable audit record. See [the clinician review prototype specification](docs/clinician-review-prototype.md).
