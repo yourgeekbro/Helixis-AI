@@ -1,12 +1,15 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { reconcileMedicationEvidence } from "../lib/domain/clinical/reconciliation";
+import type { ReconciliationDecision } from "../lib/domain/clinical/medication";
+import { proveMedicationStatusClaim } from "../lib/domain/clinical/claim-proof";
+import { completeMedicationCoverage, syntheticMedicationAssertions } from "../lib/domain/clinical/fixtures/medication-evidence";
 import {
-  Activity, AlertCircle, AlertTriangle, ArrowDownRight, ArrowRight, ArrowUpRight,
-  Bell, CalendarDays, Check, CheckCircle2, ChevronDown, ChevronRight, CircleHelp,
-  Clock3, Command, FileCheck2, FileText, Filter, FlaskConical, HeartPulse, LayoutDashboard,
-  Menu, MoreHorizontal, Pill, Plus, Search, Settings2, ShieldCheck, SlidersHorizontal,
-  Sparkles, Stethoscope, UserRound, Users, X, Zap
+  Activity, AlertCircle, AlertTriangle, ArrowRight, Bell, CalendarDays, CheckCircle2,
+  ChevronDown, ChevronRight, CircleHelp, FileCheck2, FileText, FlaskConical, HeartPulse,
+  LayoutDashboard, Menu, MoreHorizontal, Pill, Plus, Search, Settings2, ShieldCheck,
+  SlidersHorizontal, Sparkles, Users, X
 } from "lucide-react";
 
 type Patient = {
@@ -29,6 +32,35 @@ const cases = [
   { id:"RC-0277", title:"Incomplete prior facility history", patient:"Usman Malik", detail:"External source query returned partial history coverage", type:"Coverage", severity:"Medium", age:"Yesterday" },
 ];
 
+// Fabricated, patient-linked demonstration evidence. Never use this fixture pattern
+// as a substitute for an authorized, server-side clinical data integration.
+const demoMedicationCoverage = syntheticMedicationAssertions.map((assertion, index) => ({
+  ...completeMedicationCoverage,
+  id: `coverage-demo-${index + 1}`,
+  sourceId: assertion.source.id,
+  periodStart: "2026-12-01T00:00:00.000Z",
+  periodEnd: "2026-12-30T00:00:00.000Z",
+  queriedAt: "2026-12-29T10:00:00.000Z",
+}));
+const demoMedicationProof = proveMedicationStatusClaim({
+  claim: {
+    id: "claim-demo-metformin-status",
+    medication: { display: "Metformin", strength: "500 mg", form: "tablet" },
+    expectedStatus: "ACTIVE",
+    asOf: "2026-12-29T11:00:00.000Z",
+    evidenceAssertionIds: syntheticMedicationAssertions.map((assertion) => assertion.id),
+    coverageRequirements: [{
+      sourceIds: syntheticMedicationAssertions.map((assertion) => assertion.source.id),
+      scope: "MEDICATION_HISTORY",
+      periodStart: "2026-12-01T00:00:00.000Z",
+      periodEnd: "2026-12-30T00:00:00.000Z",
+    }],
+  },
+  assertions: syntheticMedicationAssertions,
+  coverage: demoMedicationCoverage,
+  policy: { evaluatedAt: "2026-12-29T12:00:00.000Z", staleAfterMs: 30 * 24 * 60 * 60 * 1000 },
+});
+
 function Status({ value }: { value: Patient["status"] }) {
   const labels = { SUPPORTED:"Supported", CONFLICTED:"Conflicted", PARTIAL:"Partial", STALE:"Stale" };
   return <span className={`status status-${value.toLowerCase()}`}><i />{labels[value]}</span>;
@@ -41,8 +73,37 @@ export default function Home() {
   const [selected, setSelected] = useState<Patient>(patients[0]);
   const [showPatient, setShowPatient] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
-  const [resolved, setResolved] = useState<string[]>([]);
+  const resolved: string[] = [];
   const [mobileNav, setMobileNav] = useState(false);
+  const [demoReviewDecisions, setDemoReviewDecisions] = useState<ReconciliationDecision[]>([]);
+  const [reviewOutcome, setReviewOutcome] = useState<ReconciliationDecision["outcome"]>("DEFERRED");
+  const [reviewRationale, setReviewRationale] = useState("");
+
+  const reviewedDemoReconciliation = useMemo(() => reconcileMedicationEvidence({
+    assertions: syntheticMedicationAssertions,
+    coverage: demoMedicationCoverage,
+    decisions: demoReviewDecisions,
+    policy: { asOf: "2026-12-29T11:00:00.000Z", staleAfterMs: 30 * 24 * 60 * 60 * 1000 },
+  }), [demoReviewDecisions]);
+  const demoMetforminGroup = reviewedDemoReconciliation.groups[0];
+
+  const recordDemoReview = () => {
+    const rationale = reviewRationale.trim();
+    if (!rationale) return;
+    const previousDecision = demoReviewDecisions[demoReviewDecisions.length - 1];
+    const decision: ReconciliationDecision = {
+      id: `demo-review-${Date.now()}`,
+      medicationDisplay: "Metformin",
+      outcome: reviewOutcome,
+      actor: { id: "demo-clinician-01", displayName: "Dr. Ibrahim Malik", role: "Consultant physician" },
+      decidedAt: new Date().toISOString(),
+      rationale,
+      referencedAssertionIds: syntheticMedicationAssertions.map((assertion) => assertion.id),
+      ...(previousDecision ? { supersedesDecisionId: previousDecision.id } : {}),
+    };
+    setDemoReviewDecisions((current) => [...current, decision]);
+    setReviewRationale("");
+  };
 
   const filteredPatients = useMemo(() => patients.filter(p => {
     const matches = [p.name,p.mrn,p.department].join(" ").toLowerCase().includes(query.toLowerCase());
@@ -137,11 +198,63 @@ export default function Home() {
         </div>
       </section>
 
-      {showPatient&&<div className="drawer-backdrop" onClick={()=>setShowPatient(false)}><aside className="patient-drawer" onClick={e=>e.stopPropagation()}><div className="drawer-top"><span>CLINICAL CONTEXT</span><button className="icon-btn" onClick={()=>setShowPatient(false)} aria-label="Close patient panel"><X size={19}/></button></div><div className="drawer-patient"><div className="avatar avatar-large">{selected.initials}</div><div><h2>{selected.name}</h2><p>{selected.age} yrs · {selected.sex} · {selected.mrn}</p><Status value={selected.status}/></div></div><div className="drawer-section"><div className="drawer-section-title">RECONCILED STATE <span>DEMO DATA</span></div><div className="state-callout"><Status value={selected.status}/><p>{selected.summary}</p></div></div><div className="drawer-section"><div className="drawer-section-title">CLINICAL CONTEXT</div><ContextItem icon={Pill} title="Medication history" value={selected.status==="CONFLICTED"?"1 unresolved status conflict":"No verified active discrepancy"} state={selected.status==="CONFLICTED"?"Review required":"Source-linked"}/><ContextItem icon={HeartPulse} title="Conditions & allergies" value="Available records require clinician confirmation" state="Reviewable"/><ContextItem icon={FlaskConical} title="Investigations" value="Recent observations available in sample record" state="Source-linked"/><ContextItem icon={CalendarDays} title="Prior encounters" value="Encounter history is time-stamped" state="Coverage varies"/></div><div className="drawer-section"><div className="drawer-section-title">SOURCE COVERAGE</div><div className="coverage-line"><span>Hospital record (demo)</span><b className="coverage-complete">Complete</b></div><div className="coverage-line"><span>Prior facility history</span><b className="coverage-partial">Partial</b></div><div className="coverage-line"><span>External records</span><b className="coverage-unknown">Not connected</b></div><p className="drawer-disclaimer">An unavailable or incomplete source is not evidence that a condition, medication or event does not exist.</p></div><div className="drawer-actions"><button className="secondary-btn" onClick={()=>setShowPatient(false)}>Close</button><button className="primary-btn" onClick={()=>{setShowPatient(false);setActiveNav("Clinical briefs");}}><FileText size={16}/> Prepare clinical brief</button></div></aside></div>}
+      {showPatient&&<div className="drawer-backdrop" onClick={()=>setShowPatient(false)}><aside className="patient-drawer" onClick={e=>e.stopPropagation()}><div className="drawer-top"><span>CLINICAL CONTEXT</span><button className="icon-btn" onClick={()=>setShowPatient(false)} aria-label="Close patient panel"><X size={19}/></button></div><div className="drawer-patient"><div className="avatar avatar-large">{selected.initials}</div><div><h2>{selected.name}</h2><p>{selected.age} yrs · {selected.sex} · {selected.mrn}</p><Status value={selected.status}/></div></div><div className="drawer-section"><div className="drawer-section-title">RECONCILED STATE <span>DEMO DATA</span></div><div className="state-callout"><Status value={selected.status}/><p>{selected.summary}</p></div></div>
+          {selected.id==="p1" ? <div className="drawer-section">
+            <div className="drawer-section-title">EVIDENCE-BOUND OUTPUT <span>SYNTHETIC PROOF</span></div>
+            <div className="proof-card">
+              <div className="proof-card-heading"><span>Medication status claim</span><ProofStatus value={demoMedicationProof.status}/></div>
+              <p className="proof-statement">{demoMedicationProof.statement}</p>
+              <div className="proof-summary-row"><span>Reconciliation state</span><Status value={demoMetforminGroup.assessment.state}/></div>
+              <div className="proof-summary-row"><span>Human review</span><b>{demoMetforminGroup.review.coverage.replaceAll("_"," ")}</b></div>
+              <div className="proof-check-list">
+                {[
+                  ["All medication assertions cited", demoMedicationProof.checks.evidenceComplete],
+                  ["Source provenance valid", demoMedicationProof.checks.provenanceValid],
+                  ["Temporal context valid", demoMedicationProof.checks.temporalContextValid],
+                  ["Required source coverage complete", demoMedicationProof.checks.sourceCoverageComplete],
+                  ["Evidence within freshness window", demoMedicationProof.checks.evidenceFresh],
+                  ["Effective assertions agree", demoMedicationProof.checks.assertionsAgree],
+                  ["Expected status supported", demoMedicationProof.checks.expectedStatusSupported],
+                ].map(([label, passed])=><div className="proof-check-row" key={String(label)}><span>{String(label)}</span><b className={passed?"proof-pass":"proof-fail"}>{passed?"Pass":"Flag"}</b></div>)}
+              </div>
+              <div className="proof-reasons"><b>Why this claim is not supported</b>{demoMedicationProof.reasons.map(reason=><p key={reason}><AlertTriangle size={13}/>{reason}</p>)}</div>
+              <div className="demo-review-form">
+                <div className="demo-review-heading"><b>Clinician review</b><span>LOCAL DEMO ONLY</span></div>
+                <label htmlFor="demo-review-outcome">Review outcome</label>
+                <select id="demo-review-outcome" value={reviewOutcome} onChange={(event)=>setReviewOutcome(event.target.value as ReconciliationDecision["outcome"])}>
+                  <option value="ACCEPTED">Accept reviewed evidence</option>
+                  <option value="REJECTED">Reject reviewed evidence</option>
+                  <option value="DEFERRED">Defer decision</option>
+                </select>
+                <label htmlFor="demo-review-rationale">Review rationale</label>
+                <textarea id="demo-review-rationale" value={reviewRationale} onChange={(event)=>setReviewRationale(event.target.value)} rows={3} placeholder="Describe what was reviewed and why..." />
+                <button className="secondary-btn" disabled={!reviewRationale.trim()} onClick={recordDemoReview}>Record demo review</button>
+                <p>Decision is held in component memory for this browser session only. It is not saved to a server, EHR, or durable audit log.</p>
+                {demoMetforminGroup.review.decisions.length>0&&<div className="demo-review-latest"><b>Latest recorded demo decision</b><span>{demoMetforminGroup.review.decisions[demoMetforminGroup.review.decisions.length-1].outcome} · {demoMetforminGroup.review.decisions[demoMetforminGroup.review.decisions.length-1].actor.displayName}</span></div>}
+              </div>
+            </div>
+            <div className="drawer-section-title evidence-list-heading">INSPECTABLE SOURCE ASSERTIONS <span>{demoMedicationProof.evidenceSources.length} SOURCES</span></div>
+            <div className="proof-source-list">
+              {demoMedicationProof.evidenceSources.map(source=><div className="proof-source" key={source.assertionId}>
+                <div className="proof-source-top"><b>{source.sourceDisplayName}</b><span className={`assertion-status assertion-${source.assertedStatus.toLowerCase()}`}>{source.assertedStatus.replaceAll("_"," ")}</span></div>
+                <span>{source.sourceKind.replaceAll("_"," ")} · Record {source.sourceRecordId}</span>
+                <small>Effective from {source.effectiveFrom.slice(0,10)} · Recorded {source.recordedAt.slice(0,10)}</small>
+                <small>Assertion ID: {source.assertionId}</small>
+              </div>)}
+            </div>
+            <p className="drawer-disclaimer">A PROVEN result means supported under the declared evidence contract only. It does not prove adherence, clinical appropriateness, or medical truth. This example is fabricated.</p>
+          </div> : <div className="drawer-section">
+            <div className="drawer-section-title">EVIDENCE-BOUND OUTPUT <span>NOT WIRED</span></div>
+            <p className="drawer-disclaimer">This synthetic patient has no patient-specific medication proof fixture in the current demonstration build. No evidence state is inferred from another patient&apos;s example.</p>
+          </div>}<div className="drawer-section"><div className="drawer-section-title">CLINICAL CONTEXT</div><ContextItem icon={Pill} title="Medication history" value={selected.status==="CONFLICTED"?"1 unresolved status conflict":"No verified active discrepancy"} state={selected.status==="CONFLICTED"?"Review required":"Source-linked"}/><ContextItem icon={HeartPulse} title="Conditions & allergies" value="Available records require clinician confirmation" state="Reviewable"/><ContextItem icon={FlaskConical} title="Investigations" value="Recent observations available in sample record" state="Source-linked"/><ContextItem icon={CalendarDays} title="Prior encounters" value="Encounter history is time-stamped" state="Coverage varies"/></div><div className="drawer-section"><div className="drawer-section-title">SOURCE COVERAGE</div><div className="coverage-line"><span>Hospital record (demo)</span><b className="coverage-complete">Complete</b></div><div className="coverage-line"><span>Prior facility history</span><b className="coverage-partial">Partial</b></div><div className="coverage-line"><span>External records</span><b className="coverage-unknown">Not connected</b></div><p className="drawer-disclaimer">An unavailable or incomplete source is not evidence that a condition, medication or event does not exist.</p></div><div className="drawer-actions"><button className="secondary-btn" onClick={()=>setShowPatient(false)}>Close</button><button className="primary-btn" onClick={()=>{setShowPatient(false);setActiveNav("Clinical briefs");}}><FileText size={16}/> Prepare clinical brief</button></div></aside></div>}
     </main>
   );
 }
 
+function ProofStatus({value}:{value:"PROVEN"|"CONFLICTED"|"PARTIAL"|"STALE"|"UNPROVEN"}) {
+  const labels = {PROVEN:"Proven",CONFLICTED:"Conflicted",PARTIAL:"Partial",STALE:"Stale",UNPROVEN:"Unproven"};
+  return <span className={`proof-status proof-${value.toLowerCase()}`}><i/>{labels[value]}</span>;
+}
 function GitIcon({size=18}:{size?:number}) { return <Activity size={size}/>; }
 function Metric({label,value,change,icon:Icon,tone,foot}:{label:string;value:string;change:string;icon:React.ElementType;tone:string;foot:string}) {
   return <div className="metric-card"><div className="metric-top"><span>{label}</span><div className={`metric-icon ${tone}`}><Icon size={18}/></div></div><div className="metric-value">{value}</div><div className="metric-change">{change}</div><div className="metric-foot">{foot}</div></div>;

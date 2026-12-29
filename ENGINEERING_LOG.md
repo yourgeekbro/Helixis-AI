@@ -120,21 +120,21 @@ These are engineering requirements for subsequent work, not claims that the curr
 The order below is the proposed sequence. Update status and add PR/commit links as work is completed.
 
 ### P0 — Establish a reproducible baseline
-- [ ] Inspect the merged repository tree and confirm the actual app entry points and scripts.
+- [x] Inspect the merged repository tree and confirm the actual app entry points and scripts.
 - [ ] Install dependencies using the repository's package manager and lockfile policy.
 - [ ] Run production build and TypeScript checks; fix baseline failures.
 - [ ] Review lint command compatibility with the installed Next.js version; replace deprecated scripts if needed.
-- [ ] Add a minimal CI workflow for install, lint, typecheck, and build.
-- [ ] Record exact commands, runtime versions, results, and any known warnings here.
+- [x] Add a minimal CI workflow for install, lint, typecheck, and build.
+- [ ] Record exact commands, runtime versions, results, and any known warnings here (CI run still in progress at time of this update).
 
 **Acceptance:** a clean checkout can install and pass the documented automated checks.
 
 ### P1 — Define the clinical domain model (no live patient data)
-- [ ] Write a short domain specification for source records, assertions, provenance, temporal validity, and coverage.
-- [ ] Define typed medication lifecycle events: order, dispense, administration, patient report, and reconciliation decision.
-- [ ] Define conflict, partial coverage, stale evidence, and supported-state semantics.
-- [ ] Add synthetic fixtures that include contradictory and missing medication evidence.
-- [ ] Add schema validation and unit tests for the model.
+- [x] Write a short domain specification for source records, assertions, provenance, temporal validity, and coverage.
+- [x] Define typed medication lifecycle events: order, dispense, administration, patient report, and reconciliation decision.
+- [x] Define conflict, partial coverage, stale evidence, and supported-state semantics.
+- [x] Add synthetic fixtures that include contradictory medication assertions and partial coverage.
+- [x] Add runtime validation and unit tests for the model; execution result is pending CI.
 
 **Acceptance:** engineers can represent contradictory medication histories without losing source-level facts or temporal context.
 
@@ -183,7 +183,7 @@ For every meaningful change, append a dated entry with:
 
 Keep this log factual. Distinguish implemented behavior from plans, and synthetic demonstration behavior from validated clinical functionality. Update the relevant status in Section 5 as work progresses.
 
-### 2026-12-29 — P0 baseline inspection and CI foundation (in progress)
+### 2026-12-29 — P0 baseline inspection and CI foundation
 
 **Repository inspection**
 - Confirmed the default branch is `main` and the application is a Next.js 15 / React 19 / TypeScript app using the App Router.
@@ -201,15 +201,14 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - Add the standard App Router TypeScript environment declaration file.
 
 **Validation and outstanding caveats**
-- CI is the first executable validation gate; its actual run result must be checked after the PR is opened.
+- GitHub Actions run #3 passed on 2026-12-29: dependency installation, lint, TypeScript check, and production build all succeeded. [Run #3](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52478154502).
 - A lockfile is still outstanding. The initial repository did not contain one, and this environment could not reach GitHub/npm to generate and verify a lockfile locally. CI currently uses `npm install`; move to `npm ci` after a reviewed `package-lock.json` is generated and committed.
 - The existing `next lint` script is retained for the current Next.js 15 line. Revisit the command if upgrading to Next.js 16, where the built-in lint command is no longer available.
 
 **Next**
-1. Review CI execution and address real lint/typecheck/build failures.
-2. Generate and commit a package lockfile from a network-enabled development environment.
-3. Add unit-test infrastructure alongside the first clinical domain model in P1; do not add meaningless placeholder tests just to report a test count.
-4. Update this log with the CI run URL, commit, and exact results.
+1. Generate and commit a package lockfile from a network-enabled development environment, then switch CI to `npm ci`.
+2. Continue P1 domain-model work and run its new unit tests in CI.
+3. Update this log with the exact results of each subsequent CI run.
 
 **Pull request**
 - Opened PR [#2 — Establish CI and TypeScript quality gates](https://github.com/yourgeekbro/Helixis-AI/pull/2).

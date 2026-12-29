@@ -2,7 +2,7 @@ name: CI
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, feat/clinical-domain-model, feat/medication-reconciliation-engine, feat/evidence-bound-clinical-claims, feat/evidence-inspection-workspace, feat/clinician-review-prototype, feat/server-side-review-workflow, feat/review-audit-persistence-foundation, feat/postgres-integration-tests, feat/identity-tenant-authorization-contract, feat/clinical-evidence-persistence, test/oidc-adapter-conformance-harness, feat/claim-proof-persistence]
   push:
     branches: [main]
 
@@ -36,5 +36,43 @@ jobs:
       - name: Typecheck
         run: npm run typecheck
 
+      - name: Unit tests
+        run: npm test
+
       - name: Production build
         run: npm run build
+
+  postgres-integration:
+    name: PostgreSQL repository integration
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: helixis_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d helixis_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      HELIXIS_TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/helixis_test
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Run PostgreSQL integration tests
+        run: npm run test:postgres
