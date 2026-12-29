@@ -901,3 +901,11 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - P14 is not yet CI-validated. Run lint, typecheck, unit tests, production build, and PostgreSQL integration tests before treating the slice as validated.
 - PostgreSQL integration test files share the same ephemeral CI database; the `test:postgres` script runs them with concurrency 1 to prevent migrations and teardown from racing across test processes.
 
+
+
+### 2026-12-29 — P14 CI run #63 failure triage
+
+- Lint and TypeScript typecheck passed.
+- Unit tests exposed a test-fixture accounting bug: the missing-evidence case counted the required transaction-local tenant-context SELECT as an insert.
+- Corrected the test to increment its insert counter only for SQL containing `INSERT INTO`; repository behavior was unchanged.
+- PostgreSQL integration job was still running when this failure was triaged. P14 remains unvalidated until both required jobs pass on the corrected head.
