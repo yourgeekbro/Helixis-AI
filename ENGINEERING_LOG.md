@@ -271,53 +271,6 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - Initial CI run [#4](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52478573343) was cancelled by the workflow's concurrency policy when follow-up commits were pushed. A fresh run is triggered for the latest branch head; its result is pending.
 
 
-### 2026-12-29 — P2 deterministic medication reconciliation engine (implementation in progress)
-
-**Goal**
-- Turn the P1 medication evidence primitives into a deterministic, read-only reconciliation service without choosing a winning source or overwriting source assertions.
-
-**Changes on `feat/medication-reconciliation-engine`**
-- Added `lib/domain/clinical/reconciliation.ts`.
-- Added conservative grouping: normalized concept ID when present; otherwise exact normalized display + strength + form. No fuzzy matching, synonym expansion, or inferred equivalence.
-- Added exact duplicate-cluster detection using same medication group, source ID, source-local record ID, asserted status, effective interval, and recorded timestamp. Every assertion remains in the output.
-- Reused P1 evidence assessment so conflicts require overlapping effective-validity intervals and incomplete coverage/staleness remain independent signals.
-- Added human review validation and coverage tracking (`NEEDS_REVIEW`, `PARTIALLY_REVIEWED`, `REVIEWED`). Decisions with cross-group references or missing actor/rationale/time details are rejected and reported.
-- Added tests for deterministic grouping, no fuzzy matching, concept-ID grouping, duplicate preservation, review coverage, cross-group rejection, retained conflict state after human review, and invalid decisions.
-- Added `docs/medication-reconciliation.md` documenting grouping, duplicate, conflict, review, determinism, and limitation policies.
-
-**Domain decisions**
-- A medication group is a deterministic evidence bucket, not a claim that all records refer to the same clinically interchangeable product when only a display fallback is available.
-- Duplicate detection is a review signal; it never removes a source assertion.
-- A human review record and the source evidence assessment remain separate. A group can be marked reviewed while its evidence state remains CONFLICTED.
-- Review decisions are only applied when all referenced assertion IDs belong to the same medication group.
-- Invalid review decisions are not silently ignored; they are returned in a deduplicated rejection list with reasons.
-
-**Validation**
-- Added P2 test cases to the existing `npm test` suite. GitHub Actions run #9 passed all gates on 2026-12-29: dependency installation, lint, typecheck, unit tests, and production build. [Run #9](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52487146503). The run used commit `59b26ce21a0c2fcb9aeb92c4056e353c294610e5`; subsequent branch commits updated documentation/log only. No local test/build is claimed because the current execution environment cannot install dependencies or clone the repository.
-- P1 CI passed on the latest P1 branch head: [run #8](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52478770064).
-
-**Safety/privacy**
-- No live patient data, EHR/HIS connection, chart writes, clinical recommendation, or autonomous decision logic added.
-- All test fixtures remain fabricated.
-
-**Known limitations**
-- Coverage is currently supplied as a shared evidence-set input and passed to each medication group; per-source, per-scope, per-period matching remains future work.
-- Concept identifiers are accepted as supplied; no terminology server validates them.
-- The service is in-memory and deterministic; no persistence or audit database is connected.
-
-**Next**
-1. Run P2 tests, lint, typecheck, and production build in GitHub Actions; address any failures.
-2. Open PR #4 targeting the P1 branch. Merge order is PR #3 first, then PR #4.
-3. After P2 review, connect the service to a review-oriented UI without changing source facts.
-4. Generate a package lockfile and move CI to `npm ci` when a network-enabled development environment is available.
-
-**Pull request dependency**
-- PR #3 remains open and unmerged at the time of this entry. P2 is stacked on `feat/clinical-domain-model` and must not merge to `main` before PR #3.
-
-**CI workflow adjustment**
-- Updated the P1 base branch and this branch so pull-request CI also runs when a stacked pull request targets `feat/clinical-domain-model`, while retaining CI for PRs targeting `main`.
-- This avoids treating an untriggered workflow as a passing check. PR #4 run #9 completed successfully.
-
-**Validation result**
-- P2 CI run #9: SUCCESS — install, lint, typecheck, unit tests, and production build all passed.
-- PR #4 remains open and stacked on PR #3. No PR has been merged as part of this work.
+**CI workflow follow-up**
+- Expanded the pull-request base-branch filter to include `feat/clinical-domain-model`, enabling CI on the stacked P2 pull request as well as pull requests targeting `main`.
+- This is a workflow-only change; PR #3 CI is expected to rerun on the updated P1 branch head.
