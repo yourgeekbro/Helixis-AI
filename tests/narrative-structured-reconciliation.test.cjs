@@ -14,3 +14,5 @@ test("reports invalid input and still preserves original input snapshot",()=>{co
 
 test("unknown time prevents claiming conflict even when polarity differs",()=>{const r=reconcileNarrativeWithStructured([n({effectiveTime:{kind:"UNKNOWN",reason:"AMBIGUOUS"}})],[s({polarity:"NEGATED"})]);assert.equal(r.groups[0].status,"INCOMPARABLE");});
 test("preserves copied-forward duplicate passages with separate provenance references",()=>{const first=n(),second=n({id:"n-copy",evidence:{sourceRef:"note1",sourceVersion:"v1",location:{kind:"DOCUMENT_ONLY"},quotedText:"Hypertension present."}});const r=reconcileNarrativeWithStructured([first,second],[s()]);assert.equal(r.preservedNarrativeAssertions.length,2);assert.deepEqual(r.groups[0].narrativeAssertionIds,["n1","n-copy"]);});
+
+test("compares coarse point dates using declared temporal precision",()=>{const r=reconcileNarrativeWithStructured([n({effectiveTime:{kind:"POINT",value:"2026-01-01T00:00:00Z",precision:"YEAR"}})],[s({effectiveTime:{kind:"POINT",value:"2026-10-01T12:00:00Z",precision:"DAY"}})]);assert.equal(r.groups[0].status,"AGREEMENT");});
