@@ -34,7 +34,17 @@ function identityKey(x: {subjectRef:string;concept:NarrativeConcept;experiencer:
 }
 function bounds(t: AssertionEffectiveTime): {start:number;end:number} | null {
  if (t.kind === "UNKNOWN") return null;
- if (t.kind === "POINT") { const p = Date.parse(t.value); return Number.isFinite(p) ? {start:p,end:p} : null; }
+ if (t.kind === "POINT") {
+  const p = Date.parse(t.value);
+  if (!Number.isFinite(p) || t.precision === "UNKNOWN") return null;
+  if (t.precision === "INSTANT") return {start:p,end:p};
+  const d = new Date(p), year = d.getUTCFullYear(), month = d.getUTCMonth(), day = d.getUTCDate();
+  const start = t.precision === "YEAR" ? Date.UTC(year,0,1)
+   : t.precision === "MONTH" ? Date.UTC(year,month,1) : Date.UTC(year,month,day);
+  const next = t.precision === "YEAR" ? Date.UTC(year+1,0,1)
+   : t.precision === "MONTH" ? Date.UTC(year,month+1,1) : Date.UTC(year,month,day+1);
+  return {start,end:next-1};
+ }
  const start = Date.parse(t.start), end = t.end === null ? Number.POSITIVE_INFINITY : Date.parse(t.end);
  return Number.isFinite(start) && (t.end === null || Number.isFinite(end)) ? {start,end} : null;
 }
@@ -52,6 +62,8 @@ function validateStructured(x: StructuredClinicalAssertion): string[] {
  if ((x.concept.code && !x.concept.system)||(x.concept.system && !x.concept.code)) out.push("STRUCTURED_CONCEPT_SYSTEM_AND_CODE_MUST_APPEAR_TOGETHER");
  const t=x.effectiveTime;
  if(t.kind==="POINT"&&!Number.isFinite(Date.parse(t.value))) out.push("STRUCTURED_EFFECTIVE_POINT_TIME_INVALID");
+ if(t.kind==="POINT"&&t.precision==="UNKNOWN") out.push("STRUCTURED_KNOWN_TIME_REQUIRES_KNOWN_PRECISION");
+ if(t.kind==="INTERVAL"&&t.precision==="UNKNOWN") out.push("STRUCTURED_KNOWN_TIME_REQUIRES_KNOWN_PRECISION");
  if(t.kind==="INTERVAL"){
   const start=Date.parse(t.start),end=t.end===null?null:Date.parse(t.end);
   if(!Number.isFinite(start)) out.push("STRUCTURED_EFFECTIVE_INTERVAL_START_INVALID");
