@@ -265,8 +265,36 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - Synthetic fixtures only; no live patient data, EHR/HIS connector, chart write, or autonomous clinical decision.
 
 **Validation**
-- P15 CI validation is pending. Do not treat this slice as validated until lint, typecheck, unit tests, production build, and PostgreSQL integration all pass.
+- P15 CI validation completed successfully in GitHub Actions run [#66](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52523832509), head `f5a73948acc481e407f78356597f8d62c814a84b`. Lint, typecheck, unit tests, production build, and PostgreSQL repository integration all passed. GitHub reports PR [#23](https://github.com/yourgeekbro/Helixis-AI/pull/23) merged to `main` at `5b5a44ed143941b43fd62de9545d4e75cc1c6af8`; this is repository state, not an instruction to merge other open PRs.
 
 **Next**
 1. Validate P15 on GitHub Actions and correct any real failures.
 2. Add a server authorization façade only after binding reads to verified identity, active tenant membership, and an explicit read capability; do not expose the repository directly to an HTTP route.
+
+
+### 2026-12-29 — P16 authorized claim-proof read service
+
+**Goal**
+- Add an application-service authorization boundary before persisted claim-proof snapshots can be retrieved.
+
+**Changes**
+- Added `lib/server/clinical/claim-proof-read-service.ts` with authorized `get` and `list` operations.
+- Each operation resolves the verified identity against the authoritative tenant-membership contract, requires explicit `clinical:medication-review:read`, and then checks the opaque subject reference through an injected `ClaimProofSubjectAccessRepository`.
+- The proof repository is called only after all authorization checks pass. The service passes the resolved tenant ID, not an independently trusted client tenant selector.
+- Added unit tests for success, missing/inactive membership, missing read capability, subject denial, invalid selectors/pagination, and expired identity.
+- Added `docs/authorized-claim-proof-read-service.md` with the required integration sequence and deployment prerequisites.
+
+**Safety and limitations**
+- The service accepts only the existing `VerifiedIdentity` contract; it does not authenticate tokens or create identities from request data.
+- The membership repository and subject-access repository remain injected contracts. No authoritative institutional membership store or subject directory has been implemented.
+- No HTTP route, session middleware, OIDC provider, runtime DB pool, deployment wiring, audit-event pipeline, rate limiting, or live clinical data is introduced.
+- Successful empty reads do not establish clinical absence. The service is read-only and does not recalculate or mutate proof snapshots.
+- All tests use synthetic fixtures.
+
+**Validation**
+- P16 validation is pending GitHub Actions. Do not claim the new slice is validated until lint, typecheck, unit tests, production build, and PostgreSQL integration complete successfully.
+
+**Next**
+1. Validate P16 in CI and fix any concrete failures.
+2. Implement and test authoritative subject-access and membership adapters only after institutional policy and identity-provider decisions are supplied.
+3. Add route-level validation, audit events, rate limiting, and operational controls before any endpoint exposure.
