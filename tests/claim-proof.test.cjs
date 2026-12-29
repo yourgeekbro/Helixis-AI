@@ -7,7 +7,6 @@ const evaluatedAt = "2026-12-29T12:00:00.000Z";
 const policy = { evaluatedAt, staleAfterMs: 30 * 24 * 60 * 60 * 1000 };
 const claimFor = (overrides = {}) => ({
   id: "claim-metformin-active",
-  statement: "Metformin is recorded as active at the specified time.",
   medication: { display: "Metformin", strength: "500 mg", form: "tablet" },
   expectedStatus: "ACTIVE",
   asOf: "2026-12-29T11:00:00.000Z",
@@ -38,6 +37,7 @@ test("proves a claim only when evidence, provenance, time, and coverage are comp
     policy,
   });
   assert.equal(result.status, "PROVEN");
+  assert.match(result.statement, /Metformin as active at 2026-12-29T11:00:00.000Z/);
   assert.equal(result.checks.evidenceComplete, true);
   assert.equal(result.checks.provenanceValid, true);
   assert.equal(result.checks.temporalContextValid, true);
