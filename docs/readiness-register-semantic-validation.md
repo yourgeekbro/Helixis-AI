@@ -24,3 +24,14 @@ P29 adds a deterministic semantic validator for the P28 register template. It co
 The validator checks structure and consistency only. It cannot authenticate evidence references, verify digital signatures, prove that an approver is authorized, establish that a referenced artifact is genuine, or replace institutional governance. The caller must obtain the register from an access-controlled source and supply a trusted current time. A passing result is not permission to expose a clinical endpoint; institutional deployment and clinical governance gates remain separately required.
 
 No patient/clinical content is accepted as evidence payload by this validator. Store opaque references only. This is not connected to production routing or any live clinical service.
+
+
+## P30 adversarial regression coverage
+
+The readiness profile has a fixed inventory of 16 mandatory gate IDs. The validator rejects missing, duplicate, unknown, or downgraded gates; it does not allow a register author to make a required gate optional. It rejects duplicate evidence references within a gate and future-dated verification or approval timestamps.
+
+Approval entries now include nullable `approvalExpiresAt`. When present on an approved entry, it must be a valid timestamp strictly later than both `approvedAt` and the validator's trusted current time. Expired or malformed approval expiry blocks readiness.
+
+The suite also tests missing institutional authority sign-off, conflicting declared/computed decisions, and hostile gate-ID injection. Evidence references may legitimately be reused across different gates when one controlled artifact supports multiple controls; the validator only rejects duplicates within an individual gate.
+
+These checks validate consistency, not authenticity. They do not authenticate the register source, evidence artifacts, signatures, approver identity, authority, or policy. A passing result is not deployment authorization.

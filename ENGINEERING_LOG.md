@@ -649,3 +649,24 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - Corrected semantics: `consistent` now means the declared decision matches the computed decision and the decision/collection envelope is valid. Blocking issues remain fully reported and continue to determine the computed decision; they are not erased or treated as readiness.
 - Invalid top-level collections return `consistent: false`.
 - Re-running full CI is required; no validation pass is claimed until both quality and PostgreSQL jobs complete successfully.
+
+
+### P30 — Governance adversarial regression suite
+
+- P29 was merged externally in PR #37 at `7485d35c6e105a767d13f149fc87f563889fea3b`; corrected full GitHub Actions run [#116](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52572304797) passed both quality and PostgreSQL jobs.
+- P30 extends the deterministic readiness validator and regression tests to resist register tampering: expired approvals, future-dated approvals and gate verification, duplicate evidence references within a gate, missing/duplicate/unknown mandatory gates, mandatory-gate downgrade, missing institutional sign-off, and declared/computed decision conflict.
+- Added nullable `approvalExpiresAt` to the approval schema and template. An approval expiry must be valid, strictly after its approval timestamp, and strictly later than trusted `now`.
+- Fixed the profile's 16 mandatory gate IDs in the validator; omission, duplicate IDs, injected unknown IDs, and changing a required gate to optional all block readiness.
+- Evidence references may legitimately be reused across different gates; duplicate references within one gate are rejected. No cross-gate uniqueness assumption is imposed.
+- P30 is a validator/test contract only. It does not authenticate approvers, signatures, evidence, authority, or controlled register provenance.
+- No production store, route, clinical endpoint, live patient data, EHR/HIS integration, chart writes, or autonomous clinical decisions.
+- Full GitHub Actions validation pending; do not mark P30 complete until lint, typecheck, unit tests, production build, and PostgreSQL integration pass.
+
+
+### P30 CI failure correction — 2026-12-29
+
+- Initial P30 CI run [#52573312619](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52573312619): lint and application typecheck passed; the new expired-approval regression correctly exposed a validator defect. PostgreSQL integration was still running at the time of analysis.
+- Root cause: approval expiry, future timestamp, malformed approval, and duplicate approval issues were reported but did not all participate in the computed approval gate. The decision could therefore remain `INSTITUTIONALLY_APPROVED` while an approval was expired.
+- Correction: added an approval-record validity gate. Any malformed, duplicate, rejected/expired, future-dated, incomplete, or invalid-expiry approval now prevents readiness computation from accepting the approval set.
+- Strengthened the duplicate-approval regression to assert that the computed decision is `BLOCKED`, not merely that an issue is emitted.
+- Re-running full CI is required. No P30 validation pass is claimed until both GitHub Actions jobs succeed.
