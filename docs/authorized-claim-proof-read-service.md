@@ -20,7 +20,7 @@ Both `get` and `list` use the same sequence. Denials are returned as typed resul
 - No subject lookup or proof read occurs after failed identity, membership, capability, or subject checks.
 - The service does not append, update, delete, or recalculate proof snapshots.
 - A successful read returning `null` or an empty list means no matching stored proof was found in the authorized scope; it is not proof of clinical absence.
-- Pagination remains bounded to 1–100 and uses the repository's current timestamp cursor.
+- Pagination remains bounded to 1–100 and uses the repository's stable composite `(evaluatedAt, proofId)` cursor, supplied externally as a signed scope-bound token.
 - Synthetic fixtures only. No live patient data, HTTP route, OIDC provider implementation, membership database, subject directory, runtime database pool, deployment wiring, EHR/HIS integration, chart writes, or autonomous clinical decisions are included.
 
 ## Required integration work before exposure
