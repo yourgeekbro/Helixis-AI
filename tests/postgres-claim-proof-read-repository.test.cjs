@@ -46,8 +46,10 @@ test("list is scoped, bounded, newest-first, and supports a stable composite cur
   assert.equal(ctx.calls[1].parameters[0], "tenant-a");
   assert.equal(ctx.calls[1].parameters[1], "subject-a");
   assert.equal(ctx.calls[1].parameters[2], "2026-12-30T00:00:00.000Z");
-  assert.equal(ctx.calls[1].parameters[3], 10);
-  assert.match(ctx.calls[1].sql, /ORDER BY p\.evaluated_at DESC/);
+  assert.equal(ctx.calls[1].parameters[3], "proof-older");
+  assert.equal(ctx.calls[1].parameters[4], 10);
+  assert.match(ctx.calls[1].sql, /\(p\.evaluated_at, p\.proof_id\) < \(\$3::timestamptz, \$4::text\)/);
+  assert.match(ctx.calls[1].sql, /ORDER BY p\.evaluated_at DESC, p\.proof_id DESC/);
 });
 
 test("list rejects unbounded limits and invalid cursors before opening a transaction", async () => {
