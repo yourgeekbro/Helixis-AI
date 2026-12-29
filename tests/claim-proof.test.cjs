@@ -61,7 +61,15 @@ test("does not prove a claim that omits a supplied contradictory assertion", () 
 test("returns CONFLICTED when effective assertions disagree at the claim time", () => {
   const [stopped, active] = fixtures.syntheticMedicationAssertions;
   const result = proof.proveMedicationStatusClaim({
-    claim: claimFor({ evidenceAssertionIds: [stopped.id, active.id] }),
+    claim: claimFor({
+      evidenceAssertionIds: [stopped.id, active.id],
+      coverageRequirements: [{
+        sourceIds: [stopped.source.id, active.source.id],
+        scope: "MEDICATION_HISTORY",
+        periodStart: "2026-12-01T00:00:00.000Z",
+        periodEnd: "2026-12-30T00:00:00.000Z",
+      }],
+    }),
     assertions: [stopped, active],
     coverage: [
       freshCoverage,
@@ -145,4 +153,33 @@ test("does not treat an assertion outside its effective interval as support", ()
   });
   assert.equal(result.status, "UNPROVEN");
   assert.equal(result.checks.expectedStatusSupported, false);
+});
+
+test("does not prove when a cited source has no declared coverage requirement", () => {
+  const result = proof.proveMedicationStatusClaim({
+    claim: claimFor({ coverageRequirements: [] }),
+    assertions: [fixtures.syntheticMedicationAssertions[1]],
+    coverage: [freshCoverage],
+    policy,
+  });
+  assert.equal(result.status, "UNPROVEN");
+  assert.equal(result.checks.sourceCoverageComplete, false);
+});
+
+test("rejects future-dated evidence relative to proof evaluation", () => {
+  const future = {
+    ...fixtures.syntheticMedicationAssertions[1],
+    temporal: {
+      ...fixtures.syntheticMedicationAssertions[1].temporal,
+      recordedAt: "2026-12-30T00:00:00.000Z",
+    },
+  };
+  const result = proof.proveMedicationStatusClaim({
+    claim: claimFor({ evidenceAssertionIds: [future.id] }),
+    assertions: [future],
+    coverage: [freshCoverage],
+    policy,
+  });
+  assert.equal(result.status, "UNPROVEN");
+  assert.equal(result.checks.temporalContextValid, false);
 });
