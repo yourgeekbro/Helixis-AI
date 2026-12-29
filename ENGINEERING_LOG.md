@@ -599,3 +599,47 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 **Pull request**
 - P8 branch: feat/postgres-integration-tests, based on P7 branch feat/review-audit-persistence-foundation.
 - Opened [PR #10 — Verify review audit persistence against PostgreSQL](https://github.com/yourgeekbro/Helixis-AI/pull/10), targeting feat/review-audit-persistence-foundation and stacked on PR #9. CI run details are pending.
+
+
+### 2026-12-29 — P9 identity and tenant authorization boundary
+
+**Goal**
+- Define a provider-neutral trust boundary for verified identity, tenant membership, and reviewer capability before exposing any server-side clinical review API.
+
+**Changes on feat/identity-tenant-authorization-contract**
+- Added lib/server/auth/contracts.ts with a verified-principal contract, explicit clinical capability names, tenant membership record, authoritative membership repository interface, and resolved tenant access context.
+- Added lib/server/auth/tenant-access.ts to deny missing tenant selection, invalid/expired identity timestamps, missing/inactive memberships, and issuer/subject/tenant scope mismatches. A client-selected tenant is treated only as an untrusted lookup selector.
+- Added lib/server/auth/reviewer-context.ts to create the P6 reviewer context only when the resolved tenant membership explicitly grants clinical:medication-review:write. Actor identity is namespaced by issuer and subject; display name and role are taken from tenant membership.
+- Added tests/server-auth.test.cjs for active membership, missing/suspended membership, mismatched subject/tenant, invalid/expired timestamps, and capability denial.
+- Added docs/identity-and-tenant-authorization.md with the trust boundary, proposed OIDC/session baseline, institutional decisions, tests, and explicit non-implementation statements.
+- Expanded the CI pull-request base-branch filter for P9.
+- P8 PR #10 is merged in GitHub state into feat/review-audit-persistence-foundation. Its PostgreSQL 16 integration run [#35](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52497790821) passed both jobs: standard quality checks and PostgreSQL repository integration.
+
+**Architecture and safety decisions**
+- No identity-provider vendor is selected. No token verification, sign-in, session cookie, tenant directory, role mapping, API route, or production auth is implemented.
+- VerifiedIdentity may only be constructed by a future server authentication adapter after signature, issuer, audience, nonce/state/PKCE, time, and assurance checks. The P9 helpers only perform basic timestamp and membership consistency checks.
+- Tenant ID supplied by a client is never trusted as authority; the membership repository must bind issuer + subject + requested tenant to an active tenant-scoped membership.
+- Authorization is capability-based and deny-by-default. Institutional owners must define role-to-capability mapping and supersession rules.
+- No live patient data, EHR/HIS integration, chart writes, medical advice, or autonomous clinical decisions.
+
+**Validation**
+- P8 PostgreSQL CI run #35 passed: https://github.com/yourgeekbro/Helixis-AI/actions/runs/52497790821
+- P9 unit tests, lint, typecheck, build, and the inherited PostgreSQL job are pending the new PR workflow.
+- No local test/build is claimed.
+
+**Known limitations**
+- A TypeScript interface cannot prove a principal was cryptographically verified; the future auth adapter and module boundaries must enforce this trust contract.
+- The tenant membership repository is an interface only; no authoritative directory or provisioning/deprovisioning flow exists.
+- Role-to-capability mapping, MFA/assurance requirements, session duration/revocation, CSRF strategy, audit retention, and incident response require institutional/security decisions.
+- No server API route is exposed and the local-only review prototype remains non-durable.
+
+**Next**
+1. Run and review P9 CI; correct any implementation or test failures.
+2. Decide the institutional identity provider, OIDC application model, session strategy, MFA requirements, and tenant membership source after a threat model.
+3. Implement the actual server authentication adapter and authoritative membership repository only after those choices.
+4. Add a server review route with schema validation, CSRF/origin protection, capability checks, idempotency, rate limits, and structured security audit events.
+5. Define evidence/source persistence and tenant-scoped referential integrity before broadening beyond the synthetic review fixture.
+
+**Pull request**
+- P9 branch: feat/identity-tenant-authorization-contract, based on P8 merge commit 337024bd1f7a0b074c73f48152ccf5ea733a9356.
+- PR link and CI run details will be appended after creation.
