@@ -270,3 +270,8 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - Branch: `feat/clinical-domain-model`.
 - PR head at opening: `3be15e459ce26533735b3322e4d49c07b87e500b`.
 - Initial CI run [#4](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52478573343) was cancelled by the workflow's concurrency policy when follow-up commits were pushed. A fresh run is triggered for the latest branch head; its result is pending.
+
+
+**CI workflow follow-up**
+- Expanded the pull-request base-branch filter to include `feat/clinical-domain-model`, enabling CI on the stacked P2 pull request as well as pull requests targeting `main`.
+- This is a workflow-only change; PR #3 CI is expected to rerun on the updated P1 branch head.
