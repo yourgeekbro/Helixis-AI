@@ -508,4 +508,5 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 4. Add transactional database and authorization integration tests once those dependencies are approved.
 
 **Pull request**
-- P6 is intended to target P5 branch `feat/clinician-review-prototype`; PR details will be added after CI is observed.
+- Opened [PR #8 — Define server-side clinician review workflow](https://github.com/yourgeekbro/Helixis-AI/pull/8), targeting `feat/clinician-review-prototype` and stacked on PR #7. PR head: `b347b3ebe9e8226f5f038a91384e13d01409fa06`.
+- GitHub Actions run [#15](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52494249695) was queued when this log was last checked; no passing CI result is claimed yet.
