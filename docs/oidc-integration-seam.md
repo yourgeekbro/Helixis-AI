@@ -45,3 +45,10 @@ The helper rejects malformed/non-HTTPS issuer and redirect URLs, URL credentials
 No provider SDK, OIDC discovery, JWT/JWKS verification, token exchange, callback route, login UI, session cookie, transaction-store implementation, membership directory, or production authentication has been added. The interface and configuration validator are not security controls sufficient to authenticate a user.
 
 The pilot institution must still select its IdP, issuer/client model, authoritative membership source, MFA/assurance policy, session policy, deployment topology, and operational owner. Institutional security review and protocol-level integration tests remain mandatory.
+
+
+## P55 implementation update — concrete OIDC server runtime
+
+P55 adds a concrete adapter based on `openid-client` v6: Authorization Code + PKCE S256, issuer discovery, nonce/state validation, callback code exchange and ID-token validation. It also adds encrypted PostgreSQL transaction storage, a digest-only opaque web-session store and Next.js start/callback/logout handlers. See `docs/oidc-server-auth-runtime.md` for deployment configuration and database role grants.
+
+The P11 adapter interface remains vendor-neutral. No identity vendor has been selected and no issuer/client secrets are committed. The runtime does not turn a personal session into organization membership or clinical permission. P55 does not implement provider-specific self-registration or refresh-token rotation.

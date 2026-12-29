@@ -12,7 +12,6 @@ class InMemoryTransactionStore {
   async consume(stateDigest, now) {
     const transaction = this.#transactions.get(stateDigest);
     if (!transaction) return null;
-    // Delete before resolving so simultaneous callers cannot both win.
     this.#transactions.delete(stateDigest);
     if (Date.parse(transaction.expiresAt) <= Date.parse(now)) return null;
     return transaction;
@@ -21,9 +20,11 @@ class InMemoryTransactionStore {
 let sequence = 0;
 function makeTransaction(overrides = {}) {
   sequence += 1;
+  const nonce = `test-only-nonce-${sequence}`;
   return {
     stateDigest: `state-digest-${sequence}`,
     nonceDigest: `nonce-digest-${sequence}`,
+    nonce,
     pkceVerifier: `test-only-verifier-${sequence}`,
     redirectUri: "https://helixis.example.test/api/auth/oidc/callback",
     createdAt: "2026-01-01T00:00:00.000Z",

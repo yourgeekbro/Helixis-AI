@@ -1,0 +1,59 @@
+import { Pool } from "pg";
+import { loadOidcRuntimeConfiguration } from "./oidc-runtime-config";
+import { Aes256GcmTransactionProtector, PostgresAuthRepository } from "./postgres-auth-repository";
+
+let pool: Pool | undefined;
+
+function getPool(connectionString: string): Pool {
+  if (!pool) {
+    const parsed = new URL(connectionString);
+    const local = ["localhost", "127.0.0.1", "::1"].includes(parsed.hostname);
+    pool = new Pool({
+      connectionString,
+      max: 8,
+      connectionTimeoutMillis: 5000,
+      idleTimeoutMillis: 30000,
+      ...(local && process.env.NODE_ENV !== "production"
+        ? { ssl: false }
+        : { ssl: { rejectUnauthorized: true } }),
+    });
+  }
+  return pool;
+}
+
+/** The same provider-neutral OIDC settings are used by start/callback routes and protected server pages. */
+export function getOidcRuntime() {
+  return loadOidcRuntimeConfiguration();
+}
+
+export function getPostgresAuthRepository(runtime = getOidcRuntime()): PostgresAuthRepository {
+  const poolInstance = getPool(runtime.databaseUrl);
+  const database = {
+    async query<Row = Record<string, unknown>>(sql: string, parameters: unknown[] = []) {
+      const result = await poolInstance.query<Row>(sql, parameters);
+      return { rows: result.rows };
+    },
+    async transaction<T>(work: (tx: {
+      query<Row = Record<string, unknown>>(sql: string, parameters?: unknown[]): Promise<{ rows: Row[] }>;
+    }) => Promise<T>): Promise<T> {
+      const connection = await poolInstance.connect();
+      try {
+        await connection.query("BEGIN");
+        const value = await work({
+          async query<Row = Record<string, unknown>>(sql: string, parameters: unknown[] = []) {
+            const result = await connection.query<Row>(sql, parameters);
+            return { rows: result.rows };
+          },
+        });
+        await connection.query("COMMIT");
+        return value;
+      } catch (error) {
+        await connection.query("ROLLBACK");
+        throw error;
+      } finally {
+        connection.release();
+      }
+    },
+  };
+  return new PostgresAuthRepository(database, new Aes256GcmTransactionProtector(runtime.transactionEncryptionKey));
+}

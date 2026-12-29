@@ -6,7 +6,7 @@
 - **Product statement:** An intelligence layer to help clinicians eliminate consultant blindness.
 - **Repository:** https://github.com/yourgeekbro/Helixis-AI
 - **Log started:** 2026-12-29
-- **Current phase:** P41 institutional connection authorization and credential-reference contracts; synthetic-data demonstration only; clinical endpoints remain blocked
+- **Current phase:** P55 OIDC server authentication runtime; provider configuration and institutional authorization remain pending; synthetic-data demonstration only; clinical endpoints remain blocked
 - **Current baseline:** Initial workspace PR #1 merged into `main`; governance milestones P31–P35 subsequently merged externally. See the milestone entries below for exact PRs and CI evidence.
 
 ---
@@ -1153,3 +1153,14 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - PR [#58](https://github.com/yourgeekbro/Helixis-AI/pull/58) remains open and unmerged for review.
 - These milestones deliver provider-neutral account lifecycle, organization and permission contracts plus a web portal shell. They do not activate real user registration or sign-in because no identity provider, callback/configuration, email delivery or session deployment is selected. Membership/invitation persistence adapters and protected application API middleware also remain required.
 - Vercel preview/deployment is a separate status from GitHub Actions; no deployment success is claimed.
+
+ 
+## P55 — OIDC server authentication and PostgreSQL session runtime — 2026-12-30
+- Added concrete provider-neutral OpenID Connect Authorization Code + PKCE S256 using `openid-client` v6.9.1. Discovery, code exchange and cryptographic ID-token validation remain server-side.
+- Added exact HTTPS issuer/app-origin/callback validation, explicit client authentication method (confidential basic/post or public PKCE), signature-algorithm allowlist, recent-authentication checks and minimized issuer/subject identity mapping.
+- Added PostgreSQL migration `0008_oidc_sessions.sql` and runtime repository for encrypted one-time OIDC transactions and opaque revocable web sessions. Raw nonce and PKCE verifier are AES-256-GCM encrypted with state-digest AAD; callback consume is atomic; web-session cookies are random and only their SHA-256 digests are persisted.
+- Added /api/auth/oidc/start, /api/auth/oidc/callback and POST /api/auth/logout handlers. The sign-in page exposes institutional SSO only when runtime configuration is complete; no local password form is active.
+- Added server-side session guards to dashboard, organization, Integration Console and Clinical Workspace placeholder pages. These guards authenticate a person only; tenant membership, facility scope and product permissions remain independent checks.
+- Added configuration, ID-token header/claim-mapping, encryption/tamper and PostgreSQL integration tests for concurrency, expiry, digest-only session storage and revocation.
+- No IdP vendor or issuer selected; no client registration or deployment secrets configured; no provider-specific self-registration, refresh tokens, durable membership repository, clinical data endpoint, patient data, EHR/HIS, chart writes or autonomous clinical decisions.
+- CI pending. Identity-provider configuration, database migration/least-privilege role and institutional security approval remain release gates.
