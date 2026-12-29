@@ -204,11 +204,25 @@ export function assessMedicationEvidence(
     throw new Error("staleAfterMs must be a non-negative finite number.");
   }
 
-  const determinate = evidence.assertions
-    .map((item) => item.assertedStatus)
-    .filter((status) => status !== "UNKNOWN");
-  const distinctStatuses = new Set(determinate);
-  const conflict = distinctStatuses.size > 1;
+  const determinateAssertions = evidence.assertions.filter(
+    (item) => item.assertedStatus !== "UNKNOWN",
+  );
+  const intervalsOverlap = (left: MedicationAssertion, right: MedicationAssertion) => {
+    const leftStart = Date.parse(left.temporal.effectiveFrom);
+    const rightStart = Date.parse(right.temporal.effectiveFrom);
+    const leftEnd = left.temporal.effectiveTo === null
+      ? Number.POSITIVE_INFINITY
+      : Date.parse(left.temporal.effectiveTo);
+    const rightEnd = right.temporal.effectiveTo === null
+      ? Number.POSITIVE_INFINITY
+      : Date.parse(right.temporal.effectiveTo);
+    return leftStart < rightEnd && rightStart < leftEnd;
+  };
+  const conflict = determinateAssertions.some((left, index) =>
+    determinateAssertions.slice(index + 1).some(
+      (right) => left.assertedStatus !== right.assertedStatus && intervalsOverlap(left, right),
+    ),
+  );
   const incompleteCoverage =
     evidence.coverage.length === 0 ||
     evidence.coverage.some((item) => item.completeness !== "COMPLETE");
@@ -230,11 +244,11 @@ export function assessMedicationEvidence(
 
   const state: ClinicalState = conflict
     ? "CONFLICTED"
-    : incompleteCoverage
+    : incompleteCoverage || determinateAssertions.length === 0
       ? "PARTIAL"
       : stale
         ? "STALE"
-        : evidence.assertions.length > 0 && determinate.length > 0
+        : evidence.assertions.length > 0 && determinateAssertions.length > 0
           ? "SUPPORTED"
           : "PARTIAL";
 
