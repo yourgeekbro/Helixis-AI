@@ -33,6 +33,23 @@ a.profile-row{color:inherit}
 .patient-card-meta{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:4px}
 .empty-state{padding:28px 18px;text-align:center;color:var(--muted);font-size:13px}
 
+/* Patient panel adapts to its own width (it sits in a two-column grid on tablets) */
+.patient-panel{container-type:inline-size;min-width:0}
+@container (max-width:580px){
+  .patient-table-wrap{display:none}
+  .patient-cards{display:block}
+  .table-tools{flex-wrap:wrap}
+  .table-tools .search-box{flex:1 1 100%}
+  .tool-selects{width:100%}
+  .tool-selects select{flex:1;min-width:0}
+}
+
+/* Text links that replaced the original <button> versions */
+.panel-footer a,.demo-banner a{display:inline-flex;align-items:center;gap:5px;color:#347e77;font-weight:600;text-decoration:none;white-space:nowrap}
+.panel-footer a{font-size:9px}
+.demo-banner a{font-size:10px;margin-left:auto}
+.panel-footer a:hover,.demo-banner a:hover{text-decoration:underline;text-underline-offset:2px}
+
 /* Queue & case lists */
 .queue-patient{display:block;font-size:12px;color:var(--muted);margin-top:2px}
 a.review-link{display:inline-flex;align-items:center;gap:5px;text-decoration:none}
@@ -97,7 +114,7 @@ a.review-link{display:inline-flex;align-items:center;gap:5px;text-decoration:non
 .evidence-meta dd{margin:2px 0 0;font-size:13px;color:var(--ink)}
 
 /* Audit */
-.activity-list{list-style:none;margin:0;padding:0}
+.activity-list{list-style:none;margin:0;padding:0 18px 8px}
 .chip-row{display:flex;flex-wrap:wrap;gap:8px;padding:0 20px 16px}
 .chip{height:32px;padding:0 14px;border-radius:99px;border:1px solid var(--line);background:#fff;font:inherit;font-size:12px;font-weight:600;color:var(--muted);cursor:pointer}
 .chip.active{background:var(--navy);border-color:var(--navy);color:#fff}
@@ -141,6 +158,7 @@ a.review-link{display:inline-flex;align-items:center;gap:5px;text-decoration:non
   .brief-composer .field{max-width:none}
   .page-actions,.page-actions .primary-btn{width:100%}
   .breadcrumb-root{display:none}
+  .demo-banner a{margin-left:33px}
   .activity-tag{display:none}
   .panel-header p,.queue-content p,.metric-change{font-size:12px;line-height:1.45}
   .form-actions .primary-btn,.decision-form .primary-btn{width:100%}
