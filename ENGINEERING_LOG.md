@@ -787,7 +787,7 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - Reconciliation groups by subject, experiencer and exact concept identity (case-sensitive coding-system identifier + code, or exact normalized display/domain when uncoded).
 - Outputs `AGREEMENT`, `CONFLICTED`, `NARRATIVE_ONLY`, `STRUCTURED_ONLY` or `INCOMPARABLE`, with deterministic reason codes and all member assertion IDs.
 - Both original input collections are returned unchanged as preserved snapshots. No source is mutated, deleted, ranked or selected as winner.
-- Unknown or non-overlapping effective times remain incomparable; they are not converted into conflict or positive agreement.
+- Unknown or non-overlapping effective times remain incomparable; they are not converted into conflict or positive agreement. Point times are expanded according to declared YEAR/MONTH/DAY precision; INSTANT remains exact.
 - No fuzzy matching, terminology crosswalk, patient identity inference or source-precedence policy is applied.
 - Added adversarial tests for unknown polarity/certainty, unknown attribution metadata, family-history experiencer, conditional modality, ambiguous attribution, invalid optional metadata, certainty/polarity conflict, unknown/non-overlapping time, copied-forward duplicate passages and unmatched records.
 - Added `docs/narrative-assertion-reconciliation.md`.
@@ -804,3 +804,5 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - Review P38 semantics and CI results; then define explicit duplicate classification and governed terminology-mapping boundaries without weakening exact-match defaults or source preservation.
 
 - Follow-up review preserved coding-system identifiers as case-sensitive values to avoid collapsing distinct canonical identifiers. Initial PR workflow run #52590905653 was cancelled by the branch concurrency rule after a subsequent commit; a fresh complete CI run is required against the latest head.
+
+- Additional semantic review found that point-time precision must affect comparison rather than being treated as an exact timestamp. Implemented precision-aware temporal bounds and added a regression where a year-precision narrative date overlaps a day-precision structured date later in that year.
