@@ -6,7 +6,7 @@
 - **Product statement:** An intelligence layer to help clinicians eliminate consultant blindness.
 - **Repository:** https://github.com/yourgeekbro/Helixis-AI
 - **Log started:** 2026-12-29
-- **Current phase:** P38 narrative semantic validation and deterministic structured reconciliation; synthetic-data demonstration only; clinical endpoints remain blocked
+- **Current phase:** P38 integration-platform architecture; synthetic-data demonstration only; clinical endpoints remain blocked
 - **Current baseline:** Initial workspace PR #1 merged into `main`; governance milestones P31–P35 subsequently merged externally. See the milestone entries below for exact PRs and CI evidence.
 
 ---
@@ -771,7 +771,7 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - A fresh complete CI run is required. Do not mark P37 validated until lint, typecheck, unit tests, build and PostgreSQL integration all pass.
 
 
-### P38 — Narrative cross-field semantic validation and deterministic reconciliation — 2026-12-29
+### P37 continuation — Narrative cross-field semantic validation and deterministic reconciliation — 2026-12-29
 
 **Goal**
 - Continue P37 by strengthening narrative assertion internal consistency and adding a deterministic, provenance-preserving comparison contract against normalized structured assertions.
@@ -798,11 +798,49 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - Reconciliation is a deterministic comparison result, not clinical truth, diagnosis, recommendation or proof. Clinical source assertions remain intact.
 
 **Validation**
-- Full GitHub Actions validation is pending. Do not mark P38 validated until lint, typecheck, unit tests, production build and PostgreSQL integration all pass.
+- PR #48 was subsequently merged externally. The observed workflow attempts were cancelled by branch concurrency, and no completed full validation result was established in this work session. Do not claim this continuation is CI-validated until a complete run passes.
 
 **Next**
-- Review P38 semantics and CI results; then define explicit duplicate classification and governed terminology-mapping boundaries without weakening exact-match defaults or source preservation.
+- Continue narrative reconciliation review as a P37 follow-on. Keep exact-match defaults and source preservation; do not infer clinical truth from a match.
 
 - Follow-up review preserved coding-system identifiers as case-sensitive values to avoid collapsing distinct canonical identifiers. Initial PR workflow run #52590905653 was cancelled by the branch concurrency rule after a subsequent commit; a fresh complete CI run is required against the latest head.
 
 - Additional semantic review found that point-time precision must affect comparison rather than being treated as an exact timestamp. Implemented precision-aware temporal bounds and added a regression where a year-precision narrative date overlaps a day-precision structured date later in that year.
+
+
+### P38 — Self-service integration platform architecture — 2026-12-29
+
+**Product decision**
+- Adopt Helixis as a self-service integration platform, not a bespoke hospital integration service.
+- Separate the Helixis Integration Platform, Clinical Data & Evidence Platform and Helixis Clinical Intelligence into distinct logical product layers.
+- Hospitals own their connections and authorize tenant/facility/resource scopes. Third-party developers may build integrations in sandbox and submit versioned implementations for certification. Certification does not grant hospital data access; production activation requires a separately authorized institutional connection.
+
+**Architecture**
+- Added `docs/integration-platform-architecture.md` covering product layers, control/data/secret-execution planes, supported protocol posture (FHIR, SMART on FHIR/OAuth, REST/webhooks, HL7 v2, SDK and on-premises connector), lifecycle, publisher certification, source envelope, domain boundaries and P39–P43 sequence.
+- Explicitly separated connection authorization, ingestion validation and clinical evidence validation. Passing one gate does not imply passing another.
+- Established identity quarantine, source receipts, immutable import history, replay/idempotency safety, temporal and coverage preservation, independent revocation, least privilege and browser/server authorization boundaries.
+- Preserved PostgreSQL as the existing clinical evidence, proof and append-only audit foundation.
+- Firestore remains an unelected candidate for control-plane metadata only; hosting, region, IAM, backup, audit, operations and institutional requirements must be evaluated before adoption.
+- Secret material must reside in an approved Secret Manager/KMS/HSM or institutional equivalent; platform records retain references and non-sensitive metadata only.
+- On-premises connector direction is outbound-initiated authenticated communication, without public inbound exposure of the hospital database.
+
+**Milestone sequence**
+- P39: multi-tenant integration registry and lifecycle contracts.
+- P40: connector capabilities, versioning and certification contracts.
+- P41: secure connection authorization and credential-reference contracts.
+- P42: normalized source receipt and import-event contracts.
+- P43: sandbox conformance and integration validation framework.
+- Portal UI follows stable API/domain contracts rather than preceding them.
+
+**P37 follow-on status correction**
+- Narrative cross-field validation and deterministic narrative-to-structured reconciliation were merged externally in PR #48. The workflow attempts observed during implementation were cancelled by concurrency; a complete successful CI result was not established here. This work remains a P37 continuation, not a replacement for the integration-platform milestone numbering.
+
+**Safety and scope**
+- P38 is an architecture decision record only. No Firebase/Firestore project, production identity provider, Secret Manager, connector runtime, live EHR/HIS endpoint, hospital network tunnel, live patient data integration, clinical endpoint or chart-writing capability was created or authorized.
+- Synthetic data and sandbox-only demonstrations remain mandatory until institutional authorization and infrastructure release gates are evidenced.
+
+**Validation**
+- GitHub Actions full validation is pending on the P38 documentation branch. Do not mark P38 validated until quality and PostgreSQL integration jobs both pass.
+
+**Next**
+- P39: implement multi-tenant integration registry and lifecycle contracts as vendor-neutral domain/API contracts, including organization/facility scoping, explicit state transitions, ownership and authorization checks. No live connections or secret material.
