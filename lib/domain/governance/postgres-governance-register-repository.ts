@@ -45,9 +45,11 @@ function canonicalJson(value: unknown): string | null {
   if (typeof value !== "object") return null;
   const prototype = Object.getPrototypeOf(value);
   if (prototype !== Object.prototype && prototype !== null) return null;
-  const entries = Object.entries(value as Record<string, unknown>).sort(([a], [b]) => a.localeCompare(b));
+  const entries = Object.entries(value as Record<string, unknown>)
+    .sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0);
   const parts: string[] = [];
   for (const [key, item] of entries) {
+    if (key === "__proto__" || key === "constructor" || key === "prototype") return null;
     const normalized = canonicalJson(item);
     if (normalized === null) return null;
     parts.push(JSON.stringify(key) + ":" + normalized);
@@ -64,6 +66,11 @@ function required(value: unknown, label: string, max = 256): asserts value is st
 function mapRow(row: Record<string, unknown>): StoredGovernanceRegisterVersion {
   const snapshot = typeof row.register_snapshot === "string"
     ? JSON.parse(row.register_snapshot) : row.register_snapshot;
+  const canonical = canonicalJson(snapshot);
+  const digest = canonical === null ? null : createHash("sha256").update(canonical).digest("hex");
+  if (!digest || digest !== String(row.snapshot_sha256).trim()) {
+    throw new Error("Stored governance register snapshot digest mismatch.");
+  }
   return {
     tenantId: String(row.tenant_id),
     registerId: String(row.register_id),
