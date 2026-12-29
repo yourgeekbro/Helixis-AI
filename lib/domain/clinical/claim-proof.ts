@@ -150,6 +150,7 @@ export function proveMedicationStatusClaim(args: {
   const relevantIds = new Set(relevantAssertions.map((item) => item.id));
   const evidenceComplete =
     relevantAssertions.length > 0 &&
+    relevantIds.size === relevantAssertions.length &&
     suppliedIds.size === relevantIds.size &&
     [...relevantIds].every((id) => suppliedIds.has(id)) &&
     [...suppliedIds].every((id) => relevantIds.has(id));
@@ -174,12 +175,18 @@ export function proveMedicationStatusClaim(args: {
 
   const temporalContextValid =
     validDate(claim.asOf) &&
+    asOf <= evaluatedAt &&
     referencedAssertions.every((item) =>
       validDate(item.temporal.effectiveFrom) &&
       (item.temporal.effectiveTo === null || validDate(item.temporal.effectiveTo)) &&
-      validDate(item.temporal.recordedAt),
+      validDate(item.temporal.recordedAt) &&
+      Date.parse(item.temporal.recordedAt) <= evaluatedAt &&
+      validDate(item.source.capturedAt) &&
+      Date.parse(item.source.capturedAt) <= evaluatedAt,
     );
-  if (!temporalContextValid) reasons.push("Claim or cited evidence is missing valid temporal context.");
+  if (!temporalContextValid) {
+    reasons.push("Claim time and cited evidence timestamps must be valid and cannot be in the future relative to proof evaluation.");
+  }
 
   const activeAssertions = relevantAssertions.filter((item) => effectiveAt(item, asOf));
   const activeDeterminate = activeAssertions.filter((item) => item.assertedStatus !== "UNKNOWN");
@@ -201,8 +208,14 @@ export function proveMedicationStatusClaim(args: {
     reasons.push("The effective source assertions do not support the claim's expected status.");
   }
 
-  let sourceCoverageComplete = claim.coverageRequirements.length > 0;
+  const requiredSourceIds = new Set(claim.coverageRequirements.flatMap((item) => item.sourceIds));
+  let sourceCoverageComplete =
+    claim.coverageRequirements.length > 0 &&
+    relevantAssertions.every((item) => requiredSourceIds.has(item.source.id));
   let coverageStale = false;
+  if (claim.coverageRequirements.length > 0 && !sourceCoverageComplete) {
+    reasons.push("Every source contributing a medication assertion must have an explicit coverage requirement.");
+  }
   for (const requirement of claim.coverageRequirements) {
     for (const sourceId of requirement.sourceIds) {
       const matching = coverage.filter((record) =>
@@ -219,7 +232,8 @@ export function proveMedicationStatusClaim(args: {
       }
       const fresh = complete.some((record) => {
         const queriedAt = Date.parse(record.queriedAt);
-        return Number.isFinite(queriedAt) && evaluatedAt - queriedAt <= policy.staleAfterMs;
+        return Number.isFinite(queriedAt) && queriedAt <= evaluatedAt &&
+          evaluatedAt - queriedAt <= policy.staleAfterMs;
       });
       if (!fresh) coverageStale = true;
     }
