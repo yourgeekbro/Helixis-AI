@@ -680,3 +680,13 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - Added `docs/governance-cryptographic-verification.md` documenting required approval and evidence-attestation claims, trust-root responsibilities, cryptographic profile, and limits.
 - No signing UI, key provisioning service, trust registry persistence, external identity integration, production route, or institutional authorization is implemented. Trust configuration remains an injected institutional dependency; no live clinical endpoint, patient data, EHR/HIS integration, or chart-writing capability.
 - P31 validation pending. Do not mark complete until full GitHub Actions quality and PostgreSQL jobs pass.
+
+
+### P32 — Immutable, versioned governance register persistence
+
+- Added migration `0005_governance_register_versions.sql` with tenant-scoped version rows, sequential predecessor FK/check, idempotency uniqueness, snapshot SHA-256 and request fingerprint, verified actor metadata, forced RLS, and append-only UPDATE/DELETE trigger.
+- Added driver-neutral `PostgresGovernanceRegisterRepository` with canonical JSON hashing, snapshot metadata binding, transaction-local tenant context, append-once idempotency, conflict detection, tenant-scoped get, and bounded history listing.
+- Added unit and PostgreSQL integration tests for digesting, retries, version sequence, tenant isolation, RLS, and append-only enforcement using a restricted runtime role and synthetic governance snapshots.
+- Added `docs/versioned-governance-register-persistence.md` with deployment and trust limitations.
+- This is not a production register service: no pool, secrets, migration runner, route, schema-authenticating pipeline, backup/retention/export, or institution trust store. No clinical data, EHR/HIS integration, chart writes, or clinical endpoint.
+- P32 CI validation pending.
