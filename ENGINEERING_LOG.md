@@ -510,3 +510,47 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 **Pull request**
 - Opened [PR #8 — Define server-side clinician review workflow](https://github.com/yourgeekbro/Helixis-AI/pull/8), targeting `feat/clinician-review-prototype` and stacked on PR #7. PR head: `b347b3ebe9e8226f5f038a91384e13d01409fa06`.
 - GitHub Actions run [#15](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52494249695) was queued when this log was last checked; no passing CI result is claimed yet.
+
+
+### 2026-12-29 — P7 review audit persistence foundation
+
+**P6 validation correction**
+- The earlier P6 entry recorded CI as pending at the time of its first check. Subsequent GitHub Actions runs #23 and #25 completed successfully. Run [#25](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52494294341) passed install, lint, typecheck, unit tests, and production build on commit `aa9c0f69ff70ff8ee52bf5b845fe54e1841f3c3f`.
+
+**Goal**
+- Add a tenant-scoped PostgreSQL persistence schema and repository adapter for P6 review decisions, while keeping the application decoupled from a specific SQL driver and avoiding claims of a deployed database.
+
+**Changes on `feat/review-audit-persistence-foundation`**
+- Added `db/migrations/0001_review_decisions.sql` with tenant-scoped decision identity, tenant-scoped idempotency uniqueness, medication group identity, optional same-tenant/same-group supersession foreign key, JSON decision snapshot, and database creation timestamp.
+- Enabled and forced PostgreSQL row-level security using a transaction-local `helixis.tenant_id` setting.
+- Added an append-only trigger rejecting UPDATE and DELETE. Runtime role provisioning guidance explicitly excludes UPDATE, DELETE, TRUNCATE, ownership, and BYPASSRLS.
+- Added `PostgresReviewDecisionRepository`, which sets tenant context in the transaction, uses unique-conflict-safe insert semantics, returns the original record for matching idempotent retries, and rejects idempotency-key reuse with a different fingerprint.
+- Added a driver-neutral transactional SQL interface; no database package or connection secret was added.
+- Added fake-SQL adapter tests and `docs/review-audit-persistence.md` describing deployment requirements and validation limits.
+- Expanded CI pull-request base filters for the P7 stacked branch.
+
+**Architecture and safety decisions**
+- PostgreSQL is the proposed persistence target for review audit records; this is a schema/adapter implementation, not a connected or deployed service.
+- Runtime tenant isolation depends on PostgreSQL RLS plus a non-owner, non-BYPASSRLS application role. A verified server identity must supply tenant context; request-body tenant IDs are not trusted.
+- The adapter requires a transaction abstraction pinned to one connection. Production use must validate concurrency and isolation behavior against a real PostgreSQL instance.
+- Review snapshots remain distinct from source assertions and evidence proof. The schema does not invent a patient/evidence data model or imply clinical correctness.
+- The schema does not implement legal retention, correction, deletion, export, or institutional audit policy.
+
+**Validation**
+- Added unit tests for transaction-local tenant setting, append result, matching idempotent retry, fingerprint mismatch, and migration security invariants.
+- CI for P7 is pending at the time of this log update. No PostgreSQL integration test or deployed database validation is claimed.
+
+**Known limitations**
+- Migration has not been applied to a running database; no driver, database URL, secret, identity provider, or API route is configured.
+- Fake SQL tests cannot prove PostgreSQL RLS, triggers, unique-index concurrency, role permissions, or connection-pool transaction behavior.
+- Assertion references are checked by the P6 service but are not database foreign keys until a normalized evidence store is designed.
+- Production deployment requires privileged migration role, restricted runtime role grants, real database integration tests, backup/recovery controls, and institutional retention policy.
+
+**Next**
+1. Run CI and fix any TypeScript/test/lint/build failures.
+2. Add PostgreSQL integration tests using a real ephemeral PostgreSQL service and least-privilege runtime role.
+3. Review identity provider/session architecture and tenant membership resolution before exposing any API route.
+4. Define evidence/source persistence and audit retention with clinical, security, and institutional stakeholders.
+
+**Pull request**
+- P7 PR details will be added after the pull request is opened and CI is observed.
