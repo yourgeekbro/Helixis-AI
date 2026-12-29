@@ -9,7 +9,7 @@ import type {
 } from "./governance-audit-ledger";
 import type {
   AppendGovernanceRegisterVersionInput, GovernanceRegisterAppendResult,
-  PostgresGovernanceRegisterRepository, StoredGovernanceRegisterVersion,
+  StoredGovernanceRegisterVersion,
 } from "../../domain/governance/postgres-governance-register-repository";
 
 export type GovernanceWorkflowCapability =
