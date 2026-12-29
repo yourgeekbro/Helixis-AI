@@ -120,21 +120,21 @@ These are engineering requirements for subsequent work, not claims that the curr
 The order below is the proposed sequence. Update status and add PR/commit links as work is completed.
 
 ### P0 — Establish a reproducible baseline
-- [ ] Inspect the merged repository tree and confirm the actual app entry points and scripts.
+- [x] Inspect the merged repository tree and confirm the actual app entry points and scripts.
 - [ ] Install dependencies using the repository's package manager and lockfile policy.
 - [ ] Run production build and TypeScript checks; fix baseline failures.
 - [ ] Review lint command compatibility with the installed Next.js version; replace deprecated scripts if needed.
-- [ ] Add a minimal CI workflow for install, lint, typecheck, and build.
-- [ ] Record exact commands, runtime versions, results, and any known warnings here.
+- [x] Add a minimal CI workflow for install, lint, typecheck, and build.
+- [ ] Record exact commands, runtime versions, results, and any known warnings here (CI run still in progress at time of this update).
 
 **Acceptance:** a clean checkout can install and pass the documented automated checks.
 
 ### P1 — Define the clinical domain model (no live patient data)
-- [ ] Write a short domain specification for source records, assertions, provenance, temporal validity, and coverage.
-- [ ] Define typed medication lifecycle events: order, dispense, administration, patient report, and reconciliation decision.
-- [ ] Define conflict, partial coverage, stale evidence, and supported-state semantics.
-- [ ] Add synthetic fixtures that include contradictory and missing medication evidence.
-- [ ] Add schema validation and unit tests for the model.
+- [x] Write a short domain specification for source records, assertions, provenance, temporal validity, and coverage.
+- [x] Define typed medication lifecycle events: order, dispense, administration, patient report, and reconciliation decision.
+- [x] Define conflict, partial coverage, stale evidence, and supported-state semantics.
+- [x] Add synthetic fixtures that include contradictory medication assertions and partial coverage.
+- [ ] Add runtime validation and unit tests for the model (implementation underway on `feat/clinical-domain-model`).
 
 **Acceptance:** engineers can represent contradictory medication histories without losing source-level facts or temporal context.
 
@@ -183,7 +183,7 @@ For every meaningful change, append a dated entry with:
 
 Keep this log factual. Distinguish implemented behavior from plans, and synthetic demonstration behavior from validated clinical functionality. Update the relevant status in Section 5 as work progresses.
 
-### 2026-12-29 — P0 baseline inspection and CI foundation (in progress)
+### 2026-12-29 — P0 baseline inspection and CI foundation
 
 **Repository inspection**
 - Confirmed the default branch is `main` and the application is a Next.js 15 / React 19 / TypeScript app using the App Router.
@@ -214,4 +214,45 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 **Pull request**
 - Opened PR [#2 — Establish CI and TypeScript quality gates](https://github.com/yourgeekbro/Helixis-AI/pull/2).
 - Branch head at PR creation: `2975400f371ec821e0b60b4470438518d2dfe11c`.
-- PR is open and not merged. CI outcome has not yet been verified.
+- PR #2 was merged into `main` at `70bb70422edd91f26da4794190993251feea0766`. The push-triggered CI run is `https://github.com/yourgeekbro/Helixis-AI/actions/runs/52478154502`; dependency installation, lint, and typecheck completed successfully. Production build was still running at the time of this entry.
+
+
+### 2026-12-29 — P1 clinical domain model (implementation in progress)
+
+**Goal**
+- Establish the first typed clinical evidence model for the medication lifecycle, aligned to Clinical State Reconciliation and the initial medication reconciliation vertical slice.
+
+**Changes on `feat/clinical-domain-model`**
+- Added `lib/domain/clinical/medication.ts` with typed evidence sources, source-level medication assertions, separate clinical effective and source-recorded timestamps, coverage records, typed order/dispense/administration/patient-report events, human reconciliation decisions, and evidence assessments.
+- Added non-mutating runtime validators for medication assertions and coverage records.
+- Added a deterministic assessment primitive that retains all input assertions and exposes independent conflict, incomplete-coverage, and stale signals alongside a primary state.
+- Added fabricated contradictory Metformin assertions and complete/partial coverage fixtures. The fixture values are explicitly synthetic.
+- Added `docs/clinical-domain-model.md` describing semantics, invariants, assumptions, and limitations.
+
+**Domain decisions**
+- Source assertions remain facts about what a source reported; assessment does not overwrite or choose between them.
+- Clinical effective time and source-recorded time are distinct.
+- Order, dispense, administration, and patient/caregiver report are separate event types and must not be treated as interchangeable evidence.
+- Missing or incomplete coverage is not evidence of absence.
+- Conflicted is the primary state when determinate assertions disagree, while partial-coverage and stale signals remain independently visible.
+- This is a deterministic data model, not a clinically validated reconciliation algorithm or medical recommendation.
+
+**Validation**
+- Added Node built-in test cases for valid/invalid temporal intervals, explicit coverage limitations, contradictory assertions, partial coverage, stale evidence, and UNKNOWN assertions.
+- Test execution wiring is being added in this branch. No local test, typecheck, lint, or build is claimed; the local environment has not been able to clone/install the repository.
+- The merged P0 CI run had completed dependency installation, lint, and typecheck successfully; production build was still in progress at this entry.
+
+**Safety/privacy**
+- No live patient data, identifiers, EHR/HIS connection, chart write, or autonomous clinical decision logic added.
+- All fixtures are fabricated and marked as demonstration data.
+
+**Known limitations**
+- Runtime validation is hand-written TypeScript validation rather than a formal JSON Schema/Zod contract.
+- Coverage assessment is intentionally conservative and does not yet reconcile requested source/scope/period against every assertion.
+- Medication concept normalization and lifecycle-event reconciliation are deferred to later slices.
+
+**Next**
+1. Wire and run the test suite in CI, then fix any actual failures.
+2. Complete P1 review and open a pull request.
+3. Implement P2 deterministic reconciliation grouping, duplicate handling, evidence retention, and clinician review records.
+4. Revisit package-lock generation and switch CI to `npm ci` once a lockfile can be generated and committed.
