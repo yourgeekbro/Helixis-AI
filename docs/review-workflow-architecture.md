@@ -18,7 +18,7 @@ The actor identity and timestamp are derived from trusted server dependencies, n
 
 ## Repository contract and transactional requirements
 
-The repository exposes only `appendIfAbsent`. There is intentionally no update or delete method. A production adapter must atomically:
+The repository exposes only `appendIfAbsent`, with explicit tenant and medication-group scope. The idempotency fingerprint binds the normalized request to the authenticated actor ID. There is intentionally no update or delete method. A production adapter must atomically:
 1. Scope the idempotency key by tenant.
 2. Enforce uniqueness for (tenant_id, idempotency_key).
 3. Compare the stored request fingerprint on retries; reject key reuse with a different request.
