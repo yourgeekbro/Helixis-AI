@@ -6,7 +6,7 @@
 - **Product statement:** An intelligence layer to help clinicians eliminate consultant blindness.
 - **Repository:** https://github.com/yourgeekbro/Helixis-AI
 - **Log started:** 2026-12-29
-- **Current phase:** P40 connector capability manifests and publisher certification contracts; synthetic-data demonstration only; clinical endpoints remain blocked
+- **Current phase:** P41 institutional connection authorization and credential-reference contracts; synthetic-data demonstration only; clinical endpoints remain blocked
 - **Current baseline:** Initial workspace PR #1 merged into `main`; governance milestones P31–P35 subsequently merged externally. See the milestone entries below for exact PRs and CI evidence.
 
 ---
@@ -902,6 +902,46 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - Corrected full GitHub Actions run [#52593376094](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52593376094) passed both jobs: lint, typecheck, unit tests, production build and PostgreSQL repository integration.
 
 **Next**
-1. Complete P40 CI and address any failures with adversarial tests and log updates.
+1. P40 is fully CI-validated by run #52593376094.
 2. P41: define hospital-owned connection authorization and non-secret credential-reference contracts; ensure institution-scoped permissions remain independent from publisher certification.
 3. P43: implement sandbox conformance and certification evidence test harnesses before considering executable third-party connector artifacts.
+
+
+### P41 — Institutional connection authorization and credential references — 2026-12-30
+
+**Product rule**
+- The hospital independently authorizes a connector for an exact tenant, organization, facility set, artifact/version and capability subset.
+- Platform publisher certification remains a separate prerequisite and never grants hospital access.
+- The hospital may authorize a narrower scope than the publisher requested or the platform certified.
+
+**Implementation on `feat/institutional-connection-authorization`**
+- Added `lib/domain/integration/connection-authorization.ts` with institution-scoped verified authorizer context and an explicit `INSTITUTION_CONNECTION_AUTHORIZE` capability.
+- Authorization binds tenant, organization, exact facility set, publisher, integration, connector version and artifact digest.
+- Each capability grant must be certified for the exact connector artifact; scopes, resource types and authentication methods must be subsets of the manifest declaration.
+- Added non-secret credential reference contract with provider class (Secret Manager, KMS, HSM or institution-managed), opaque reference and version reference. Rejects URI userinfo/query/fragment, password/token/API-key literal forms and other invalid locators. No credential value is accepted or retrieved.
+- Added effective/expiry times, evidence reference, reason, authorizer identity and exact-scope matching helper.
+- Tests cover cross-tenant/org/facility denial, missing capability, revoked/expired/mismatched certification, undeclared capability, scope escalation, invalid credential references, future/expired authorization, exact-scope matching and absence of credential values.
+- Added `docs/institutional-connection-authorization.md`.
+
+**Safety and limitations**
+- This is a pure contract, not an authentication adapter, durable authorization store, revocation event store, secret-store integration or network connection.
+- Publisher certification signature/revocation verification remains a trusted server-side integration prerequisite. No hospital endpoint is contacted.
+- No live patient data, EHR/HIS integration, chart writes, autonomous clinical decisions or clinical endpoint. Synthetic metadata only.
+
+**Validation**
+- Initial P41 run [#52593985183](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52593985183) failed both jobs at TypeScript compilation. Lint passed. Root causes: TypeScript could not narrow an optional capability after a compound denial condition, and the request contract typed authentication methods as arbitrary strings rather than the manifest's ConnectorAuthMethod union. Corrected with an explicit missing-capability guard, typed auth method grants, and defensive capabilityGrants array validation. The PostgreSQL service initialized successfully; its test command stopped at the same compile errors, so no PostgreSQL assertions ran. Full rerun pending.
+
+**Next**
+- Complete P41 CI, then proceed to P42 normalized source receipts and immutable import-event contracts, followed by P43 sandbox conformance and integration validation.
+
+
+**P41 second CI failure and corrective follow-up — 2026-12-30**
+- Corrected rerun [#52594887113](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52594887113) failed both jobs during TypeScript compilation. The prior narrowing adjustment was insufficient: TypeScript still considered the capability lookup possibly undefined at the three property-access lines. The PostgreSQL integration command stopped at compilation; no integration assertions ran.
+- Corrected the implementation with an explicit capability === undefined guard that throws the domain denial, allowing control-flow narrowing without relying on a compound never helper expression.
+- Also moved defensive capabilityGrants array/non-empty/member validation ahead of .map() to avoid malformed-input runtime exceptions before the contract can deny safely.
+- Fix commit: 212707b955d3423b6431f0cf71cb4efe9909cb2c. Full CI rerun required; P41 remains unvalidated until both jobs pass.
+
+
+**P41 third CI failure and test correction — 2026-12-30**
+- CI run [#52595453330](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52595453330) passed lint but failed the unit-test stage. The failing case changed the requested connector version and expected PUBLISHER_CERTIFICATION_REQUIRED; the implementation correctly rejects the request earlier as CONNECTOR_IDENTITY_MISMATCH because connector identity is bound to the manifest before certification status is evaluated. This was an incorrect test expectation, not a product-code defect.
+- Updated the test to assert CONNECTOR_IDENTITY_MISMATCH for a connector-version mismatch. Commit: 80ab85171cdf364e1098a7dc55e98f40b9c7aced. Full CI rerun required; no PostgreSQL integration success is inferred from the prior run.
