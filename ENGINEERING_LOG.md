@@ -574,3 +574,37 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 1. Run full CI and correct concrete failures.
 2. Only after an institution selects an approved backend and names an operational owner, translate the approved profile into adapter-specific deployment, load, recovery, retention, and access tests.
 3. Keep clinical route registration and endpoint exposure blocked until all institutional identity, membership, subject-access, durable audit, protected telemetry, deployment, and authorization gates are approved and evidenced.
+
+
+
+
+### 2026-12-29 — P27 merge confirmation and P28 institutional evidence register
+
+**P27 final repository state**
+- PR [#35](https://github.com/yourgeekbro/Helixis-AI/pull/35) was subsequently merged externally to `main` at `eccfbedafc580627ac12a67bbaaf00bc5544b5d5`. No merge action was taken by the assistant.
+- Full GitHub Actions run [#112](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52568249204) passed both required jobs: lint, typecheck, unit tests, production build, and PostgreSQL integration.
+
+**P28 goal**
+- Add a structured, versioned deployment acceptance/evidence register that tracks required gates, evidence references, accountable owners, due dates, approvals, open risks, and decision state.
+- Keep missing evidence distinct from passing evidence and distinguish internal readiness from institutional approval.
+
+**Changes on `feat/institutional-evidence-register`**
+- Added `docs/institutional-readiness-register.schema.json`, a strict JSON Schema with bounded fields and enumerated decisions, gate states, approval states, and risk severities.
+- Added `docs/institutional-readiness-register.template.json`, with 16 operational, identity, authorization, audit, and deployment gates; all default to `NOT_EVIDENCED`, approvals to `NOT_REQUESTED`, and decision to `BLOCKED`.
+- Added `docs/institutional-readiness-register.md` describing controlled-system usage, evidence-reference handling, gate semantics, decision rules, and privacy constraints.
+- Added `tests/institutional-readiness-register.test.cjs` to guard the template/schema contract and prevent accidental promotion of missing evidence to approval.
+- The schema validates structure only; it does not validate evidence truth, signatures, authorization, freshness, or decision consistency. Institutional semantic validation and access controls remain necessary.
+- Updated this engineering log and CI target branch list.
+
+**Safety and limitations**
+- The register is a template and repository test artifact, not an authoritative institutional record or an approval mechanism.
+- Do not embed patient data, clinical content, credentials, tokens, or raw audit payloads; store only references to controlled evidence.
+- No production integration, route, live patient data, EHR/HIS connection, chart write, or autonomous clinical decision. Clinical endpoint exposure remains blocked.
+
+**Validation**
+- P28 full CI validation pending. Do not mark complete until lint, typecheck, unit tests, production build, and PostgreSQL integration pass.
+
+**Next**
+1. Run full CI and correct concrete failures.
+2. Add institution-specific semantic validation and signature/access-control evidence only after an institution supplies its approved governance process and controlled evidence system.
+3. Keep live clinical endpoint exposure blocked until all institutional authorization and infrastructure gates are approved and evidenced.
