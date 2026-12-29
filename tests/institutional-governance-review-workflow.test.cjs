@@ -16,7 +16,7 @@ function setup(deny=false,auditFails=false){
  const workflow=new InstitutionalGovernanceReviewWorkflow({
   authorizer:{async authorize(){return deny?null:actor;}},
   registers:{async append(input){const record={tenantId:input.tenantId,registerId:input.registerId,version:input.version,
-   snapshot:input.snapshot,profileVersion:input.snapshot.profileVersion,decision:input.snapshot.decision};
+   snapshot:input.snapshot,profileVersion:input.snapshot.profileVersion,decision:input.snapshot.decision,createdAt:"2026-12-29T11:00:00.000Z"};
    records.set(input.registerId+":"+input.version,record);return{status:"APPENDED",record};},
    async get(input){return records.get(input.registerId+":"+input.version)||null;}},
   approvalEvents:{async list(input){return events.filter(e=>e.tenantId===input.tenantId&&e.payload.registerId===input.registerId&&
@@ -25,7 +25,6 @@ function setup(deny=false,auditFails=false){
   audit:{async append(e){if(auditFails)throw new Error("audit unavailable");audits.push(e);return{payload:e.payload,previousHash:"0".repeat(64),eventHash:"a".repeat(64)};},
    async list(){return[];}},
   async trustKeys(){return trustKeys;},validateSnapshot(value){return !!value&&typeof value==="object"&&Array.isArray(value.approvals)&&Array.isArray(value.gates)&&Array.isArray(value.openRisks);},
-  createId(){return "audit-id-"+(audits.length+1);},
  });
  return{workflow,records,events,audits,trustKeys};
 }
@@ -69,7 +68,7 @@ test("evaluation derives approval states from signed event streams and audits th
  await f.workflow.recordApproval({payload:req.payload,signature:req.signature,idempotencyKey:"req"});
  const approval=signedEvent("APPROVED","SECURITY",2,"SECURITY");
  await f.workflow.recordApproval({payload:approval.payload,signature:approval.signature,idempotencyKey:"approve"});
- const result=await f.workflow.evaluateRegister({registerId:"register-a",version:1,idempotencyKey:"evaluate"});
+ const result=await f.workflow.evaluateRegister({registerId:"register-a",version:1,idempotencyKey:"evaluate",now:new Date("2026-12-29T12:00:00.000Z")});
  assert.equal(result.approvalStates.SECURITY.status,"APPROVED");
  assert.equal(result.computedDecision,"BLOCKED");
  assert.equal(f.audits.length,4);
