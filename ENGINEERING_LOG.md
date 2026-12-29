@@ -598,4 +598,4 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 
 **Pull request**
 - P8 branch: feat/postgres-integration-tests, based on P7 branch feat/review-audit-persistence-foundation.
-- PR link and CI run details will be appended after creation and first workflow completion.
+- Opened [PR #10 — Verify review audit persistence against PostgreSQL](https://github.com/yourgeekbro/Helixis-AI/pull/10), targeting feat/review-audit-persistence-foundation and stacked on PR #9. CI run details are pending.
