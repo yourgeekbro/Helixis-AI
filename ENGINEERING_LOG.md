@@ -876,3 +876,10 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 
 **Validation**
 - CI is required for this milestone; record results after all quality and PostgreSQL jobs finish.
+
+
+### 2026-12-29 — P13 validation gate
+
+- P13 typed evidence repository adapter and unit tests are committed on the P12 branch after the successful P12 run #57.
+- Added a dedicated stacked validation PR so GitHub Actions evaluates the complete tree containing P12 and P13 together.
+- P13 is not considered validated until both the quality/build job and PostgreSQL integration job complete successfully on that validation PR.
