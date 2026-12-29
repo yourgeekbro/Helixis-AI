@@ -30,7 +30,13 @@ export type ClaimProofReadDenial =
   | "MEMBERSHIP_SCOPE_MISMATCH"
   | "CAPABILITY_DENIED"
   | "SUBJECT_ACCESS_DENIED"
-  | "INVALID_REQUEST";
+  | "INVALID_REQUEST"
+  | "CURSOR_INVALID";
+
+export interface ClaimProofReadPage {
+  items: StoredClaimProof[];
+  nextCursor: ClaimProofCursor | null;
+}
 
 export interface ClaimProofReadAuditContext {
   /** Set only after an active membership has been matched to the verified identity. */
@@ -111,7 +117,7 @@ export class ClaimProofReadService {
     };
   }
 
-  async list(input: ListClaimProofsRequest): Promise<ClaimProofReadResult<StoredClaimProof[]>> {
+  async list(input: ListClaimProofsRequest): Promise<ClaimProofReadResult<ClaimProofReadPage>> {
     if (!input.tenantId?.trim() || input.tenantId.length > 128 || !input.subjectRef?.trim() || input.subjectRef.length > 256) {
       return { ok: false, reason: "INVALID_REQUEST" };
     }
@@ -129,7 +135,11 @@ export class ClaimProofReadService {
     );
     if (!access.ok) return { ok: false, reason: access.reason };
     if (!requireCapability(access.context, "clinical:medication-review:read")) {
-      return { ok: false, reason: "CAPABILITY_DENIED" };
+      return {
+        ok: false,
+        reason: "CAPABILITY_DENIED",
+        auditContext: { tenantId: access.context.tenantId, actor: { issuer: access.context.principal.issuer, subject: access.context.principal.subject } },
+      };
     }
     const allowed = await this.dependencies.subjects.canReadSubject({
       issuer: access.context.principal.issuer,
@@ -137,20 +147,29 @@ export class ClaimProofReadService {
       tenantId: access.context.tenantId,
       subjectRef: input.subjectRef,
     });
-    if (!allowed) return { ok: false, reason: "SUBJECT_ACCESS_DENIED" };
+    if (!allowed) return {
+      ok: false,
+      reason: "SUBJECT_ACCESS_DENIED",
+      auditContext: { tenantId: access.context.tenantId, actor: { issuer: access.context.principal.issuer, subject: access.context.principal.subject } },
+    };
 
     let before: ClaimProofCursor | undefined;
     if (input.cursorToken !== undefined) {
       const decoded = this.dependencies.cursorCodec.decode(input.cursorToken, { tenantId: access.context.tenantId, subjectRef: input.subjectRef });
-      if (!decoded) return { ok: false, reason: "INVALID_REQUEST" };
+      if (!decoded) return { ok: false, reason: "CURSOR_INVALID", auditContext: { tenantId: access.context.tenantId, actor: { issuer: access.context.principal.issuer, subject: access.context.principal.subject } } };
       before = decoded;
     }
+    const pageSize = input.limit ?? 25;
     const repositoryInput: ListClaimProofsInput = {
       tenantId: access.context.tenantId,
       subjectRef: input.subjectRef,
-      ...(input.limit === undefined ? {} : { limit: input.limit }),
+      limit: pageSize + 1,
       ...(before === undefined ? {} : { before }),
     };
-    return { ok: true, value: await this.dependencies.proofs.list(repositoryInput) };
+    const records = await this.dependencies.proofs.list(repositoryInput);
+    const hasMore = records.length > pageSize;
+    const items = records.slice(0, pageSize);
+    const last = items[items.length - 1];
+    return { ok: true, value: { items, nextCursor: hasMore && last ? { evaluatedAt: last.evaluatedAt, proofId: last.proofId } : null } };
   }
 }
