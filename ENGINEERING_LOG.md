@@ -680,3 +680,10 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - Added `docs/governance-cryptographic-verification.md` documenting required approval and evidence-attestation claims, trust-root responsibilities, cryptographic profile, and limits.
 - No signing UI, key provisioning service, trust registry persistence, external identity integration, production route, or institutional authorization is implemented. Trust configuration remains an injected institutional dependency; no live clinical endpoint, patient data, EHR/HIS integration, or chart-writing capability.
 - P31 validation pending. Do not mark complete until full GitHub Actions quality and PostgreSQL jobs pass.
+
+
+### P31 cryptographic verifier CI correction — 2026-12-29
+
+- Initial P31 quality job passed lint and TypeScript typecheck, then found one test-fixture issue in the signature-tampering case. Mutating the final base64url character could produce a non-canonical encoding, correctly rejected as `SIGNATURE_ENCODING_INVALID` before cryptographic verification.
+- Corrected the adversarial fixture to mutate the first base64url character, preserving canonical encoding while changing the signed bytes. The expected outcome is now a validly encoded but cryptographically invalid signature.
+- The implementation behavior was correct; this was a test-fixture correction. A fresh full CI run is required before P31 is marked validated.
