@@ -1215,5 +1215,12 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - Mutating routes require exact Origin match to configured application origin, same-site fetch, JSON schema/size checks where applicable, server-resolved session, tenant membership and permission revalidation.
 - Added PostgreSQL integration assertions for organization-admin delegation, pending invitation invalidation on offboarding, one-time revocation, session revocation, owner/self protection, permission denial, access event history and restricted column/table privileges.
 - Added docs/organization-access-lifecycle.md and updated the identity and PostgreSQL authorization design records.
-- P57 implementation committed to feat/organization-access-lifecycle; CI validation pending. Migration 0010 and grants are not applied to deployed infrastructure.
+- P57 implementation committed to feat/organization-access-lifecycle and CI-validated in [run #52615507267](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52615507267): lint, TypeScript typecheck, all unit tests, production build and PostgreSQL repository integration all passed. The integration suite provisioned a non-owner, NOSUPERUSER, NOBYPASSRLS runtime role with only the documented column/table grants and verified session revocation, audit append-only behavior, invitation invalidation and tenant isolation. Migration 0010 and grants are not applied to deployed infrastructure.
 - No institutional IdP activation, patient-data route, live EHR/HIS access, chart write, clinical recommendation or autonomous clinical decision capability is enabled.
+
+
+#### P57 CI corrections — 2026-12-30
+- Initial run [#52614804267](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52614804267) passed lint, typecheck, unit tests and production build; PostgreSQL integration rejected an organization-row SELECT FOR UPDATE because the runtime role correctly has no UPDATE privilege on organizations. Removed that unnecessary organization lock while retaining row locks on actor/target memberships and invitations, which use the approved narrow update grants.
+- Follow-up [#52615129279](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52615129279) passed the quality job, then PostgreSQL integration exposed a test-only hash helper error: the synthetic-session fixture passed its value where the hash algorithm was required. Corrected it to use createHash("sha256").update(value).digest("hex").
+- Final run [#52615507267](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52615507267) passed both jobs in full. No production authorization policy or schema was weakened to accommodate the test correction.
+- PR [#61](https://github.com/yourgeekbro/Helixis-AI/pull/61) remains open and unmerged for review.
