@@ -90,5 +90,5 @@ test("rejects malformed signature encoding and altered signature bytes", () => {
 
 test("signature timestamp must be within current trusted key validity", () => {
   const future = signedEnvelope({ signedAt: "2027-01-01T00:00:00.000Z" });
-  assert.equal(verifyGovernanceSignature(future, [trustKey], "REGISTER_APPROVAL", payload, now).reason, "ENVELOPE_INVALID");
+  assert.equal(verifyGovernanceSignature(future, [trustKey], "REGISTER_APPROVAL", payload, now).reason, "KEY_NOT_YET_VALID");
 });
