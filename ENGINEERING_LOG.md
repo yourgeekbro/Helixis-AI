@@ -6,8 +6,8 @@
 - **Product statement:** An intelligence layer to help clinicians eliminate consultant blindness.
 - **Repository:** https://github.com/yourgeekbro/Helixis-AI
 - **Log started:** 2026-12-29
-- **Current phase:** Initial application shell / synthetic-data demonstration
-- **Current baseline:** Initial workspace PR #1 merged into `main` (merge commit `a4f0a8ca873a145216edbcbeb475c18cceb31b24`).
+- **Current phase:** P36 institutional infrastructure integration planning; synthetic-data demonstration only; clinical endpoints remain blocked
+- **Current baseline:** Initial workspace PR #1 merged into `main`; governance milestones P31–P35 subsequently merged externally. See the milestone entries below for exact PRs and CI evidence.
 
 ---
 
@@ -687,3 +687,51 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - Initial P31 quality job passed lint and TypeScript typecheck, then found one test-fixture issue in the signature-tampering case. Mutating the final base64url character could produce a non-canonical encoding, correctly rejected as `SIGNATURE_ENCODING_INVALID` before cryptographic verification.
 - Corrected the adversarial fixture to mutate the first base64url character, preserving canonical encoding while changing the signed bytes. The expected outcome is now a validly encoded but cryptographically invalid signature.
 - The implementation behavior was correct; this was a test-fixture correction. A fresh full CI run is required before P31 is marked validated.
+
+
+### P31–P35 — Governance foundation merge confirmation — 2026-12-29
+
+**Repository state**
+- P31 cryptographic governance verification: PR [#39](https://github.com/yourgeekbro/Helixis-AI/pull/39) merged externally at `b3b09bbf5f6220a43c315af888aee3b27dd254b6`.
+- P32 immutable versioned register persistence: PR [#40](https://github.com/yourgeekbro/Helixis-AI/pull/40) merged externally at `d706d8a0a446fbb160eac289709ae5996519963c`.
+- P33 approval lifecycle: PR [#41](https://github.com/yourgeekbro/Helixis-AI/pull/41) merged externally at `2e3202b1deb9192ac67279818ea18d75ba6d6c6d`.
+- P34 governance audit ledger verification: PR [#42](https://github.com/yourgeekbro/Helixis-AI/pull/42) merged externally at `ce0025a469ed4143daf263c102a5b6605fb47e67`.
+- P35 institutional governance review workflow: PR [#43](https://github.com/yourgeekbro/Helixis-AI/pull/43) merged externally at `445c68e30f00f42e7073fa6f62e3277c769c1b77`.
+- Cumulative validation-only PR [#44](https://github.com/yourgeekbro/Helixis-AI/pull/44) merged externally at `e6942cff2f8817957cf18ca9c6510f63a9b18b0e`.
+- These merges were performed externally; no merge action was taken by the assistant.
+
+**Validation**
+- P31 full CI passed in [run #52582762601](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52582762601).
+- Cumulative P32–P34 CI passed in [run #52585671761](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52585671761).
+- Complete P31–P35 stack passed lint, TypeScript typecheck, unit tests, production build, and PostgreSQL integration in [run #52586641102](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52586641102).
+
+**Boundary**
+- P31–P35 add governance verification, persistence and workflow contracts. They do not establish institutional identity, production key custody, production audit archive, managed database operations, approved hosting, or a live clinical endpoint.
+- No live patient data, EHR/HIS integration, chart writes, or autonomous clinical decisions.
+
+### P36 — Institutional infrastructure integration plan — 2026-12-29
+
+**Goal**
+- Translate the completed identity, governance, PostgreSQL, audit and operational-readiness contracts into a provider-neutral, institution-facing infrastructure integration plan.
+- Keep institution-specific decisions explicit and unselected until the pilot institution supplies its architecture, owners, approval and test environment.
+
+**Changes on `docs/institutional-infrastructure-integration-plan`**
+- Added `docs/institutional-infrastructure-integration-plan.md` with a provider-neutral logical architecture and request flow.
+- Defined separate local, shared development, institutional staging and production environment boundaries and data restrictions.
+- Documented required decisions and acceptance evidence for OIDC, authoritative membership, MFA/session assurance, trust-key custody, PostgreSQL runtime roles and migrations, independent audit checkpoints, retention, hosting/region, network ingress/egress, secrets, telemetry, incident response, backup and disaster recovery.
+- Added a proposed P37–P43 integration sequence and 13 mandatory release gates. The sequence is planning only and does not authorize route exposure.
+- Recorded unresolved institutional decisions without inventing provider, owner, region, SLO, RTO/RPO, retention or approval values.
+- Documented the current Vercel account/team build-rate-limit check as an external deployment blocker; no successful deployment is claimed.
+- Updated this engineering log.
+
+**Explicit non-goals**
+- No provider or hosting vendor selection, production credentials, real identity integration, key service, database pool, migration deployment, audit archive, telemetry exporter, clinical API route, live patient data, EHR/HIS access, chart writes, or autonomous clinical decisions.
+- P36 does not claim regulatory or institutional compliance.
+
+**Validation**
+- Documentation-only milestone. Full GitHub Actions validation is pending the P36 pull request; record the final result after both quality and PostgreSQL jobs complete.
+
+**Next**
+1. Obtain a named pilot institution and accountable institutional IAM, infrastructure, database, security, privacy, records-management and clinical-governance owners.
+2. Close the identity-provider, tenant/membership, hosting/region, database, KMS/HSM, audit archive, retention and SLO/RTO/RPO decisions in a superseding ADR/evidence register.
+3. Only then begin P37 discovery/ADR closure and institution-approved non-production integration. Keep the clinical endpoint disabled until every release gate is evidenced and formally approved.
