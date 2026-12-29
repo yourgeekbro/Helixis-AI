@@ -718,41 +718,12 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - No production implementation changes were required for these failures. A fresh full CI run is required before P32 is marked validated.
 
 
-### P34 — Independent governance audit ledger verification
+### P33 PostgreSQL test isolation correction — 2026-12-29
 
-- Added a per-register SHA-256 hash-chained audit ledger with domain-separated event hashes, contiguous sequence verification, previous-hash linkage, and optional Ed25519-signed head checkpoints using the P31 signature verifier.
-- Added PostgreSQL repository with transaction-local tenant context, transaction-scoped advisory lock to serialize appends, server-derived sequence/hash, idempotency, forced RLS, and append-only enforcement.
-- Added migration `0007_governance_audit_ledger.sql`, unit tests for tampering/reordering/chain breaks/checkpoint verification, PostgreSQL tenant/immutability tests, and docs.
-- Ledger payload is restricted to governance metadata; no clinical content, patient selectors, evidence contents, or raw exceptions.
-- Full history verification is bounded at 10,000 events; larger histories require a checkpointed segment-verification extension before production use. Hash chaining without an externally protected checkpoint does not protect against full-chain rewrite.
-- No production checkpoint scheduler, external WORM/SIEM, trust service, route, live patient data, EHR/HIS integration, chart writes, or clinical endpoint. P34 CI pending.
-
-
-### P35 — Institutional governance review workflow orchestration
-
-- Added framework-neutral `InstitutionalGovernanceReviewWorkflow` composing P29 semantic validation, P31 Ed25519 signature verification, P32 immutable register versions, P33 signed approval lifecycle, and P34 hash-chained audit.
-- Register publication requires injected authorization, strict schema validation, an initially unapproved approval set, and a computed BLOCKED state before immutable append.
-- Approval recording requires injected capability authorization, verified actor-reference binding, an existing immutable register version, role-authorized signed lifecycle event, durable append, and metadata-only audit append.
-- Evaluation derives all six approval states from signed event histories rather than trusting JSON approval status fields, computes readiness, and audits the decision before returning.
-- Audit persistence failure fails closed. Retries must reuse the same idempotency key because the underlying operation may already have committed.
-- Added synthetic workflow tests and docs. The workflow is not a route or deployed service; identity, membership, strict JSON Schema validation, trust-key registry, database pool, migration runner, and institutional operational controls remain injected external dependencies.
-- No live clinical endpoint, patient data, EHR/HIS integration, chart writes, or autonomous clinical decisions. P35 CI pending.
-
-
-### P35 workflow hardening and inherited CI corrections — 2026-12-29
-
-- Made workflow audit event IDs deterministic from tenant/register/idempotency scope and used operation-stable timestamps so a retry with the same request context can be idempotent.
-- Evaluation now requires a caller-supplied trusted timestamp; callers must reuse the same timestamp, request ID, and idempotency key on retry.
-- Removed the unused concrete repository dependency; workflow remains interface-driven and institution adapters are injected.
-- Restored malformed inherited PostgreSQL integration fixtures and isolated expected permission-denial assertions in separate transactions for P32/P33.
-- Full P35 GitHub Actions validation pending.
-
-
-### P35 lint correction — 2026-12-29
-
-- The first P35 quality job passed through TypeScript typecheck and PostgreSQL integration passed, but lint rejected two empty interface extensions used only as dependency aliases.
-- Replaced the empty interfaces with direct type aliases. No workflow behavior or authorization semantics changed.
-- Full GitHub Actions validation is re-running on the corrected head.
+- P33's initial integration assertion shared a transaction across multiple expected permission-denied statements. The first expected error aborted the transaction, invalidating the next assertion.
+- Restored the complete integration fixture and isolated each permission-denial assertion in its own transaction with guaranteed rollback. The approval event schema and repository were not changed by this test correction.
+- Added explicit approval scope to signed APPROVED events and required it before accepting approval lifecycle state.
+- Re-run full CI on the corrected head; P33 remains unvalidated until both jobs pass.
 
 
 ### P32 stored snapshot integrity verification — 2026-12-29
@@ -761,13 +732,3 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - The version repository now recomputes SHA-256 from every stored snapshot returned by append/get/list and rejects a mismatch rather than returning a silently altered register snapshot.
 - Added a regression test that mutates a stored snapshot in the fake database and confirms reads fail closed on digest mismatch.
 - Full cumulative CI is required after this integrity check was added.
-
-
-### P31–P35 cumulative GitHub Actions verification — 2026-12-29
-
-- P31 cryptographic verification passed full CI in [run #52582762601](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52582762601).
-- P32–P34 cumulative governance stack passed both quality and PostgreSQL integration jobs in [run #52585671761](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52585671761).
-- The complete P31–P35 stack, including the final P32 snapshot-digest read verification and P35 lint correction, passed lint, TypeScript typecheck, unit tests, production build, and PostgreSQL integration in [run #52586641102](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52586641102).
-- P31–P35 implementation PRs [#39](https://github.com/yourgeekbro/Helixis-AI/pull/39), [#40](https://github.com/yourgeekbro/Helixis-AI/pull/40), [#41](https://github.com/yourgeekbro/Helixis-AI/pull/41), [#42](https://github.com/yourgeekbro/Helixis-AI/pull/42), and [#43](https://github.com/yourgeekbro/Helixis-AI/pull/43) remain open and unmerged for review. Validation-only draft PR [#44](https://github.com/yourgeekbro/Helixis-AI/pull/44) targets main and is also unmerged.
-- Vercel continues to report the account/team build-rate limit on the latest commit. This is separate from GitHub Actions; no successful deployment is claimed.
-- These milestones add governance contracts and persistence only. They do not enable a live clinical endpoint, patient-data integration, EHR/HIS access, chart writes, or autonomous clinical decisions. Institutional authorization, identity/trust infrastructure, operational ownership, and deployment approval remain prerequisites.
