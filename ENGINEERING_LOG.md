@@ -384,3 +384,20 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 2. Extend orchestration to audit post-membership denials without trusting caller tenant selectors, and define the institution-owned security audit path for unauthenticated/pre-membership failures.
 3. Add list-route pagination orchestration and response envelopes only after durable audit semantics are complete.
 4. Keep all actual route registration and clinical data access blocked until institutional authorization and infrastructure gates are met.
+
+
+### 2026-12-29 — P21 post-membership denial audit orchestration
+
+**Changes on `feat/audit-denial-orchestration`**
+- Extended `ClaimProofReadService` denial results with a private audit context only after an active tenant membership has been authoritatively matched to the verified issuer, subject, and tenant.
+- Capability and subject-access denials now carry only the resolved tenant ID and verified actor issuer/subject for internal audit use.
+- `ClaimProofRouteOrchestrator` durably appends a metadata-only `DENIED` event before returning the same generic 404 response. It never records the requested subject reference, proof ID, query string, or clinical content.
+- Pre-membership and invalid-identity denials remain without tenant audit context; request-supplied tenant selectors are never treated as trusted tenant scope.
+- Added unit tests for capability/subject denial audit, no audit for pre-membership denial, audit persistence failure, and no sensitive selector leakage. Extended PostgreSQL integration coverage to persist and read a synthetic denial event.
+
+**Outstanding institutional boundary**
+- A separate pre-membership security audit sink is not implemented: its provider, trust boundary, data minimization, retention, access, and monitoring must be selected by the institution. No tenant-scoped audit write is attempted for missing/invalid membership.
+- No route is registered. No live clinical data, EHR/HIS integration, chart writes, or autonomous clinical decisions.
+
+**Validation**
+- P21 full GitHub Actions quality and PostgreSQL integration runs are pending.
