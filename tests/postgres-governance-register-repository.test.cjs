@@ -80,3 +80,13 @@ test("read APIs are tenant-scoped and pagination is bounded", async () => {
   await assert.rejects(() => repository.list({ tenantId: "tenant-a", registerId: "register-a", limit: 101 }), /between 1 and 100/);
   assert.equal((await repository.list({ tenantId: "tenant-a", registerId: "register-a" })).length, 1);
 });
+
+
+test("read rejects a stored register snapshot whose content no longer matches its digest", async () => {
+  const fake = fakeDatabase();
+  const repository = new PostgresGovernanceRegisterRepository(fake.database);
+  await repository.append(base);
+  fake.records[0].register_snapshot.decision = "INSTITUTIONALLY_APPROVED";
+  await assert.rejects(() => repository.get({ tenantId: "tenant-a", registerId: "register-a", version: 1 }),
+    /snapshot digest mismatch/);
+});
