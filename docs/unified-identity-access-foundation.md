@@ -1,4 +1,4 @@
-# Unified identity, organization and product access foundation (P47–P56)
+# Unified identity, organization and product access foundation (P47–P57)
 
 ## Product rule
 A person has one identity-provider subject. Organizations (tenants), facilities, memberships, roles and permissions are separate records. A person may join several organizations using the same identity. Registration does not create a membership, and membership does not imply access to every facility or product area.
@@ -73,3 +73,12 @@ Until these gates pass, the account screens are intentionally non-submitting and
 - Existing access resolvers can now use the PostgreSQL membership and role repositories. Integration and clinical permissions remain distinct.
 - Migration 0009 and the least-privilege runtime grants are CI-tested only; they are not applied to a deployed database. Organization admin APIs/UI, invitation email delivery, membership suspension/offboarding routes, production IdP configuration and product data routes remain unimplemented.
 - No clinical API, patient data, EHR/HIS integration, chart write or autonomous clinical decision capability is enabled.
+
+
+## P57 — Organization administration and offboarding
+
+- Added server-side API handlers for invitation creation/acceptance/revocation, membership listing and suspension/revocation, and access-event reads.
+- Mutations require the current authenticated session, current active tenant membership, the relevant organization permission, exact Origin validation and same-site fetch checks.
+- Membership offboarding denies self-change and owner changes, atomically revokes the person's sessions, and automatically revokes their pending invitations.
+- Added an append-only, tenant-RLS access event table for invitation and membership lifecycle events. The event stream is database append-only, not a cryptographically signed ledger.
+- Migration 0010 and its column-level runtime grants are CI-tested only, not applied to a deployed database. Invitation email delivery and administrator UI remain unimplemented.

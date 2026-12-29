@@ -1204,3 +1204,16 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - Added docs/postgres-tenant-authorization.md and updated the unified identity access foundation documentation.
 - P56 implementation complete and CI-validated in [run #52612442310](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52612442310): lint, TypeScript typecheck, all unit tests, production build and PostgreSQL repository integration all passed. The integration suite used a non-owner, non-superuser, NOBYPASSRLS runtime role with the documented grants. The migration and grants have not been applied to a deployed database. Organization admin APIs/UI, invitation email delivery/revocation, membership suspension/offboarding and membership audit events remain unimplemented.
 - No production identity provider, clinical API, patient data, live EHR/HIS connection, chart write or autonomous clinical decision capability is enabled.
+
+
+## P57 — Organization access lifecycle and administration APIs — 2026-12-30
+- Added migration 0010 for tenant-RLS access lifecycle events with forced row-level security, immutable update/delete trigger and SELECT/INSERT-only audit grants.
+- Extended the PostgreSQL authorization repository with membership listing, invitation revocation, membership suspension/revocation and access-event listing.
+- Invitation creation and acceptance now append lifecycle audit events. Invitation acceptance remains one-time and email-bound.
+- Membership suspension/revocation re-resolves the actor's current membership and organization.members.manage permission inside the database transaction, blocks self-change and owner changes, changes the membership state, revokes active web sessions and revokes invitations issued by the offboarded identity in the same transaction.
+- Added protected API handlers for invitation creation (returns a bearer token once; mail delivery is not configured), invitation acceptance, invitation revocation, membership listing and membership status changes, plus organization access-event reads.
+- Mutating routes require exact Origin match to configured application origin, same-site fetch, JSON schema/size checks where applicable, server-resolved session, tenant membership and permission revalidation.
+- Added PostgreSQL integration assertions for organization-admin delegation, pending invitation invalidation on offboarding, one-time revocation, session revocation, owner/self protection, permission denial, access event history and restricted column/table privileges.
+- Added docs/organization-access-lifecycle.md and updated the identity and PostgreSQL authorization design records.
+- P57 implementation committed to feat/organization-access-lifecycle; CI validation pending. Migration 0010 and grants are not applied to deployed infrastructure.
+- No institutional IdP activation, patient-data route, live EHR/HIS access, chart write, clinical recommendation or autonomous clinical decision capability is enabled.

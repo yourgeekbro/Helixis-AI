@@ -18,10 +18,11 @@ test("PostgreSQL tenant authorization enforces RLS, granular roles, facility sco
   const password = randomBytes(24).toString("hex");
   let appPool;
   const tables = [
-    "helixis_invitation_facilities", "helixis_invitation_roles",
+    "helixis_organization_access_events", "helixis_invitation_facilities", "helixis_invitation_roles",
     "helixis_organization_invitations", "helixis_membership_facilities",
     "helixis_membership_roles", "helixis_organization_memberships",
     "helixis_organization_roles", "helixis_organization_facilities", "helixis_organizations",
+    "helixis_oidc_authorization_transactions", "helixis_web_sessions",
   ].join(",");
   async function transaction(pool, work) {
     const connection = await pool.connect();
@@ -43,7 +44,9 @@ test("PostgreSQL tenant authorization enforces RLS, granular roles, facility sco
     }
   }
   try {
+    await admin.query(fs.readFileSync("db/migrations/0008_oidc_sessions.sql", "utf8"));
     await admin.query(fs.readFileSync("db/migrations/0009_tenant_authorization.sql", "utf8"));
+    await admin.query(fs.readFileSync("db/migrations/0010_organization_access_lifecycle.sql", "utf8"));
     await admin.query("CREATE ROLE " + role + " LOGIN PASSWORD '" + password +
       "' NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS");
     await admin.query("GRANT USAGE ON SCHEMA public TO " + role);
@@ -53,6 +56,11 @@ test("PostgreSQL tenant authorization enforces RLS, granular roles, facility sco
       "helixis_organization_invitations,helixis_invitation_roles,helixis_invitation_facilities TO " + role);
     await admin.query("GRANT UPDATE (status,accepted_at,accepted_issuer,accepted_subject) " +
       "ON helixis_organization_invitations TO " + role);
+    await admin.query("GRANT UPDATE (status,updated_at) ON helixis_organization_memberships TO " + role);
+    await admin.query("GRANT UPDATE (status) ON helixis_organization_invitations TO " + role);
+    await admin.query("GRANT SELECT,INSERT ON helixis_organization_access_events TO " + role);
+    await admin.query("GRANT SELECT,INSERT ON helixis_web_sessions TO " + role);
+    await admin.query("GRANT UPDATE (revoked_at) ON helixis_web_sessions TO " + role);
 
     const appUrl = new URL(databaseUrl);
     appUrl.username = role;
@@ -102,6 +110,52 @@ test("PostgreSQL tenant authorization enforces RLS, granular roles, facility sco
     const ownerWithFacilities = await resolveOrganizationAccess(owner, "tenant-one", undefined, repository, repository);
     assert.deepEqual([...ownerWithFacilities.context.facilityIds].sort(), ["facility-one","facility-two"]);
     assert.equal(ownerWithFacilities.context.membership.membershipId, ownerMembershipId);
+
+    const adminInvite = await createOrganizationInvitation({
+      invitationId: "invite-org-admin-1", email: "org-admin@example.test",
+      roleIds: ["organization-admin"], facilityIds: ["facility-one"],
+      expiresAt: new Date(Date.now() + 15 * 60 * 1000).toISOString(),
+    }, ownerWithFacilities.context, repository, now);
+    const organizationAdmin = {
+      issuer: "https://identity.example.test", subject: "org-admin-1",
+      displayName: "Synthetic Organization Admin", email: "org-admin@example.test", emailVerified: true,
+      authenticatedAt: new Date(Date.now() - 30000).toISOString(), expiresAt: expires,
+    };
+    const acceptedAdmin = await acceptOrganizationInvitation({
+      tenantId: "tenant-one", token: adminInvite.token, acceptedAt: new Date().toISOString(),
+    }, organizationAdmin, repository);
+    const adminAccess = await resolveOrganizationAccess(
+      organizationAdmin, "tenant-one", "facility-one", repository, repository,
+    );
+    assert.equal(adminAccess.ok, true);
+    const inviteCreatedByAdmin = await createOrganizationInvitation({
+      invitationId: "invite-created-by-admin", email: "new-clinician@example.test",
+      roleIds: ["clinician"], facilityIds: ["facility-one"],
+      expiresAt: new Date(Date.now() + 15 * 60 * 1000).toISOString(),
+    }, adminAccess.context, repository, new Date().toISOString());
+    assert.equal(await repository.changeMembershipStatus({
+      tenantId: "tenant-one", actorMembershipId: ownerMembershipId,
+      actorIssuer: owner.issuer, actorSubject: owner.subject,
+      targetMembershipId: acceptedAdmin.membershipId, action: "SUSPEND",
+    }), "UPDATED");
+    const offboardedInvitation = await admin.query(
+      "SELECT status FROM helixis_organization_invitations " +
+      "WHERE tenant_id='tenant-one' AND invitation_id='invite-created-by-admin'",
+    );
+    assert.equal(offboardedInvitation.rows[0].status, "REVOKED");
+    assert.equal((await resolveOrganizationAccess(
+      organizationAdmin, "tenant-one", undefined, repository, repository,
+    )).ok, false);
+    await assert.rejects(
+      () => acceptOrganizationInvitation({
+        tenantId: "tenant-one", token: inviteCreatedByAdmin.token, acceptedAt: new Date().toISOString(),
+      }, {
+        issuer: "https://identity.example.test", subject: "replacement-user",
+        displayName: "Synthetic Replacement", email: "new-clinician@example.test", emailVerified: true,
+        authenticatedAt: new Date(Date.now() - 30000).toISOString(), expiresAt: expires,
+      }, repository),
+      (error) => error.code === "ALREADY_USED",
+    );
 
     const invitation = await createOrganizationInvitation({
       invitationId: "invite-clinician-1", email: "Clinician@Example.test",
@@ -220,10 +274,137 @@ test("PostgreSQL tenant authorization enforces RLS, granular roles, facility sco
       );
     });
     assert.deepEqual(crossTenantMembership.rows, []);
+    const revokeInvite = await createOrganizationInvitation({
+      invitationId: "invite-revoke-1", email: "revoke@example.test",
+      roleIds: ["clinician"], facilityIds: ["facility-one"],
+      expiresAt: new Date(Date.now() + 15 * 60 * 1000).toISOString(),
+    }, ownerWithFacilities.context, repository, new Date().toISOString());
+    assert.equal(await repository.revokeInvitation({
+      tenantId: "tenant-one", actorMembershipId: ownerMembershipId,
+      actorIssuer: owner.issuer, actorSubject: owner.subject, invitationId: revokeInvite.invitation.invitationId,
+    }), "REVOKED");
+    assert.equal(await repository.revokeInvitation({
+      tenantId: "tenant-one", actorMembershipId: ownerMembershipId,
+      actorIssuer: owner.issuer, actorSubject: owner.subject, invitationId: revokeInvite.invitation.invitationId,
+    }), "ALREADY_USED");
+    await assert.rejects(
+      () => acceptOrganizationInvitation({
+        tenantId: "tenant-one", token: revokeInvite.token, acceptedAt: new Date().toISOString(),
+      }, { ...clinician, subject: "clinician-pending-2", email: "revoke@example.test" }, repository),
+      (error) => error.code === "ALREADY_USED",
+    );
+
+    const { randomUUID, createHash: hash } = require("node:crypto");
+    const sessionExpires = new Date(Date.now() + 30 * 60 * 1000);
+    const tokenExpires = new Date(Date.now() + 60 * 60 * 1000);
+    const insertSyntheticSession = async (identity) => {
+      const sessionRef = randomUUID();
+      const digest = hash("synthetic-session-" + identity.subject, "utf8").digest("hex");
+      const issuedAt = new Date().toISOString();
+      await admin.query(
+        "INSERT INTO helixis_web_sessions " +
+        "(session_ref,session_token_digest,issuer,subject,display_name,email_verified,authenticated_at," +
+        "token_expires_at,issued_at,expires_at,last_authenticated_at) " +
+        "VALUES ($1,$2,$3,$4,$5,TRUE,$6,$7,$8,$9,$8)",
+        [sessionRef, digest, identity.issuer, identity.subject, identity.displayName,
+          identity.authenticatedAt, tokenExpires.toISOString(), issuedAt, sessionExpires.toISOString()],
+      );
+      return sessionRef;
+    };
+    await insertSyntheticSession(clinician);
+    const suspended = await repository.changeMembershipStatus({
+      tenantId: "tenant-one", actorMembershipId: ownerMembershipId,
+      actorIssuer: owner.issuer, actorSubject: owner.subject,
+      targetMembershipId: accepted.membershipId, action: "SUSPEND",
+    });
+    assert.equal(suspended, "UPDATED");
+    assert.equal((await repository.findMembership({
+      issuer: clinician.issuer, subject: clinician.subject, tenantId: "tenant-one",
+    })).membership.status, "SUSPENDED");
+    const revokedClinicianSession = await admin.query(
+      "SELECT revoked_at FROM helixis_web_sessions WHERE issuer=$1 AND subject=$2",
+      [clinician.issuer, clinician.subject],
+    );
+    assert.ok(revokedClinicianSession.rows[0].revoked_at);
+    assert.equal(await repository.changeMembershipStatus({
+      tenantId: "tenant-one", actorMembershipId: ownerMembershipId,
+      actorIssuer: owner.issuer, actorSubject: owner.subject,
+      targetMembershipId: accepted.membershipId, action: "REVOKE",
+    }), "ALREADY_INACTIVE");
+    assert.equal(await repository.changeMembershipStatus({
+      tenantId: "tenant-one", actorMembershipId: ownerMembershipId,
+      actorIssuer: owner.issuer, actorSubject: owner.subject,
+      targetMembershipId: ownerMembershipId, action: "REVOKE",
+    }), "SELF_CHANGE_DENIED");
+    const protectedOwnerId = randomUUID();
+    await admin.query(
+      "INSERT INTO helixis_organization_memberships " +
+      "(tenant_id,membership_id,issuer,subject,status,joined_at,created_at,updated_at) " +
+      "VALUES ('tenant-one',$1,'https://identity.example.test','co-owner','ACTIVE',now(),now(),now())",
+      [protectedOwnerId],
+    );
+    await admin.query(
+      "INSERT INTO helixis_membership_roles (tenant_id,membership_id,role_id) VALUES ('tenant-one',$1,'role-owner')",
+      [protectedOwnerId],
+    );
+    assert.equal(await repository.changeMembershipStatus({
+      tenantId: "tenant-one", actorMembershipId: ownerMembershipId,
+      actorIssuer: owner.issuer, actorSubject: owner.subject,
+      targetMembershipId: protectedOwnerId, action: "REVOKE",
+    }), "OWNER_CHANGE_DENIED");
+    assert.equal(await repository.changeMembershipStatus({
+      tenantId: "tenant-one", actorMembershipId: integrationOk.access.membership.membershipId,
+      actorIssuer: integrator.issuer, actorSubject: integrator.subject,
+      targetMembershipId: accepted.membershipId, action: "REVOKE",
+    }), "PERMISSION_DENIED");
+
+    const revokeSessionTarget = await insertSyntheticSession(integrator);
+    assert.ok(revokeSessionTarget);
+    assert.equal(await repository.changeMembershipStatus({
+      tenantId: "tenant-one", actorMembershipId: ownerMembershipId,
+      actorIssuer: owner.issuer, actorSubject: owner.subject,
+      targetMembershipId: integrationOk.access.membership.membershipId, action: "REVOKE",
+    }), "UPDATED");
+    const revokedIntegratorSession = await admin.query(
+      "SELECT revoked_at FROM helixis_web_sessions WHERE issuer=$1 AND subject=$2",
+      [integrator.issuer, integrator.subject],
+    );
+    assert.ok(revokedIntegratorSession.rows[0].revoked_at);
+    const listedMembers = await repository.listMemberships({ tenantId: "tenant-one", limit: 100 });
+    assert.ok(listedMembers.some((member) => member.membershipId === ownerMembershipId && member.status === "ACTIVE"));
+    assert.ok(listedMembers.some((member) => member.membershipId === accepted.membershipId && member.status === "SUSPENDED"));
+    assert.ok(listedMembers.some((member) => member.membershipId === integrationOk.access.membership.membershipId && member.status === "REVOKED"));
+
+    const firstEventPage = await repository.listAccessEvents({ tenantId: "tenant-one", limit: 2 });
+    assert.equal(firstEventPage.length, 2);
+    const secondEventPage = await repository.listAccessEvents({
+      tenantId: "tenant-one", limit: 2,
+      before: { occurredAt: firstEventPage[1].occurredAt, eventId: firstEventPage[1].eventId },
+    });
+    assert.ok(secondEventPage.every((event) =>
+      !firstEventPage.some((previous) => previous.eventId === event.eventId)));
+
+    const accessEvents = await repository.listAccessEvents({ tenantId: "tenant-one", limit: 100 });
+    const eventTypes = accessEvents.map((event) => event.eventType);
+    assert.ok(eventTypes.includes("INVITATION_CREATED"));
+    assert.ok(eventTypes.includes("INVITATION_ACCEPTED"));
+    assert.ok(eventTypes.includes("INVITATION_REVOKED"));
+    assert.ok(eventTypes.includes("MEMBERSHIP_SUSPENDED"));
+    assert.ok(eventTypes.includes("MEMBERSHIP_REVOKED"));
+    assert.ok(accessEvents.every((event) => event.actorIssuer && event.actorSubject && event.occurredAt));
+
     const noOwnerGrant = await appPool.query(
-      "SELECT has_table_privilege(current_user,'helixis_organization_memberships','UPDATE') AS can_update_memberships",
+      "SELECT has_table_privilege(current_user,'helixis_organization_memberships','UPDATE') AS can_update_memberships," +
+      "has_column_privilege(current_user,'helixis_organization_memberships','status','UPDATE') AS can_update_membership_status," +
+      "has_table_privilege(current_user,'helixis_organization_access_events','DELETE') AS can_delete_audit",
     );
     assert.equal(noOwnerGrant.rows[0].can_update_memberships, false);
+    assert.equal(noOwnerGrant.rows[0].can_update_membership_status, true);
+    assert.equal(noOwnerGrant.rows[0].can_delete_audit, false);
+    await assert.rejects(
+      () => appPool.query("UPDATE helixis_organization_access_events SET event_type='MEMBERSHIP_REVOKED'"),
+      (error) => error.code === "42501" || error.code === "P0001",
+    );
   } finally {
     if (appPool) await appPool.end();
     await admin.query("DROP TABLE IF EXISTS " + tables + " CASCADE");
