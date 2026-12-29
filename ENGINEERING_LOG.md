@@ -664,7 +664,7 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 
 **Validation**
 - P9 GitHub Actions run [#37](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52499029064) passed both jobs: lint/typecheck/unit tests/production build and PostgreSQL repository integration.
-- P10 changes are documentation/architecture only. No local build or tests are claimed; CI for this branch is pending.
+- P10 CI run [#39](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52499552754) passed both jobs: lint/typecheck/unit tests/production build and PostgreSQL integration. No local build or tests are claimed.
 - P9 PR [#11](https://github.com/yourgeekbro/Helixis-AI/pull/11) remains open and unmerged.
 
 **Safety and privacy**
@@ -685,7 +685,7 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 **Pull request**
 - P10 branch: `docs/authentication-threat-model`, based on `feat/identity-tenant-authorization-contract`.
 - Opened [PR #12 — Authentication threat model and provider decision record](https://github.com/yourgeekbro/Helixis-AI/pull/12), targeting `feat/identity-tenant-authorization-contract`.
-- No Actions run was visible at the time of this update; verify PR checks after GitHub schedules them.
+- PR #12 CI run [#39](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52499552754) passed both jobs.
 
 
 ### 2026-12-29 — P11 vendor-neutral OIDC integration seam
@@ -717,5 +717,6 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 4. Revisit the OIDC configuration policy with institutional security, including any strictly isolated local-development exception.
 
 **Pull request**
-- P11 branch: `feat/oidc-integration-seam`, based on `docs/authentication-threat-model`.
-- PR link and CI run will be appended after creation and validation.
+- P11 branch: `feat/oidc-integration-seam`, descended from the P10 authentication design commit.
+- Opened cumulative [PR #13 — Tenant authorization and OIDC integration contracts](https://github.com/yourgeekbro/Helixis-AI/pull/13), targeting `feat/review-audit-persistence-foundation`. PR #13 remains open and unmerged.
+- GitHub Actions run for the P11 head commit has not yet appeared; verify CI and resolve any failures before treating this milestone as validated.
