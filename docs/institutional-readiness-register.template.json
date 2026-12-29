@@ -60,7 +60,8 @@
       "dueDate": null,
       "evidenceRefs": [],
       "lastVerifiedAt": null,
-      "notes": "No institutional evidence supplied; do not infer completion."
+      "notes": "No institutional evidence supplied; do not infer completion.",
+      "evidenceExpiresAt": null
     },
     {
       "gateId": "QUEUE_CAPACITY",
@@ -71,7 +72,8 @@
       "dueDate": null,
       "evidenceRefs": [],
       "lastVerifiedAt": null,
-      "notes": "No institutional evidence supplied; do not infer completion."
+      "notes": "No institutional evidence supplied; do not infer completion.",
+      "evidenceExpiresAt": null
     },
     {
       "gateId": "EVENT_LOSS_ACCOUNTING",
@@ -82,7 +84,8 @@
       "dueDate": null,
       "evidenceRefs": [],
       "lastVerifiedAt": null,
-      "notes": "No institutional evidence supplied; do not infer completion."
+      "notes": "No institutional evidence supplied; do not infer completion.",
+      "evidenceExpiresAt": null
     },
     {
       "gateId": "EXPORTER_RECOVERY",
@@ -93,7 +96,8 @@
       "dueDate": null,
       "evidenceRefs": [],
       "lastVerifiedAt": null,
-      "notes": "No institutional evidence supplied; do not infer completion."
+      "notes": "No institutional evidence supplied; do not infer completion.",
+      "evidenceExpiresAt": null
     },
     {
       "gateId": "RETENTION_AND_DELETION",
@@ -104,7 +108,8 @@
       "dueDate": null,
       "evidenceRefs": [],
       "lastVerifiedAt": null,
-      "notes": "No institutional evidence supplied; do not infer completion."
+      "notes": "No institutional evidence supplied; do not infer completion.",
+      "evidenceExpiresAt": null
     },
     {
       "gateId": "ACCESS_CONTROL",
@@ -115,7 +120,8 @@
       "dueDate": null,
       "evidenceRefs": [],
       "lastVerifiedAt": null,
-      "notes": "No institutional evidence supplied; do not infer completion."
+      "notes": "No institutional evidence supplied; do not infer completion.",
+      "evidenceExpiresAt": null
     },
     {
       "gateId": "TRANSPORT_AND_STORAGE",
@@ -126,7 +132,8 @@
       "dueDate": null,
       "evidenceRefs": [],
       "lastVerifiedAt": null,
-      "notes": "No institutional evidence supplied; do not infer completion."
+      "notes": "No institutional evidence supplied; do not infer completion.",
+      "evidenceExpiresAt": null
     },
     {
       "gateId": "CLINICAL_AUDIT_DEPENDENCY",
@@ -137,7 +144,8 @@
       "dueDate": null,
       "evidenceRefs": [],
       "lastVerifiedAt": null,
-      "notes": "No institutional evidence supplied; do not infer completion."
+      "notes": "No institutional evidence supplied; do not infer completion.",
+      "evidenceExpiresAt": null
     },
     {
       "gateId": "PRE_MEMBERSHIP_AUDIT_DEPENDENCY",
@@ -148,7 +156,8 @@
       "dueDate": null,
       "evidenceRefs": [],
       "lastVerifiedAt": null,
-      "notes": "No institutional evidence supplied; do not infer completion."
+      "notes": "No institutional evidence supplied; do not infer completion.",
+      "evidenceExpiresAt": null
     },
     {
       "gateId": "MONITORING_AND_INCIDENT_RESPONSE",
@@ -159,7 +168,8 @@
       "dueDate": null,
       "evidenceRefs": [],
       "lastVerifiedAt": null,
-      "notes": "No institutional evidence supplied; do not infer completion."
+      "notes": "No institutional evidence supplied; do not infer completion.",
+      "evidenceExpiresAt": null
     },
     {
       "gateId": "RESILIENCE_AND_RECOVERY",
@@ -170,7 +180,8 @@
       "dueDate": null,
       "evidenceRefs": [],
       "lastVerifiedAt": null,
-      "notes": "No institutional evidence supplied; do not infer completion."
+      "notes": "No institutional evidence supplied; do not infer completion.",
+      "evidenceExpiresAt": null
     },
     {
       "gateId": "IDENTITY_PROVIDER",
@@ -181,7 +192,8 @@
       "dueDate": null,
       "evidenceRefs": [],
       "lastVerifiedAt": null,
-      "notes": "No institutional evidence supplied; do not infer completion."
+      "notes": "No institutional evidence supplied; do not infer completion.",
+      "evidenceExpiresAt": null
     },
     {
       "gateId": "TENANT_MEMBERSHIP",
@@ -192,7 +204,8 @@
       "dueDate": null,
       "evidenceRefs": [],
       "lastVerifiedAt": null,
-      "notes": "No institutional evidence supplied; do not infer completion."
+      "notes": "No institutional evidence supplied; do not infer completion.",
+      "evidenceExpiresAt": null
     },
     {
       "gateId": "SUBJECT_ACCESS",
@@ -203,7 +216,8 @@
       "dueDate": null,
       "evidenceRefs": [],
       "lastVerifiedAt": null,
-      "notes": "No institutional evidence supplied; do not infer completion."
+      "notes": "No institutional evidence supplied; do not infer completion.",
+      "evidenceExpiresAt": null
     },
     {
       "gateId": "DEPLOYMENT_EVIDENCE",
@@ -214,7 +228,8 @@
       "dueDate": null,
       "evidenceRefs": [],
       "lastVerifiedAt": null,
-      "notes": "No institutional evidence supplied; do not infer completion."
+      "notes": "No institutional evidence supplied; do not infer completion.",
+      "evidenceExpiresAt": null
     },
     {
       "gateId": "INSTITUTIONAL_AUTHORIZATION",
@@ -225,7 +240,8 @@
       "dueDate": null,
       "evidenceRefs": [],
       "lastVerifiedAt": null,
-      "notes": "No institutional evidence supplied; do not infer completion."
+      "notes": "No institutional evidence supplied; do not infer completion.",
+      "evidenceExpiresAt": null
     }
   ],
   "openRisks": [
