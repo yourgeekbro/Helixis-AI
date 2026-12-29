@@ -690,3 +690,10 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - Added `docs/versioned-governance-register-persistence.md` with deployment and trust limitations.
 - This is not a production register service: no pool, secrets, migration runner, route, schema-authenticating pipeline, backup/retention/export, or institution trust store. No clinical data, EHR/HIS integration, chart writes, or clinical endpoint.
 - P32 CI validation pending.
+
+
+### P31 cryptographic verifier CI correction — 2026-12-29
+
+- Initial P31 quality job passed lint and TypeScript typecheck, then found one test-fixture issue in the signature-tampering case. Mutating the final base64url character could produce a non-canonical encoding, correctly rejected as `SIGNATURE_ENCODING_INVALID` before cryptographic verification.
+- Corrected the adversarial fixture to mutate the first base64url character, preserving canonical encoding while changing the signed bytes. The expected outcome is now a validly encoded but cryptographically invalid signature.
+- The implementation behavior was correct; this was a test-fixture correction. A fresh full CI run is required before P31 is marked validated.
