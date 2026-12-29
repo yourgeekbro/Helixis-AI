@@ -27,6 +27,7 @@ export interface ReviewDecisionRepository {
    */
   appendIfAbsent(input: {
     tenantId: string;
+    medicationGroupKey: string;
     idempotencyKey: string;
     requestFingerprint: string;
     decision: ReconciliationDecision;
@@ -43,10 +44,11 @@ export type RecordReviewResult =
   | { ok: true; created: boolean; decision: ReconciliationDecision }
   | { ok: false; issues: string[] };
 
-function fingerprint(request: RecordReviewRequest): string {
+function fingerprint(request: RecordReviewRequest, actorId: string): string {
   // Stable field order; assertion references are sorted because their order
   // does not change the meaning of a review decision.
   return JSON.stringify({
+    actorId,
     medicationGroupKey: request.medicationGroupKey,
     outcome: request.outcome,
     rationale: request.rationale.trim(),
@@ -117,8 +119,9 @@ export async function recordClinicianReview(
 
   const result = await dependencies.repository.appendIfAbsent({
     tenantId: reviewer.tenantId,
+    medicationGroupKey: request.medicationGroupKey,
     idempotencyKey: request.idempotencyKey,
-    requestFingerprint: fingerprint(request),
+    requestFingerprint: fingerprint(request, reviewer.actorId),
     decision,
   });
   return { ok: true, created: result.created, decision: result.decision };
