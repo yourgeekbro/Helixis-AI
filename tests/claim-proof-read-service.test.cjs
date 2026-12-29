@@ -86,10 +86,10 @@ test("list decodes signed cursor only after the complete authorization chain", a
     principal, tenantId: "tenant-alpha", subjectRef: "opaque-subject-1", limit: 5,
     cursorToken: "signed.cursor.token-123",
   });
-  assert.deepEqual(result, { ok: true, value: [{ proofId: "proof-1" }] });
+  assert.deepEqual(result, { ok: true, value: { items: [{ proofId: "proof-1" }], nextCursor: null } });
   assert.deepEqual(ctx.calls.cursor[0], { token: "signed.cursor.token-123", scope: { tenantId: "tenant-alpha", subjectRef: "opaque-subject-1" } });
   assert.deepEqual(ctx.calls.list[0], {
-    tenantId: "tenant-alpha", subjectRef: "opaque-subject-1", limit: 5,
+    tenantId: "tenant-alpha", subjectRef: "opaque-subject-1", limit: 6,
     before: { evaluatedAt: "2026-12-29T10:00:00.000Z", proofId: "proof-older" },
   });
 });
@@ -131,7 +131,36 @@ test("list denies membership and subject access before cursor decoding or proof 
 
   const noSubject = fixture({ subjectAllowed: false });
   const subjectDenied = await noSubject.service.list({ principal, tenantId: "tenant-alpha", subjectRef: "subject", cursorToken: "signed.cursor.token-123" });
-  assert.deepEqual(subjectDenied, { ok: false, reason: "SUBJECT_ACCESS_DENIED" });
+  assert.deepEqual(subjectDenied, { ok: false, reason: "SUBJECT_ACCESS_DENIED", auditContext: { tenantId: "tenant-alpha", actor: { issuer: principal.issuer, subject: principal.subject } } });
   assert.equal(noSubject.calls.cursor.length, 0);
   assert.equal(noSubject.calls.list.length, 0);
+});
+
+test("list trims the lookahead row and returns a composite cursor only when more records exist", async () => {
+  const records = Array.from({ length: 6 }, (_, i) => ({ proofId: "proof-" + i, evaluatedAt: "2026-12-29T10:00:0" + i + ".000Z" }));
+  const ctx = fixture({ proofs: { list: records } });
+  const result = await ctx.service.list({ principal, tenantId: "tenant-alpha", subjectRef: "opaque-subject-1", limit: 5 });
+  assert.equal(result.ok, true);
+  assert.equal(result.value.items.length, 5);
+  assert.deepEqual(result.value.nextCursor, { evaluatedAt: records[4].evaluatedAt, proofId: records[4].proofId });
+  assert.equal(ctx.calls.list[0].limit, 6);
+});
+
+test("list returns no next cursor when the lookahead query has no extra record", async () => {
+  const ctx = fixture({ proofs: { list: [{ proofId: "proof-1", evaluatedAt: "2026-12-29T10:00:00.000Z" }] } });
+  const result = await ctx.service.list({ principal, tenantId: "tenant-alpha", subjectRef: "subject", limit: 5 });
+  assert.deepEqual(result.value.nextCursor, null);
+});
+
+test("invalid signed cursor is auditable only after membership and subject access are established", async () => {
+  const ctx = fixture();
+  ctx.service.dependencies.cursorCodec.decode = () => null;
+  const result = await ctx.service.list({ principal, tenantId: "tenant-alpha", subjectRef: "subject", cursorToken: "signed.cursor.token-123" });
+  assert.deepEqual(result, { ok: false, reason: "CURSOR_INVALID", auditContext: { tenantId: "tenant-alpha", actor: { issuer: principal.issuer, subject: principal.subject } } });
+});
+
+test("list capability denial includes trusted membership context for audit", async () => {
+  const ctx = fixture({ member: { ...membership, capabilities: ["clinical:medication-review:write"] } });
+  const result = await ctx.service.list({ principal, tenantId: "tenant-alpha", subjectRef: "subject" });
+  assert.deepEqual(result, { ok: false, reason: "CAPABILITY_DENIED", auditContext: { tenantId: "tenant-alpha", actor: { issuer: principal.issuer, subject: principal.subject } } });
 });
