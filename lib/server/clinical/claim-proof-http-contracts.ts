@@ -84,7 +84,7 @@ export interface ClaimProofAuditEvent {
   reason?: ClaimProofAuditReason;
 }
 
-export interface ClaimProofAuditEventInput extends Omit<ClaimProofAuditEvent, "schemaVersion" | "eventType"> {}
+export type ClaimProofAuditEventInput = Omit<ClaimProofAuditEvent, "schemaVersion" | "eventType">;
 
 /**
  * Build a metadata-only audit event. Do not add subjectRef, proofId, claim data,
