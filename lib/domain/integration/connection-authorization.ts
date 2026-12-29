@@ -3,6 +3,7 @@
  * This is independent of publisher certification and never contains credential material.
  */
 import {
+  ConnectorAuthMethod,
   ConnectorCapabilityManifest,
   PublisherCertificationRecord,
   publisherCertificationMatches,
@@ -27,7 +28,7 @@ export interface InstitutionalConnectionAuthorizationRequest {
     capabilityId: string;
     scopes: string[];
     resourceTypes: string[];
-    authMethods: string[];
+    authMethods: ConnectorAuthMethod[];
   }>;
   credentialReference: NonSecretCredentialReference;
   effectiveAt: string;
@@ -105,7 +106,8 @@ export function authorizeInstitutionalConnection(
   const declared = new Map(manifest.capabilities.map((c) => [c.capabilityId, c]));
   for (const grant of request.capabilityGrants) {
     const capability = declared.get(grant.capabilityId);
-    if (!capability || !unique(grant.scopes) || !unique(grant.resourceTypes) || !unique(grant.authMethods)) {
+    if (!capability) deny("CAPABILITY_GRANT_INVALID");
+    if (!unique(grant.scopes) || !unique(grant.resourceTypes) || !unique(grant.authMethods)) {
       deny("CAPABILITY_GRANT_INVALID");
     }
     if (!grant.scopes.every((s) => capability.scopes.includes(s)) ||
