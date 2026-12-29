@@ -40,11 +40,11 @@ test("PostgreSQL clinical evidence enforces tenant scope, references, validation
     await asTenant(appPool,"tenant-a",
       `INSERT INTO helixis_medication_assertions
        (tenant_id,subject_ref,assertion_id,source_id,medication_display,asserted_status,effective_from,recorded_at)
-       VALUES ('tenant-a','subject-a','assertion-a','source-a','Synthetic medication','ACTIVE','2026-12-01Z','2026-12-29T10:00:00Z')`);
+       VALUES ('tenant-a','subject-a','assertion-a','source-a','Synthetic medication','ACTIVE','2026-12-01T00:00:00Z','2026-12-29T10:00:00Z')`);
     await asTenant(appPool,"tenant-a",
       `INSERT INTO helixis_evidence_coverage
        (tenant_id,subject_ref,coverage_id,source_id,scope,period_start,period_end,completeness,queried_at,limitations)
-       VALUES ('tenant-a','subject-a','coverage-a','source-a','MEDICATION_HISTORY','2026-01-01Z','2026-12-29Z','PARTIAL','2026-12-29T10:00:00Z','["Older archive unavailable"]'::jsonb)`);
+       VALUES ('tenant-a','subject-a','coverage-a','source-a','MEDICATION_HISTORY','2026-01-01T00:00:00Z','2026-12-29T00:00:00Z','PARTIAL','2026-12-29T10:00:00Z','["Older archive unavailable"]'::jsonb)`);
 
     const visible = await asTenant(appPool,"tenant-a","SELECT assertion_id FROM helixis_medication_assertions");
     assert.deepEqual(visible.rows.map(x=>x.assertion_id),["assertion-a"]);
@@ -59,17 +59,17 @@ test("PostgreSQL clinical evidence enforces tenant scope, references, validation
     await assert.rejects(() => asTenant(appPool,"tenant-a",
       `INSERT INTO helixis_medication_assertions
        (tenant_id,subject_ref,assertion_id,source_id,medication_display,asserted_status,effective_from,recorded_at)
-       VALUES ('tenant-a','subject-b','wrong-subject','source-a','Synthetic medication','ACTIVE','2026-12-01Z','2026-12-29T10:00:00Z')`),
+       VALUES ('tenant-a','subject-b','wrong-subject','source-a','Synthetic medication','ACTIVE','2026-12-01T00:00:00Z','2026-12-29T10:00:00Z')`),
       e=>e.code==="23503");
     await assert.rejects(() => asTenant(appPool,"tenant-a",
       `INSERT INTO helixis_medication_assertions
        (tenant_id,subject_ref,assertion_id,source_id,medication_display,asserted_status,effective_from,effective_to,recorded_at)
-       VALUES ('tenant-a','subject-a','bad-interval','source-a','Synthetic medication','ACTIVE','2026-12-02Z','2026-12-01Z','2026-12-29T10:00:00Z')`),
+       VALUES ('tenant-a','subject-a','bad-interval','source-a','Synthetic medication','ACTIVE','2026-12-02T00:00:00Z','2026-12-01T00:00:00Z','2026-12-29T10:00:00Z')`),
       e=>e.code==="23514");
     await assert.rejects(() => asTenant(appPool,"tenant-a",
       `INSERT INTO helixis_evidence_coverage
        (tenant_id,subject_ref,coverage_id,source_id,scope,period_start,period_end,completeness,queried_at,limitations)
-       VALUES ('tenant-a','subject-a','bad-coverage','source-a','MEDICATION_HISTORY','2026-01-01Z','2026-12-29Z','PARTIAL','2026-12-29T10:00:00Z','[]'::jsonb)`),
+       VALUES ('tenant-a','subject-a','bad-coverage','source-a','MEDICATION_HISTORY','2026-01-01T00:00:00Z','2026-12-29T00:00:00Z','PARTIAL','2026-12-29T10:00:00Z','[]'::jsonb)`),
       e=>e.code==="23514");
 
     await assert.rejects(()=>appPool.query("UPDATE helixis_medication_assertions SET asserted_status='STOPPED'"),e=>e.code==="42501");
