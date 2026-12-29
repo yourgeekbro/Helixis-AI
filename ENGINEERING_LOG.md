@@ -368,8 +368,13 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - Durable PostgreSQL commit is not an external SIEM/WORM/backup/retention guarantee. Institutional policy and operational ownership are required.
 - Synthetic test events only; no live patient data, EHR/HIS integration, chart writes, or autonomous clinical decisions.
 
+**Initial CI failure and correction**
+- Run [#81](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52552777225): lint, typecheck, unit tests, and production build passed. PostgreSQL integration failed while applying migration 0004 with SQLSTATE 22P02 (`invalid input syntax for type json`), before the new audit persistence assertions ran.
+- Replaced the JSONB subtraction-based unknown-key check in the migration with explicit JSON object-shape cardinality and actor-field checks. The repository independently validates the exact allowed top-level and actor keys before persistence.
+- This is a migration/test correction only; the rerun is required before claiming PostgreSQL validation.
+
 **Validation**
-- P20 CI is pending. Do not treat the new migration, repository, integration test, or orchestrator as validated until the complete GitHub Actions quality and PostgreSQL jobs pass.
+- Corrected P20 CI is pending. Do not treat the new migration, repository, integration test, or orchestrator as validated until the complete GitHub Actions quality and PostgreSQL jobs pass.
 
 **Next**
 1. Run and fix P20 full CI.
