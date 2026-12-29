@@ -697,3 +697,14 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - Initial P31 quality job passed lint and TypeScript typecheck, then found one test-fixture issue in the signature-tampering case. Mutating the final base64url character could produce a non-canonical encoding, correctly rejected as `SIGNATURE_ENCODING_INVALID` before cryptographic verification.
 - Corrected the adversarial fixture to mutate the first base64url character, preserving canonical encoding while changing the signed bytes. The expected outcome is now a validly encoded but cryptographically invalid signature.
 - The implementation behavior was correct; this was a test-fixture correction. A fresh full CI run is required before P31 is marked validated.
+
+
+### P33 — Signed governance approval lifecycle
+
+- Extended the P31 signature purpose allow-list with `APPROVAL_LIFECYCLE_EVENT`.
+- Added a signed approval lifecycle reducer and recording service for REQUESTED, APPROVED, REVOKED, and SUPERSEDED events; EXPIRED is derived from trusted current time rather than a mutable status update.
+- REQUESTED requires SERVICE_OWNER signature; APPROVED requires a signer authorized for the target role; REVOKED and SUPERSEDED require INSTITUTIONAL_AUTHORITY signature and a bounded reason. Supersession must point to a later immutable register version.
+- Added migration `0006_governance_approval_events.sql`, FK to P32 immutable register versions, sequence uniqueness, idempotency, signature/verification metadata, forced tenant RLS, and append-only enforcement.
+- Added driver-neutral PostgreSQL event repository, lifecycle tests, PostgreSQL RLS/immutability integration test, and docs.
+- P33 uses P31 cryptographic verification before event append. Trust provisioning, identity authentication, notification, UI, and institutional policy remain external dependencies.
+- No live clinical endpoint, patient data, EHR/HIS integration, chart writes, or autonomous clinical decisions. P33 CI pending.
