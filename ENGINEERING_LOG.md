@@ -735,3 +735,23 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 1. Obtain a named pilot institution and accountable institutional IAM, infrastructure, database, security, privacy, records-management and clinical-governance owners.
 2. Close the identity-provider, tenant/membership, hosting/region, database, KMS/HSM, audit archive, retention and SLO/RTO/RPO decisions in a superseding ADR/evidence register.
 3. Only then begin P37 discovery/ADR closure and institution-approved non-production integration. Keep the clinical endpoint disabled until every release gate is evidenced and formally approved.
+
+
+### P36 CI confirmation and competitive strategy alignment — 2026-12-29
+
+**P36 validation**
+- Full GitHub Actions run [#52588440807](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52588440807) passed both required jobs: lint/typecheck/unit tests/production build and PostgreSQL repository integration.
+- P36 PR [#45](https://github.com/yourgeekbro/Helixis-AI/pull/45) remains open and unmerged. No merge was performed by the assistant.
+- Vercel remains separately blocked by the account/team 24-hour deployment-rate limit; no successful deployment is claimed.
+
+**Competitive strategy update (user-provided research)**
+- Added `docs/competitive-positioning-and-evaluation-plan.md` to translate the supplied competitive deep dive into engineering priorities and measurable product hypotheses.
+- Reaffirmed that generic chart summarization, patient graphs, FHIR connectivity, timelines, provenance and citations are not defensible differentiation by themselves.
+- Prioritized measurable Clinical State Reconciliation, narrative-to-structured assertion extraction with preserved uncertainty, specialty-aware context under clinician-defined rules, and consultant encounter preparation.
+- Added a clinician-adjudicated evaluation plan covering correctness, completeness, evidence traceability, temporal correctness, conflict detection, specialty relevance, review efficiency, safety-critical omissions and operational feasibility.
+- Competitive product capabilities and adoption figures are recorded as claims from the supplied research, not independently verified facts or proof of Helixis superiority.
+
+**Implementation boundary**
+- Existing implementation remains a synthetic-data medication reconciliation and evidence-proof foundation. Narrative extraction, specialty relevance, heterogeneous ingestion and cross-institution context are not represented as implemented capabilities.
+- P37 should begin with a bounded, non-clinical-data design/contract milestone for narrative clinical assertions and temporal reconciliation, with deterministic proof requirements and adversarial tests. Real clinical source processing requires institutional authorization and infrastructure first.
+- No live patient data, EHR/HIS connection, clinical endpoint, chart writes, autonomous clinical decisions or deployment is authorized by this strategy update.
