@@ -12,42 +12,48 @@
       "status": "NOT_REQUESTED",
       "approverRef": null,
       "approvedAt": null,
-      "scope": ""
+      "scope": "",
+      "approvalExpiresAt": null
     },
     {
       "role": "SECURITY",
       "status": "NOT_REQUESTED",
       "approverRef": null,
       "approvedAt": null,
-      "scope": ""
+      "scope": "",
+      "approvalExpiresAt": null
     },
     {
       "role": "PRIVACY",
       "status": "NOT_REQUESTED",
       "approverRef": null,
       "approvedAt": null,
-      "scope": ""
+      "scope": "",
+      "approvalExpiresAt": null
     },
     {
       "role": "CLINICAL_GOVERNANCE",
       "status": "NOT_REQUESTED",
       "approverRef": null,
       "approvedAt": null,
-      "scope": ""
+      "scope": "",
+      "approvalExpiresAt": null
     },
     {
       "role": "INFRASTRUCTURE",
       "status": "NOT_REQUESTED",
       "approverRef": null,
       "approvedAt": null,
-      "scope": ""
+      "scope": "",
+      "approvalExpiresAt": null
     },
     {
       "role": "INSTITUTIONAL_AUTHORITY",
       "status": "NOT_REQUESTED",
       "approverRef": null,
       "approvedAt": null,
-      "scope": ""
+      "scope": "",
+      "approvalExpiresAt": null
     }
   ],
   "gates": [
