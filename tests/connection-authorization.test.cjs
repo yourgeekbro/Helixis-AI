@@ -55,7 +55,7 @@ test("denies cross-tenant, organization and facility scope", () => {
 test("denies absent, expired, revoked or mismatched publisher certification", () => {
   denied(() => authorizeInstitutionalConnection(manifest, { ...certification, status: "REVOKED" }, request(), actor(), now), "PUBLISHER_CERTIFICATION_REQUIRED");
   denied(() => authorizeInstitutionalConnection(manifest, { ...certification, expiresAt: now }, request(), actor(), now), "PUBLISHER_CERTIFICATION_REQUIRED");
-  denied(() => authorizeInstitutionalConnection(manifest, certification, request({ connectorVersion: "2.0.0" }), actor(), now), "PUBLISHER_CERTIFICATION_REQUIRED");
+  denied(() => authorizeInstitutionalConnection(manifest, certification, request({ connectorVersion: "2.0.0" }), actor(), now), "CONNECTOR_IDENTITY_MISMATCH");
 });
 test("cannot authorize a capability or scope not declared and certified", () => {
   denied(() => authorizeInstitutionalConnection(manifest, certification,
