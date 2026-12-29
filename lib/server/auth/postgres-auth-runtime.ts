@@ -1,6 +1,9 @@
 import { Pool } from "pg";
 import { loadOidcRuntimeConfiguration } from "./oidc-runtime-config";
-import { Aes256GcmTransactionProtector, PostgresAuthRepository } from "./postgres-auth-repository";
+import {
+  Aes256GcmTransactionProtector, PostgresAuthRepository,
+  type AuthTransactionalDatabase,
+} from "./postgres-auth-repository";
 
 let pool: Pool | undefined;
 
@@ -21,14 +24,15 @@ function getPool(connectionString: string): Pool {
   return pool;
 }
 
-/** The same provider-neutral OIDC settings are used by start/callback routes and protected server pages. */
+/** Provider-neutral OIDC settings; issuer/client settings are still institution supplied. */
 export function getOidcRuntime() {
   return loadOidcRuntimeConfiguration();
 }
 
-export function getPostgresAuthRepository(runtime = getOidcRuntime()): PostgresAuthRepository {
+/** Shared server-only database adapter for auth and tenant authorization repositories. */
+export function getPostgresAuthDatabase(runtime = getOidcRuntime()): AuthTransactionalDatabase {
   const poolInstance = getPool(runtime.databaseUrl);
-  const database = {
+  return {
     async query<Row = Record<string, unknown>>(sql: string, parameters: unknown[] = []) {
       const result = await poolInstance.query(sql, parameters as never[]);
       return { rows: result.rows as Row[] };
@@ -55,5 +59,11 @@ export function getPostgresAuthRepository(runtime = getOidcRuntime()): PostgresA
       }
     },
   };
-  return new PostgresAuthRepository(database, new Aes256GcmTransactionProtector(runtime.transactionEncryptionKey));
+}
+
+export function getPostgresAuthRepository(runtime = getOidcRuntime()): PostgresAuthRepository {
+  return new PostgresAuthRepository(
+    getPostgresAuthDatabase(runtime),
+    new Aes256GcmTransactionProtector(runtime.transactionEncryptionKey),
+  );
 }
