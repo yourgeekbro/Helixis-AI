@@ -346,7 +346,7 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - The statement text is generated from structured fields to avoid mismatch between prose and the expected status being proved.
 
 **Validation**
-- P3 tests are integrated into the existing Node test runner. CI will run once the stacked PR workflow filter is expanded to include this P3 base branch.
+- P3 tests are integrated into the existing Node test runner. GitHub Actions run #10 passed dependency installation, lint, typecheck, unit tests, and production build: [run #10](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52487711548).
 - No local test/build is claimed; the current execution environment cannot install dependencies or clone the repository.
 - P2 CI passed install, lint, typecheck, unit tests, and production build: [run #9](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52487146503).
 
@@ -361,10 +361,15 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - This is an engineering proof contract, not a clinically validated algorithm or certification.
 
 **Next**
-1. Add CI trigger support for PRs targeting `feat/medication-reconciliation-engine`, then run all checks.
-2. Open PR #5 targeting the P2 branch. Merge order remains PR #3, then #4, then #5.
-3. After proof contracts are reviewed, connect the reconciliation and proof results to the clinician workspace UI with explicit evidence inspection and non-authoritative state labels.
-4. Generate a package lockfile from a network-enabled environment and switch CI to `npm ci`.
+1. Review PR #5 targeting the P2 branch. Merge order remains PR #3, then #4, then #5.
+2. After proof contracts are reviewed, connect the reconciliation and proof results to the clinician workspace UI with explicit evidence inspection and non-authoritative state labels.
+3. Generate a package lockfile from a network-enabled environment and switch CI to `npm ci`.
 
 **Pull request dependency**
 - P3 is stacked on `feat/medication-reconciliation-engine` and must not merge to `main` before PR #4.
+
+**Pull request and validation**
+- Opened PR [#5 — Evidence-bound medication claim proof contracts](https://github.com/yourgeekbro/Helixis-AI/pull/5).
+- PR #5 targets `feat/medication-reconciliation-engine` and is stacked on PR #4.
+- CI run #10 passed all gates on 2026-12-29: install, lint, typecheck, unit tests, and production build. [Run #10](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52487711548).
+- No PR has been merged as part of P2/P3 work.
