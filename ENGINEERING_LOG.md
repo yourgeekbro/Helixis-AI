@@ -826,3 +826,19 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 1. Review the implementation and run both CI jobs, including process-level concurrent consume tests against PostgreSQL.
 2. Before deployment, supply and review the production KMS-backed cipher, retention/cleanup policy, and dedicated runtime database role.
 3. Keep provider-specific authentication and session work gated on institutional IdP, membership authority, MFA/assurance, and session-policy decisions.
+
+
+### 2026-12-29 — P17 CI failure analysis and test correction
+
+**CI evidence**
+- Initial P17 run [#52508733552](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52508733552): lint, typecheck, unit tests, and production build passed.
+- PostgreSQL OIDC contract cases for unknown state, one-time consumption, concurrent consumption, and expiry all passed. The additional duplicate-digest assertion failed because it attempted to re-save the same digest *after* the test had correctly consumed and deleted its row. This was a test-order defect, not a store defect.
+
+**Corrections**
+- Moved duplicate-digest rejection assertion before successful consumption, while the original row still exists.
+- Strengthened the cipher boundary to require authenticated associated data. The adapter binds ciphertext to the state digest and canonical creation/expiry timestamps; this prevents valid ciphertext or timestamp metadata from being transplanted between rows without authentication failure.
+- Updated the test-only AES-GCM adapter to authenticate the associated data and updated the persistence documentation.
+- The first PostgreSQL run therefore remains failed overall; a fresh CI run is required before claiming P17 validation.
+
+**Security note**
+- The cipher remains injected. The test-only ephemeral AES-GCM implementation is not a production key-management solution. Institutional KMS, key lifecycle, retention, and runtime-role provisioning remain deployment gates.
