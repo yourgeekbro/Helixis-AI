@@ -422,9 +422,32 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - No Next.js route is registered or exposed. No live patient data, EHR/HIS integration, chart writes, or autonomous clinical decisions.
 
 **Validation**
-- GitHub Actions validation is pending. Do not mark P23 complete until lint, typecheck, unit tests, production build, and PostgreSQL integration pass.
+- Full GitHub Actions run [#94](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52560253167) passed lint, typecheck, unit tests, production build, and PostgreSQL integration.
+- PR #31 was subsequently merged externally to `main` at `ba13edeeead61fcc0f660655b0de8ec177e7f0ac`; no merge action was taken by the assistant.
 
 **Next**
 1. Validate P23 with full CI and fix any concrete failures.
 2. After approval of an institutional security-audit provider and its operational policy, implement an adapter and explicitly integrate it into pre-membership rejection paths.
 3. Keep route registration blocked until identity, membership, subject access, audit, telemetry, deployment, and institutional authorization gates are met.
+
+
+### 2026-12-29 — P24 pre-membership audit sink conformance harness
+
+**Changes on `test/pre-membership-audit-sink-conformance`**
+- Added reusable `tests/helpers/pre-membership-security-audit-sink-contract.cjs` for institution-specific implementations of `PreMembershipSecurityAuditSink`.
+- Defined idempotency identity as the trusted server-generated pair `(eventType, requestId)`: identical retries return `ALREADY_RECORDED`; conflicting content under the same identity must fail closed without overwriting the original event.
+- Conformance checks cover first durable append, identical retry, conflicting retry, caller-event immutability, and propagation of sink failures.
+- Added a synthetic in-memory fixture to run the suite and documented backend-specific acceptance gates in `docs/pre-membership-security-audit-sink-conformance.md`.
+
+**Safety and limitations**
+- The in-memory fixture validates the reusable test harness only; it is not a durable adapter and does not prove cross-process concurrency, persistence across restarts, vendor/network durability, retention, or institutional operations.
+- No sink implementation, vendor, database migration, network call, identity provider, telemetry exporter, route integration, or live clinical endpoint.
+- No live patient data, EHR/HIS integration, chart writes, or autonomous clinical decisions.
+
+**Validation**
+- P24 full GitHub Actions validation pending.
+
+**Next**
+1. Run full CI and fix any concrete failures.
+2. Require institution-specific adapters to pass this conformance suite plus backend-level concurrency, restart, durability, retention, and access-control tests.
+3. Continue to block route registration pending institutional approval and the complete identity, membership, subject-access, audit, telemetry, and deployment gates.
