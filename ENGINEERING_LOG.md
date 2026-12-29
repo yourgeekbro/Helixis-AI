@@ -784,7 +784,7 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
   - Known point/interval times cannot use unknown precision.
   - Blank optional coding, source-version and attribution metadata is rejected.
 - Added `lib/domain/clinical/narrative-structured-reconciliation.ts`.
-- Reconciliation groups by subject, experiencer and exact concept identity (coding system/code, or exact normalized display/domain when uncoded).
+- Reconciliation groups by subject, experiencer and exact concept identity (case-sensitive coding-system identifier + code, or exact normalized display/domain when uncoded).
 - Outputs `AGREEMENT`, `CONFLICTED`, `NARRATIVE_ONLY`, `STRUCTURED_ONLY` or `INCOMPARABLE`, with deterministic reason codes and all member assertion IDs.
 - Both original input collections are returned unchanged as preserved snapshots. No source is mutated, deleted, ranked or selected as winner.
 - Unknown or non-overlapping effective times remain incomparable; they are not converted into conflict or positive agreement.
@@ -802,3 +802,5 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 
 **Next**
 - Review P38 semantics and CI results; then define explicit duplicate classification and governed terminology-mapping boundaries without weakening exact-match defaults or source preservation.
+
+- Follow-up review preserved coding-system identifiers as case-sensitive values to avoid collapsing distinct canonical identifiers. Initial PR workflow run #52590905653 was cancelled by the branch concurrency rule after a subsequent commit; a fresh complete CI run is required against the latest head.
