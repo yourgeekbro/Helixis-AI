@@ -1170,3 +1170,9 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - Run [#52608203181](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52608203181) installed dependencies, then lint failed because a literal escaped newline was present in the callback route import line. Corrected the route source to use a real line break.
 - Also removed an unused destructuring binding in the invitation safe-response mapper. The one-time bearer token remains returned once; its digest is excluded from the public invitation DTO.
 - CI rerun required.
+
+ 
+#### P55 PostgreSQL driver typecheck correction
+- Run [#52608426028](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52608426028) passed lint, then TypeScript identified the `pg` driver's generic row constraint at the adapter boundary. Kept the repository's driver-neutral generic interface and moved the cast to the two concrete `pg` query calls only.
+- Removed a redundant dynamic hash import in the callback route; the existing Node crypto import is now used for provider-error state consumption.
+- Lint passed on this run; typecheck and downstream jobs require a fresh full rerun.

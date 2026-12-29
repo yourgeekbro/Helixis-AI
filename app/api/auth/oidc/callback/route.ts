@@ -25,7 +25,6 @@ export async function GET(request: NextRequest) {
     if (incoming.searchParams.has("error")) {
       if (state) {
         const repository = getPostgresAuthRepository(configuration);
-        const { createHash } = await import("node:crypto");
         const digest = createHash("sha256").update(state, "utf8").digest("hex");
         await repository.consume(digest, new Date().toISOString());
       }

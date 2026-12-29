@@ -30,8 +30,8 @@ export function getPostgresAuthRepository(runtime = getOidcRuntime()): PostgresA
   const poolInstance = getPool(runtime.databaseUrl);
   const database = {
     async query<Row = Record<string, unknown>>(sql: string, parameters: unknown[] = []) {
-      const result = await poolInstance.query<Row>(sql, parameters);
-      return { rows: result.rows };
+      const result = await poolInstance.query(sql, parameters as never[]);
+      return { rows: result.rows as Row[] };
     },
     async transaction<T>(work: (tx: {
       query<Row = Record<string, unknown>>(sql: string, parameters?: unknown[]): Promise<{ rows: Row[] }>;
@@ -41,8 +41,8 @@ export function getPostgresAuthRepository(runtime = getOidcRuntime()): PostgresA
         await connection.query("BEGIN");
         const value = await work({
           async query<Row = Record<string, unknown>>(sql: string, parameters: unknown[] = []) {
-            const result = await connection.query<Row>(sql, parameters);
-            return { rows: result.rows };
+            const result = await connection.query(sql, parameters as never[]);
+            return { rows: result.rows as Row[] };
           },
         });
         await connection.query("COMMIT");
