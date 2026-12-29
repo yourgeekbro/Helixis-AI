@@ -54,7 +54,7 @@ test("list is scoped, bounded, newest-first, and supports a stable composite cur
 
 test("list permits one internal lookahead row and rejects larger limits or invalid cursors", async () => {
   let transactions = 0;
-  const repository = new PostgresClaimProofReadRepository({ async transaction() { transactions++; throw new Error("unexpected"); } });
+  const repository = new PostgresClaimProofReadRepository({ async transaction(work) { transactions++; return work({ async query() { return { rows: [] }; } }); } });
   assert.deepEqual(await repository.list({ tenantId: "tenant-a", subjectRef: "subject-a", limit: 101 }), []);
   await assert.rejects(() => repository.list({ tenantId: "tenant-a", subjectRef: "subject-a", limit: 102 }), /between 1 and 101/);
   await assert.rejects(() => repository.list({ tenantId: "tenant-a", subjectRef: "subject-a", before: { evaluatedAt: "not-a-date", proofId: "proof" } }), /valid evaluatedAt date-time and proof ID/);
