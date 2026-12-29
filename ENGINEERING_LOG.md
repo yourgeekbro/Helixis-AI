@@ -1,0 +1,184 @@
+# Helixis AI — Engineering Log
+
+> **Purpose:** Durable, reviewable project journal for engineers. Record implementation work, decisions, validation evidence, known limitations, and the next planned steps here. Update this file in the same pull request as each meaningful engineering change.
+
+- **Project:** Helixis AI
+- **Product statement:** An intelligence layer to help clinicians eliminate consultant blindness.
+- **Repository:** https://github.com/yourgeekbro/Helixis-AI
+- **Log started:** 2026-12-29
+- **Current phase:** Initial application shell / synthetic-data demonstration
+- **Current baseline:** Initial workspace PR #1 merged into `main` (merge commit `a4f0a8ca873a145216edbcbeb475c18cceb31b24`).
+
+---
+
+## 1. Product intent and working principles
+
+Helixis is intended to help clinicians assemble a reliable, inspectable picture of a patient's clinical history before an encounter. The initial product direction is organized around:
+
+1. **Clinical State Reconciliation (CSR):** construct a time-aware and coverage-aware view from source assertions, without silently discarding disagreements.
+2. **Evidence-Bound Clinical Outputs (EBCO):** make each generated clinical statement traceable to evidence, with deterministic checks before presentation.
+3. **Clinician control:** unresolved conflicts and uncertainty remain visible; the system must not silently make clinical decisions.
+4. **Provenance and temporal integrity:** preserve source, author/context where available, effective time, recorded time, and extraction/ingestion time as distinct concepts.
+5. **Missingness is not a negative finding:** an unavailable or incomplete source must never be represented as proof that a condition, medication, or event does not exist.
+
+The first proposed workflow is consultant encounter preparation for complex General Medicine OPD patients. The first technical vertical slice should focus on medication lifecycle reconciliation and evidence proof contracts.
+
+## 2. Work completed
+
+### 2026-12-29 — Initial clinical intelligence workspace
+
+**Repository change**
+- Created draft PR [#1 — Build initial Helixis clinical intelligence workspace](https://github.com/yourgeekbro/Helixis-AI/pull/1).
+- PR #1 is now **merged** into `main`.
+- Merge commit: `a4f0a8ca873a145216edbcbeb475c18cceb31b24`.
+- Feature branch: `feat/clinical-intelligence-workspace`.
+
+**Application foundation included in the merged PR**
+- Next.js application foundation with React and TypeScript.
+- Responsive clinical workspace layout and navigation.
+- General Medicine workspace overview.
+- Patient directory preview with text search and clinical-state filtering.
+- Patient context drawer.
+- Reconciliation queue with sample discrepancy examples.
+- Recent activity and evidence-integrity presentation.
+- Lucide icon usage and responsive styling.
+- README describing the product direction and demonstration boundary.
+
+**Clinical state labels represented in the UI**
+- `SUPPORTED`
+- `CONFLICTED`
+- `PARTIAL`
+- `STALE`
+
+These are currently presentation-level labels in a synthetic demo, not outputs of a validated reconciliation engine.
+
+**Synthetic data currently represented**
+- Sample patient identities and IDs (e.g. Ahmed Khan / HX-20481, Sara Farooq / HX-19832).
+- Sample medication and temporal discrepancy queue items.
+- Sample source-coverage and evidence-integrity percentages.
+- Sample encounter/activity timestamps.
+
+All such records and metrics are fabricated demonstration content. They must not be mistaken for real patient data, clinical findings, or measured product performance.
+
+**Documentation**
+- Updated `README.md` with CSR/EBCO direction, first workflow, synthetic-data scope, and safety boundaries.
+- This file, `ENGINEERING_LOG.md`, is the ongoing engineering journal.
+
+## 3. Current implementation status
+
+| Area | Current state | Notes |
+|---|---|---|
+| Application shell | Implemented | Next.js / React / TypeScript baseline |
+| Workspace overview | Demo UI implemented | Uses hard-coded synthetic data |
+| Patient list | Demo UI implemented | Search and state filter over local sample array |
+| Patient context | Demo UI implemented | Not connected to an EHR/HIS |
+| Reconciliation queue | Demo UI implemented | Sample cases; not computed from source records |
+| Evidence integrity | Demo UI implemented | Display-only sample percentages |
+| Clinical state model | Not implemented as domain engine | Current labels are UI-level values |
+| Medication reconciliation | Not implemented | First planned clinical domain |
+| Evidence/proof contracts | Not implemented | First planned validation layer |
+| Persistence/database | Not implemented / not verified | No production data store established in this initial slice |
+| Authentication / authorization | Not implemented / not verified | Do not expose real patient data |
+| HIS/EHR integration | Not implemented | No institutional connection established |
+| Audit-grade event history | Not implemented | Activity feed is synthetic |
+| Automated tests | Not added / not verified | Must be established before clinical logic grows |
+| CI / deployment | Not verified | Confirm repository workflows and deployment target |
+| Build/typecheck | Not run in the previous implementation session | Run and record actual command output before treating baseline as green |
+
+## 4. Architecture and safety constraints
+
+These are engineering requirements for subsequent work, not claims that the current demo already satisfies them.
+
+### Data and domain model
+- Model source assertions as immutable or append-only evidence records where feasible.
+- Keep normalized interpretations separate from raw source assertions.
+- Represent medication order, dispense, administration, and patient-reported use as distinct event/assertion types; do not collapse them into one generic active/inactive flag.
+- Represent clinical time (effective/valid time) separately from system time (recorded/ingested time).
+- Track source identity, source document/record reference, extraction method/version, and provenance.
+- Represent coverage explicitly: sources queried, sources available, periods covered, retrieval status, and known gaps.
+- Make conflict a first-class state. Never resolve contradictions by arbitrary source precedence without an explicit, versioned policy and visible rationale.
+- Preserve units, values, reference ranges, and specimen/context for laboratory observations.
+
+### Evidence-bound outputs
+- Every clinical claim shown to a clinician should have claim-level links to supporting evidence and/or an explicit statement that evidence is insufficient or conflicting.
+- Validate required proof fields deterministically before a claim can be marked supported.
+- Keep generated summaries distinct from source facts and clearly identify generated content.
+- Do not invent clinical facts to fill missing fields.
+- Capture model, prompt/template, ruleset, and source snapshot versions for reproducibility when generative components are introduced.
+
+### Privacy, security, and clinical safety
+- No real patient data in local fixtures, screenshots, test snapshots, issue descriptions, or public logs.
+- Use synthetic or properly de-identified fixtures for development.
+- Any future clinical data access must be institutionally authorized, least-privilege, server-side scoped, encrypted appropriately, and auditable.
+- Default to read-only integration; no chart write-back or autonomous order/diagnosis changes in the initial product scope.
+- Require qualified clinician review for clinical interpretation and reconciliation decisions.
+- Establish threat modeling, access controls, retention/deletion policy, and jurisdiction-specific privacy/regulatory review before handling real patient data.
+- Do not describe the product as clinically validated or decision-safe until the relevant validation evidence exists.
+
+## 5. Immediate next steps — engineering backlog
+
+The order below is the proposed sequence. Update status and add PR/commit links as work is completed.
+
+### P0 — Establish a reproducible baseline
+- [ ] Inspect the merged repository tree and confirm the actual app entry points and scripts.
+- [ ] Install dependencies using the repository's package manager and lockfile policy.
+- [ ] Run production build and TypeScript checks; fix baseline failures.
+- [ ] Review lint command compatibility with the installed Next.js version; replace deprecated scripts if needed.
+- [ ] Add a minimal CI workflow for install, lint, typecheck, and build.
+- [ ] Record exact commands, runtime versions, results, and any known warnings here.
+
+**Acceptance:** a clean checkout can install and pass the documented automated checks.
+
+### P1 — Define the clinical domain model (no live patient data)
+- [ ] Write a short domain specification for source records, assertions, provenance, temporal validity, and coverage.
+- [ ] Define typed medication lifecycle events: order, dispense, administration, patient report, and reconciliation decision.
+- [ ] Define conflict, partial coverage, stale evidence, and supported-state semantics.
+- [ ] Add synthetic fixtures that include contradictory and missing medication evidence.
+- [ ] Add schema validation and unit tests for the model.
+
+**Acceptance:** engineers can represent contradictory medication histories without losing source-level facts or temporal context.
+
+### P2 — Implement medication reconciliation vertical slice
+- [ ] Build a deterministic reconciliation service over synthetic evidence fixtures.
+- [ ] Preserve each input assertion and its provenance.
+- [ ] Derive a proposed reconciled view with explicit conflict and uncertainty states.
+- [ ] Add a clinician review/resolution record with actor, timestamp, rationale, and referenced evidence.
+- [ ] Test duplicate, contradictory, stale, partial, and out-of-order events.
+
+**Acceptance:** the service produces reproducible results and never silently overwrites conflicting source assertions.
+
+### P3 — Implement evidence proof contracts
+- [ ] Define a typed claim structure and evidence-reference structure.
+- [ ] Define deterministic proof rules for when a medication claim may be labeled supported, conflicted, partial, or stale.
+- [ ] Reject claims with missing required provenance, invalid temporal context, or insufficient evidence.
+- [ ] Add positive and negative tests for each proof rule.
+- [ ] Render claim-level evidence and proof failures in the UI.
+
+**Acceptance:** every displayed state can be traced to evidence and a versioned deterministic rule.
+
+### P4 — Connect the UI to domain services
+- [ ] Replace hard-coded patient and queue arrays with typed service responses.
+- [ ] Add loading, empty, error, and partial-data states.
+- [ ] Make patient detail and reconciliation views display source provenance and time context.
+- [ ] Keep all data synthetic until authorization, security, and institutional integration work is approved.
+
+### P5 — Prepare for controlled institutional integration
+- [ ] Document target integration standards and institutional workflow assumptions.
+- [ ] Design tenant and role boundaries before adding any real clinical records.
+- [ ] Define read-only access, audit events, retention, incident response, and operational monitoring.
+- [ ] Conduct privacy/security threat modeling and clinical safety review.
+- [ ] Do not connect production systems until approvals and safeguards are in place.
+
+## 6. Engineering log maintenance protocol
+
+For every meaningful change, append a dated entry with:
+- **Goal:** what problem or milestone the change addresses.
+- **Changes:** files/modules changed and behavior added or removed.
+- **Domain decisions:** clinical semantics, assumptions, and alternatives considered.
+- **Safety/privacy impact:** data touched, permissions, failure modes, and mitigations.
+- **Validation:** commands run and their actual results; never mark unrun checks as passing.
+- **References:** PR, commit, issue, design doc, or test report links.
+- **Known limitations:** what remains incomplete or intentionally deferred.
+- **Next steps:** actionable follow-up tasks.
+
+Keep this log factual. Distinguish implemented behavior from plans, and synthetic demonstration behavior from validated clinical functionality. Update the relevant status in Section 5 as work progresses.
