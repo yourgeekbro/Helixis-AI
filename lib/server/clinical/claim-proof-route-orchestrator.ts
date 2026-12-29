@@ -1,6 +1,9 @@
 import { randomUUID } from "node:crypto";
 import type { VerifiedIdentity } from "../auth/contracts";
 import type { ClaimProofReadService } from "./claim-proof-read-service";
+import type { SignedClaimProofCursorCodec, ParsedClaimProofListQuery } from "./claim-proof-api-boundary";
+import { parseClaimProofListQuery } from "./claim-proof-api-boundary";
+import type { ClaimProofAuditReason } from "./claim-proof-http-contracts";
 import {
   claimProofInternalError,
   createClaimProofAuditEvent,
@@ -18,11 +21,17 @@ export interface ClaimProofAuditWriter {
 }
 export interface ClaimProofRouteOrchestratorDependencies {
   identity: ClaimProofRequestIdentityResolver;
-  reads: Pick<ClaimProofReadService, "get">;
+  reads: Pick<ClaimProofReadService, "get" | "list">;
+  cursorCodec: Pick<SignedClaimProofCursorCodec, "encode">;
   audit: ClaimProofAuditWriter;
   now?: () => number;
 }
 type QueryResult = { ok: true; tenantId: string; subjectRef: string } | { ok: false };
+
+function auditReason(reason: string): ClaimProofAuditReason | undefined {
+  if (reason === "CAPABILITY_DENIED" || reason === "SUBJECT_ACCESS_DENIED" || reason === "CURSOR_INVALID") return reason;
+  return undefined;
+}
 
 function parseGetQuery(params: URLSearchParams): QueryResult {
   const allowed = new Set(["tenantId", "subjectRef"]);
@@ -48,6 +57,53 @@ export class ClaimProofRouteOrchestrator {
     this.now = dependencies.now ?? Date.now;
   }
 
+  async list(request: Request): Promise<Response> {
+    const requestId = randomUUID();
+    try {
+      const principal = await this.dependencies.identity.resolve(request);
+      if (!principal) {
+        return json(404, { error: { code: "NOT_FOUND", message: "The requested resource was not found." } } satisfies ClaimProofApiError, requestId);
+      }
+      const parsed = parseClaimProofListQuery(new URL(request.url).searchParams);
+      if (!parsed.ok) {
+        return json(400, { error: { code: "INVALID_REQUEST", message: "The request is invalid." } } satisfies ClaimProofApiError, requestId);
+      }
+      const query: ParsedClaimProofListQuery = parsed.value;
+      const result = await this.dependencies.reads.list({ principal, ...query });
+      if (!result.ok) {
+        const reason = auditReason(result.reason);
+        if (result.auditContext && reason) {
+          await this.dependencies.audit.append(createClaimProofAuditEvent({
+            occurredAt: new Date(this.now()).toISOString(),
+            requestId,
+            actor: result.auditContext.actor,
+            tenantId: result.auditContext.tenantId,
+            action: "READ_LIST",
+            outcome: "DENIED",
+            reason,
+          }));
+        }
+        const denied = mapClaimProofReadDenial(result.reason);
+        return json(denied.status, denied.body, requestId);
+      }
+      const items = result.value.items.map(toClaimProofApiResponse);
+      const nextCursor = result.value.nextCursor
+        ? this.dependencies.cursorCodec.encode({ tenantId: query.tenantId, subjectRef: query.subjectRef }, result.value.nextCursor)
+        : null;
+      await this.dependencies.audit.append(createClaimProofAuditEvent({
+        occurredAt: new Date(this.now()).toISOString(),
+        requestId,
+        actor: { issuer: principal.issuer, subject: principal.subject },
+        tenantId: query.tenantId,
+        action: "READ_LIST",
+        outcome: "SUCCESS",
+      }));
+      return json(200, { items, nextCursor }, requestId);
+    } catch {
+      const failure = claimProofInternalError();
+      return json(failure.status, failure.body, requestId);
+    }
+  }
   async get(request: Request, proofId: string): Promise<Response> {
     const requestId = randomUUID();
     try {
@@ -70,8 +126,8 @@ export class ClaimProofRouteOrchestrator {
         // Only the read service can attach this context, and it does so only
         // after resolving an active membership bound to the verified identity.
         // Never derive the audit tenant or actor from request selectors.
-        if (result.auditContext &&
-            (result.reason === "CAPABILITY_DENIED" || result.reason === "SUBJECT_ACCESS_DENIED")) {
+        const reason = auditReason(result.reason);
+        if (result.auditContext && reason) {
           await this.dependencies.audit.append(createClaimProofAuditEvent({
             occurredAt: new Date(this.now()).toISOString(),
             requestId,
@@ -79,7 +135,7 @@ export class ClaimProofRouteOrchestrator {
             tenantId: result.auditContext.tenantId,
             action: "READ_ONE",
             outcome: "DENIED",
-            reason: result.reason,
+            reason,
           }));
         }
         const denied = mapClaimProofReadDenial(result.reason);
