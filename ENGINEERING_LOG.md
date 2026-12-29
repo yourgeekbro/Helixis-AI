@@ -182,3 +182,31 @@ For every meaningful change, append a dated entry with:
 - **Next steps:** actionable follow-up tasks.
 
 Keep this log factual. Distinguish implemented behavior from plans, and synthetic demonstration behavior from validated clinical functionality. Update the relevant status in Section 5 as work progresses.
+
+### 2026-12-29 — P0 baseline inspection and CI foundation (in progress)
+
+**Repository inspection**
+- Confirmed the default branch is `main` and the application is a Next.js 15 / React 19 / TypeScript app using the App Router.
+- Confirmed the existing application entry points: `app/page.tsx`, `app/layout.tsx`, `app/globals.css`, `next.config.ts`, and `tsconfig.json`.
+- Confirmed the existing package scripts include `dev`, `build`, `start`, and `lint`; the lint command is currently `next lint`.
+- Confirmed no dependency lockfile, committed `.gitignore`, ESLint configuration, or GitHub Actions workflow was present in the inspected main-branch tree.
+- No local dependency installation, typecheck, lint, or production build has been executed in this session. The execution environment could not resolve github.com for a local clone, so no local build result is claimed.
+
+**Changes prepared on `chore/ci-baseline`**
+- Add a `typecheck` package script using `tsc --noEmit`.
+- Add ESLint and the matching Next.js ESLint configuration package as development dependencies.
+- Add a non-interactive ESLint configuration extending Next.js core-web-vitals and TypeScript rules.
+- Add GitHub Actions CI for dependency installation, lint, typecheck, and production build on pull requests and pushes to `main`.
+- Add standard Next.js / Node / environment exclusions in `.gitignore`.
+- Add the standard App Router TypeScript environment declaration file.
+
+**Validation and outstanding caveats**
+- CI is the first executable validation gate; its actual run result must be checked after the PR is opened.
+- A lockfile is still outstanding. The initial repository did not contain one, and this environment could not reach GitHub/npm to generate and verify a lockfile locally. CI currently uses `npm install`; move to `npm ci` after a reviewed `package-lock.json` is generated and committed.
+- The existing `next lint` script is retained for the current Next.js 15 line. Revisit the command if upgrading to Next.js 16, where the built-in lint command is no longer available.
+
+**Next**
+1. Review CI execution and address real lint/typecheck/build failures.
+2. Generate and commit a package lockfile from a network-enabled development environment.
+3. Add unit-test infrastructure alongside the first clinical domain model in P1; do not add meaningless placeholder tests just to report a test count.
+4. Update this log with the CI run URL, commit, and exact results.
