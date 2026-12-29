@@ -37,7 +37,7 @@ test("PostgreSQL approval events are tenant-isolated and append-only against imm
   assert.equal(await eventRepo.append(event),"APPENDED");
   assert.equal((await eventRepo.list({tenantId:"tenant-a",registerId:"register-a",registerVersion:1,role:"SECURITY"})).length,1);
   assert.deepEqual(await eventRepo.list({tenantId:"tenant-b",registerId:"register-a",registerVersion:1,role:"SECURITY"}),[]);
-  await assert.rejects(()=>eventRepo.append({...event,payload:{...event.payload,sequence:2,eventId:"event-b"},
+  await assert.rejects(()=>eventRepo.append({...event,payload:{...event.payload,sequence:1,eventId:"event-b"},
    idempotencyKey:"approval-request-0002"}),/foreign key|violates|sequence/i);
   const client=await appPool.connect();try{
    await client.query("BEGIN");await client.query("SELECT set_config('helixis.tenant_id',$1,true)",["tenant-a"]);
