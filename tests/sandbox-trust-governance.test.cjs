@@ -4,7 +4,7 @@ const {
   evaluateSandboxTrustGovernance,
   sandboxTrustRequestFingerprint,
   validateSandboxTrustGovernanceAuditEvent,
-} = require("../lib/domain/integration/sandbox-trust-governance");
+} = require("../.test-dist/lib/domain/integration/sandbox-trust-governance.js");
 
 const now = "2026-12-30T00:00:00.000Z";
 const request = (overrides = {}) => ({
