@@ -326,3 +326,19 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 **Next**
 1. Validate P19 in GitHub Actions and fix concrete failures.
 2. If validated, design route orchestration and audit-pipeline integration as separate slices; do not expose an endpoint until institutional identity, membership, subject-access, key management, and durable audit dependencies are supplied.
+
+
+### P19 lint correction — 2026-12-29
+
+**Reported failure**
+- The first P19 lint run failed at `lib/server/clinical/claim-proof-http-contracts.ts` because `ClaimProofAuditEventInput` was declared as an empty interface extending `Omit<ClaimProofAuditEvent, ...>`, triggering `@typescript-eslint/no-empty-object-type`.
+- The `next lint` deprecation notice is informational for the current Next.js 15 setup; it was not the failing check.
+
+**Correction**
+- Replaced the empty interface with the equivalent type alias:
+  `export type ClaimProofAuditEventInput = Omit<ClaimProofAuditEvent, "schemaVersion" | "eventType">`.
+- No runtime behavior or public contract shape changed.
+
+**Validation**
+- Fix committed on `feat/claim-proof-http-contracts` at `718626b65f5f334a0e3ab4e14a304fd76d786966`.
+- Awaiting the updated GitHub Actions run; do not mark P19 validated until all required jobs pass.
