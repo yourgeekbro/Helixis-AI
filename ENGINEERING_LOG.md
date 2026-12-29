@@ -661,3 +661,12 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - P30 is a validator/test contract only. It does not authenticate approvers, signatures, evidence, authority, or controlled register provenance.
 - No production store, route, clinical endpoint, live patient data, EHR/HIS integration, chart writes, or autonomous clinical decisions.
 - Full GitHub Actions validation pending; do not mark P30 complete until lint, typecheck, unit tests, production build, and PostgreSQL integration pass.
+
+
+### P30 CI failure correction — 2026-12-29
+
+- Initial P30 CI run [#52573312619](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52573312619): lint and application typecheck passed; the new expired-approval regression correctly exposed a validator defect. PostgreSQL integration was still running at the time of analysis.
+- Root cause: approval expiry, future timestamp, malformed approval, and duplicate approval issues were reported but did not all participate in the computed approval gate. The decision could therefore remain `INSTITUTIONALLY_APPROVED` while an approval was expired.
+- Correction: added an approval-record validity gate. Any malformed, duplicate, rejected/expired, future-dated, incomplete, or invalid-expiry approval now prevents readiness computation from accepting the approval set.
+- Strengthened the duplicate-approval regression to assert that the computed decision is `BLOCKED`, not merely that an issue is emitted.
+- Re-running full CI is required. No P30 validation pass is claimed until both GitHub Actions jobs succeed.
