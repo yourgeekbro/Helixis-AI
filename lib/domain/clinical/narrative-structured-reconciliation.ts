@@ -63,14 +63,13 @@ function validateStructured(x: StructuredClinicalAssertion): string[] {
 function compare(a:NarrativeClinicalAssertion,b:StructuredClinicalAssertion):{status:ReconciliationStatus;reasons:string[]} {
  const overlap=temporalOverlap(a.effectiveTime,b.effectiveTime);
  if(overlap===false) return {status:"INCOMPARABLE",reasons:["EFFECTIVE_TIME_DOES_NOT_OVERLAP"]};
+ if(overlap===null) return {status:"INCOMPARABLE",reasons:["EFFECTIVE_TIME_UNKNOWN_OR_UNPARSEABLE"]};
  const reasons:string[]=[];
- if(overlap===null) reasons.push("EFFECTIVE_TIME_UNKNOWN_OR_UNPARSEABLE");
  if(a.polarity==="UNKNOWN"||b.polarity==="UNKNOWN"||a.certainty==="UNKNOWN"||b.certainty==="UNKNOWN"||a.experiencer==="UNKNOWN"||b.experiencer==="UNKNOWN")
   return {status:"INCOMPARABLE",reasons:[...reasons,"ASSERTION_DIMENSION_UNKNOWN"]};
  if(a.polarity!==b.polarity) reasons.push("POLARITY_DISAGREEMENT");
  if(a.certainty!==b.certainty) reasons.push("CERTAINTY_DISAGREEMENT");
  if(reasons.some(x=>x.endsWith("DISAGREEMENT"))) return {status:"CONFLICTED",reasons};
- if(overlap===null) return {status:"INCOMPARABLE",reasons};
  return {status:"AGREEMENT",reasons:["POLARITY_CERTAINTY_AND_EFFECTIVE_TIME_COMPATIBLE"]};
 }
 
