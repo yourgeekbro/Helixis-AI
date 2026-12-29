@@ -745,3 +745,33 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 1. Open the focused test-correction PR and inspect all CI jobs, including the dedicated PostgreSQL integration job.
 2. If CI passes, retain the correction; if it fails, inspect the failing job logs and fix the underlying issue.
 3. Resume concrete OIDC implementation only after the pilot institution identifies its IdP, authoritative membership source, MFA/assurance and session policies.
+
+
+### 2026-12-29 — Provider-neutral OIDC transaction-store conformance harness
+
+**Goal**
+- Add executable, reusable contract tests for the atomic one-time OIDC authorization transaction store before any provider-specific integration is selected.
+
+**Changes**
+- Added `tests/helpers/oidc-transaction-store-contract.cjs`, a reusable suite for unknown state, one-time consumption, concurrent callback consumption, and expiry behavior.
+- Added `tests/oidc-transaction-store-contract.test.cjs` with a test-only in-memory reference fixture and duplicate-digest coverage.
+- Added `docs/oidc-transaction-store-conformance.md` describing how a future real persistence adapter must run the same suite and what the harness does not prove.
+- No runtime authentication, OIDC adapter, login route, database store, or production configuration was added.
+
+**Security/domain decisions**
+- Consumption must be atomic across concurrent requests and across application processes; a process-local map or mutex is not an acceptable production implementation.
+- Expired transactions are rejected at the supplied server time. The real store must implement atomic consume and expiry semantics in its persistence layer.
+- Test fixture values are synthetic and the in-memory fixture is isolated under `tests/`; it must never be used by application code.
+
+**Validation**
+- CI is the validation source for this repository. The PR must report the unit-test suite and dedicated PostgreSQL integration job separately.
+- No local dependency install or test run is claimed in this environment.
+
+**Known limitations**
+- The harness does not test cryptographic randomness, PKCE exchange, nonce verification, ID-token signature/claim validation, session management, or tenant membership.
+- No institution-selected IdP, authoritative membership source, MFA/assurance policy, or session policy has been supplied; provider-specific implementation remains gated on those decisions.
+
+**Next**
+1. Run the conformance harness in CI.
+2. When a real transaction-store adapter is selected, run this same suite against its ephemeral integration database and add encryption, retention, isolation, and failure-mode tests.
+3. Continue with provider-neutral session-security contracts only after reviewing the institution's required session lifecycle.
