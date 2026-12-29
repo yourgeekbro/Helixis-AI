@@ -746,3 +746,10 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - Removed the unused concrete repository dependency; workflow remains interface-driven and institution adapters are injected.
 - Restored malformed inherited PostgreSQL integration fixtures and isolated expected permission-denial assertions in separate transactions for P32/P33.
 - Full P35 GitHub Actions validation pending.
+
+
+### P35 lint correction — 2026-12-29
+
+- The first P35 quality job passed through TypeScript typecheck and PostgreSQL integration passed, but lint rejected two empty interface extensions used only as dependency aliases.
+- Replaced the empty interfaces with direct type aliases. No workflow behavior or authorization semantics changed.
+- Full GitHub Actions validation is re-running on the corrected head.
