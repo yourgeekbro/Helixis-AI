@@ -1015,3 +1015,17 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - Initial run [#52598900151](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52598900151) passed lint and typecheck but failed one unit-test assertion. PostgreSQL integration was still running at the time of inspection.
 - Root cause: the test changed the execution bundle's artifact digest but left the embedded source receipt's artifact digest valid, while expecting both ARTIFACT_DIGEST_MISMATCH and RECEIPT_SCOPE_MISMATCH. The evaluator correctly reported only the execution artifact mismatch. This was a test-fixture expectation defect, not a production-code defect.
 - Corrected the fixture to change both digests, so it independently exercises execution artifact identity and receipt-to-authorized-connector binding. Full CI rerun required.
+
+
+### P43 — Validation result — 2026-12-30
+- Corrected full CI run [#52599080054](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52599080054) passed both required jobs: lint, TypeScript typecheck, unit tests, production build and PostgreSQL repository integration.
+- P43 remains an offline evaluator of synthetic sandbox evidence. It does not execute connector artifacts or prove actual isolation.
+
+### P44 — Trusted sandbox runner and signed execution attestations — 2026-12-30
+- Added an Ed25519 verification contract binding runner issuer/key identity, audience, runner identity, execution ID, connector artifact digest, canonical evidence digest, synthetic-only classification, isolation profile, nonce and short validity window.
+- Added trust-key validity/revocation checks and an atomic nonce-consumption interface. Replay and nonce-store outage fail closed.
+- Added tests for valid signature, signature tampering, evidence digest mismatch, untrusted/revoked/expired keys, audience/runner/artifact mismatch, unsafe classification, expiry, TTL and replay.
+- Added documentation for trust anchors, key rotation, nonce durability and future runtime acceptance gates.
+- No sandbox runtime, durable nonce store, trust registry service, key distribution/revocation service, artifact execution, credentials, live endpoints, patient data, EHR/HIS access or chart writes.
+- P44 validates signed statements only; cryptographic signature verification does not prove the runner actually enforced its isolation claims.
+- CI pending; P44 is not validated until all quality and PostgreSQL jobs pass.
