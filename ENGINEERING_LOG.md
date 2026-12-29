@@ -496,3 +496,14 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 
 **Validation**
 - The corrected head requires a new full GitHub Actions run. P25 remains validation-pending until lint, typecheck, all unit tests, production build, and PostgreSQL integration pass.
+
+
+### P25 successful CI verification — 2026-12-29
+
+- Corrected full GitHub Actions run [#102](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52563367746), head `3b3a1cdfc4be6d01c12f7aaf8743f2531cd81fc8`, passed both required jobs.
+- Quality job passed dependency installation, lint, application typecheck, all unit tests (including the new operational telemetry contract suite), and production build.
+- PostgreSQL integration job passed the full existing PostgreSQL repository integration suite.
+- The earlier P25 run #100 remains recorded as a failed first attempt; its TS2550 library-target issue was corrected without raising the project TypeScript target.
+- PR [#33](https://github.com/yourgeekbro/Helixis-AI/pull/33) remains open and unmerged for maintainer review. No merge action was taken by the assistant.
+- Vercel reported the account/team deployment-rate limit separately from GitHub Actions. No successful deployment is claimed by this validation.
+- P25 is CI-validated as a contract-only change. It does not validate an operational queue/exporter, institution-approved telemetry service, production route, or clinical endpoint.
