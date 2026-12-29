@@ -228,10 +228,20 @@ export function reconcileMedicationEvidence(args: {
       };
     });
 
+  const uniqueRejected = new Map<string, { decisionId: string; issues: string[] }>();
+  for (const rejected of rejectedDecisions) {
+    const existing = uniqueRejected.get(rejected.decisionId);
+    if (!existing) {
+      uniqueRejected.set(rejected.decisionId, rejected);
+    } else {
+      existing.issues = [...new Set([...existing.issues, ...rejected.issues])].sort(compareText);
+    }
+  }
+
   return {
     evaluatedAt: args.policy.asOf,
     groups,
-    rejectedDecisions: rejectedDecisions.sort((a, b) => compareText(a.decisionId, b.decisionId)),
+    rejectedDecisions: [...uniqueRejected.values()].sort((a, b) => compareText(a.decisionId, b.decisionId)),
   };
 }
 
