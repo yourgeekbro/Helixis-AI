@@ -394,7 +394,7 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - Evidence proof is shown as a structured contract result, not as a clinical recommendation or claim of adherence.
 
 **Validation**
-- P4 UI integration is queued for CI. P3 CI passed all gates: [run #10](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52487711548).
+- Initial P4 CI run #11 failed at lint because of one unescaped apostrophe in JSX and existing unused imports/state; no typecheck, tests, or build ran in that attempt. These lint issues were corrected in follow-up commits. Fresh run #12 is pending: [run #12](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52488261421). P3 CI passed all gates: [run #10](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52487711548).
 - No local build is claimed because this environment cannot clone/install the repository.
 
 **Safety/privacy**
@@ -411,3 +411,8 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 2. Open PR #6 targeting `feat/evidence-bound-clinical-claims`; merge order remains PR #3, #4, #5, then #6.
 3. Replace the local-only demonstration interactions with a persisted, auditable clinician review workflow after the evidence contract is reviewed.
 4. Design security, tenancy, source authorization, and audit controls before any live institutional integration.
+
+
+**CI correction**
+- Removed unused UI imports and unused setter, escaped the JSX apostrophe, and removed an unused binding in the reconciliation helper.
+- Fresh CI run #12 was triggered for the corrected branch head; verify its full result before marking P4 validated.
