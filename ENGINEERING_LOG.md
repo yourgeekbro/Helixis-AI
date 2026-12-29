@@ -638,3 +638,14 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 
 **Validation**
 - P29 full CI validation pending.
+
+
+
+
+### P29 CI failure analysis and correction — 2026-12-29
+
+- CI run [#52571100917](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52571100917) reported lint and typecheck passing, PostgreSQL integration passing, and one unit-test failure.
+- Root cause: `consistent` incorrectly required an empty issue list. A correctly declared `BLOCKED` register necessarily contains gate/approval blocking issues, so the template test received `consistent: false` despite declared and computed decisions matching.
+- Corrected semantics: `consistent` now means the declared decision matches the computed decision and the decision/collection envelope is valid. Blocking issues remain fully reported and continue to determine the computed decision; they are not erased or treated as readiness.
+- Invalid top-level collections return `consistent: false`.
+- Re-running full CI is required; no validation pass is claimed until both quality and PostgreSQL jobs complete successfully.
