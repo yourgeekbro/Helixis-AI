@@ -39,22 +39,25 @@ test("get returns null when no proof exists in the requested scope", async () =>
   assert.equal(await ctx.repository.get({ tenantId: "tenant-a", subjectRef: "subject-a", proofId: "missing" }), null);
 });
 
-test("list is scoped, bounded, newest-first, and supports a time cursor", async () => {
+test("list is scoped, bounded, newest-first, and supports a stable composite cursor", async () => {
   const ctx = fixture([row]);
-  const result = await ctx.repository.list({ tenantId: "tenant-a", subjectRef: "subject-a", limit: 10, before: "2026-12-30T00:00:00.000Z" });
+  const result = await ctx.repository.list({ tenantId: "tenant-a", subjectRef: "subject-a", limit: 10, before: { evaluatedAt: "2026-12-30T00:00:00.000Z", proofId: "proof-older" } });
   assert.equal(result.length, 1);
   assert.equal(ctx.calls[1].parameters[0], "tenant-a");
   assert.equal(ctx.calls[1].parameters[1], "subject-a");
   assert.equal(ctx.calls[1].parameters[2], "2026-12-30T00:00:00.000Z");
-  assert.equal(ctx.calls[1].parameters[3], 10);
-  assert.match(ctx.calls[1].sql, /ORDER BY p\.evaluated_at DESC/);
+  assert.equal(ctx.calls[1].parameters[3], "proof-older");
+  assert.equal(ctx.calls[1].parameters[4], 10);
+  assert.match(ctx.calls[1].sql, /\(p\.evaluated_at, p\.proof_id\) < \(\$3::timestamptz, \$4::text\)/);
+  assert.match(ctx.calls[1].sql, /ORDER BY p\.evaluated_at DESC, p\.proof_id DESC/);
 });
 
 test("list rejects unbounded limits and invalid cursors before opening a transaction", async () => {
   let transactions = 0;
   const repository = new PostgresClaimProofReadRepository({ async transaction() { transactions++; throw new Error("unexpected"); } });
   await assert.rejects(() => repository.list({ tenantId: "tenant-a", subjectRef: "subject-a", limit: 101 }), /between 1 and 100/);
-  await assert.rejects(() => repository.list({ tenantId: "tenant-a", subjectRef: "subject-a", before: "not-a-date" }), /valid date-time/);
+  await assert.rejects(() => repository.list({ tenantId: "tenant-a", subjectRef: "subject-a", before: { evaluatedAt: "not-a-date", proofId: "proof" } }), /valid evaluatedAt date-time and proof ID/);
+  await assert.rejects(() => repository.list({ tenantId: "tenant-a", subjectRef: "subject-a", before: { evaluatedAt: "2026-12-30T00:00:00.000Z", proofId: " " } }), /valid evaluatedAt date-time and proof ID/);
   assert.equal(transactions, 0);
 });
 

@@ -265,8 +265,32 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - Synthetic fixtures only; no live patient data, EHR/HIS connector, chart write, or autonomous clinical decision.
 
 **Validation**
-- P15 CI validation is pending. Do not treat this slice as validated until lint, typecheck, unit tests, production build, and PostgreSQL integration all pass.
+- P15 CI validation completed successfully in GitHub Actions run [#66](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52523832509), head `f5a73948acc481e407f78356597f8d62c814a84b`. Lint, typecheck, unit tests, production build, and PostgreSQL repository integration all passed. GitHub reports PR [#23](https://github.com/yourgeekbro/Helixis-AI/pull/23) merged to `main` at `5b5a44ed143941b43fd62de9545d4e75cc1c6af8`; this is repository state, not an instruction to merge other PRs.
 
 **Next**
-1. Validate P15 on GitHub Actions and correct any real failures.
-2. Add a server authorization façade only after binding reads to verified identity, active tenant membership, and an explicit read capability; do not expose the repository directly to an HTTP route.
+1. Add a server authorization façade only after binding reads to verified identity, active tenant membership, explicit read capability, and subject-level authorization.
+
+
+### 2026-12-29 — P17 stable claim-proof pagination
+
+**Goal**
+- Remove page-boundary ambiguity when multiple immutable proof snapshots share the same evaluation timestamp.
+
+**Changes**
+- Added the structured `ClaimProofCursor` with both `evaluatedAt` and `proofId`.
+- Changed list filtering to a PostgreSQL row-value comparison on `(evaluated_at, proof_id)`, matching the descending sort order and using both values as an exclusive cursor.
+- Kept the list limit bounded to 1–100 and retained tenant/subject scoping and transaction-local RLS context.
+- Added tests for both cursor fields, SQL tuple comparison, and malformed timestamp/empty proof ID rejection; updated the repository documentation.
+
+**Safety and limitations**
+- Read-only behavior and immutable proof snapshots are unchanged. Synthetic test data only.
+- The repository accepts a structured cursor; an HTTP layer must still encode and validate both values in a tamper-resistant token before exposing pagination externally.
+- No HTTP route, authentication provider, membership store, subject directory, live clinical data, EHR/HIS integration, or chart write is added.
+
+**Validation**
+- CI is pending for this branch. Do not mark P17 complete until lint, typecheck, unit tests, production build, and PostgreSQL integration pass.
+
+**Next**
+1. Validate P17 in GitHub Actions and fix concrete failures.
+2. Keep P16 subject/membership repositories as institutional integration contracts until authoritative sources and policy are supplied.
+3. Design a signed opaque pagination token at the future API boundary, not in the persistence adapter.

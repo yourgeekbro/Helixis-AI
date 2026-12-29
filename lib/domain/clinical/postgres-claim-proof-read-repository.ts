@@ -12,9 +12,14 @@ export interface StoredClaimProof extends ClaimProofScope {
   evidenceAssertionIds: string[];
 }
 
+export interface ClaimProofCursor {
+  evaluatedAt: string;
+  proofId: string;
+}
+
 export interface ListClaimProofsInput extends ClaimProofScope {
   limit?: number;
-  before?: string;
+  before?: ClaimProofCursor;
 }
 
 interface ClaimProofRow {
@@ -115,8 +120,8 @@ export class PostgresClaimProofReadRepository {
     if (!Number.isInteger(limit) || limit < 1 || limit > 100) {
       throw new Error("Claim proof list limit must be an integer between 1 and 100.");
     }
-    if (input.before && !Number.isFinite(Date.parse(input.before))) {
-      throw new Error("Claim proof list cursor must be a valid date-time.");
+    if (input.before && (!Number.isFinite(Date.parse(input.before.evaluatedAt)) || !input.before.proofId?.trim())) {
+      throw new Error("Claim proof list cursor must contain a valid evaluatedAt date-time and proof ID.");
     }
     return this.database.transaction(async (transaction) => {
       await this.setTenant(transaction, input.tenantId);
@@ -132,10 +137,10 @@ export class PostgresClaimProofReadRepository {
                 ), '[]'::jsonb) AS evidence_assertion_ids
            FROM helixis_claim_proofs p
           WHERE p.tenant_id = $1 AND p.subject_ref = $2
-            AND ($3::timestamptz IS NULL OR p.evaluated_at < $3::timestamptz)
+            AND ($3::timestamptz IS NULL OR (p.evaluated_at, p.proof_id) < ($3::timestamptz, $4::text))
           ORDER BY p.evaluated_at DESC, p.proof_id DESC
-          LIMIT $4`,
-        [input.tenantId, input.subjectRef, input.before ?? null, limit],
+          LIMIT $5`,
+        [input.tenantId, input.subjectRef, input.before?.evaluatedAt ?? null, input.before?.proofId ?? null, limit],
       );
       return result.rows.map((row) => mapRow(row, input));
     });
