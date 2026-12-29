@@ -718,21 +718,12 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - No production implementation changes were required for these failures. A fresh full CI run is required before P32 is marked validated.
 
 
-### P34 — Independent governance audit ledger verification
+### P33 PostgreSQL test isolation correction — 2026-12-29
 
-- Added a per-register SHA-256 hash-chained audit ledger with domain-separated event hashes, contiguous sequence verification, previous-hash linkage, and optional Ed25519-signed head checkpoints using the P31 signature verifier.
-- Added PostgreSQL repository with transaction-local tenant context, transaction-scoped advisory lock to serialize appends, server-derived sequence/hash, idempotency, forced RLS, and append-only enforcement.
-- Added migration `0007_governance_audit_ledger.sql`, unit tests for tampering/reordering/chain breaks/checkpoint verification, PostgreSQL tenant/immutability tests, and docs.
-- Ledger payload is restricted to governance metadata; no clinical content, patient selectors, evidence contents, or raw exceptions.
-- Full history verification is bounded at 10,000 events; larger histories require a checkpointed segment-verification extension before production use. Hash chaining without an externally protected checkpoint does not protect against full-chain rewrite.
-- No production checkpoint scheduler, external WORM/SIEM, trust service, route, live patient data, EHR/HIS integration, chart writes, or clinical endpoint. P34 CI pending.
-
-
-### P34 CI failure analysis and corrections — 2026-12-29
-
-- Initial P34 TypeScript validation found that applying `Omit` to a payload interface with a string index signature widened named fields to the generic governance scalar union. Replaced it with an explicit strongly typed append-payload interface.
-- Initial unit and PostgreSQL failures were caused by a malformed inherited P32 integration test fixture after an automated test edit. Restored the complete fixture and isolated expected permission-denial assertions in separate transactions. The same correction was applied to P33's inherited integration fixture.
-- No audit hash algorithm or database security policy was relaxed. Full CI must pass on the corrected head before P34 is validated.
+- P33's initial integration assertion shared a transaction across multiple expected permission-denied statements. The first expected error aborted the transaction, invalidating the next assertion.
+- Restored the complete integration fixture and isolated each permission-denial assertion in its own transaction with guaranteed rollback. The approval event schema and repository were not changed by this test correction.
+- Added explicit approval scope to signed APPROVED events and required it before accepting approval lifecycle state.
+- Re-run full CI on the corrected head; P33 remains unvalidated until both jobs pass.
 
 
 ### P32 stored snapshot integrity verification — 2026-12-29
