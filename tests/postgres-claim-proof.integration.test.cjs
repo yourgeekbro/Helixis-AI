@@ -4,6 +4,7 @@ const fs = require("node:fs");
 const { randomBytes } = require("node:crypto");
 const { Pool } = require("pg");
 const { PostgresClaimProofRepository } = require("../.test-dist/lib/domain/clinical/postgres-claim-proof-repository.js");
+const { PostgresClaimProofReadRepository } = require("../.test-dist/lib/domain/clinical/postgres-claim-proof-read-repository.js");
 const databaseUrl = process.env.HELIXIS_TEST_DATABASE_URL;
 
 test("PostgreSQL claim proof snapshots enforce tenant scope, assertion references, and append-only records", { skip: !databaseUrl }, async () => {
@@ -74,6 +75,33 @@ test("PostgreSQL claim proof snapshots enforce tenant scope, assertion reference
       reasons: ["Synthetic fixture"],
     };
     await repository.append({ tenantId: "tenant-a", subjectRef: "subject-a", proofId: "proof-a", claim, proof });
+
+    const readRepository = new PostgresClaimProofReadRepository({
+      async transaction(work) {
+        const client = await appPool.connect();
+        try {
+          await client.query("BEGIN");
+          const result = await work({ async query(sql, parameters = []) {
+            const response = await client.query(sql, parameters);
+            return { rows: response.rows };
+          } });
+          await client.query("COMMIT");
+          return result;
+        } catch (error) {
+          await client.query("ROLLBACK");
+          throw error;
+        } finally { client.release(); }
+      },
+    });
+    const stored = await readRepository.get({ tenantId: "tenant-a", subjectRef: "subject-a", proofId: "proof-a" });
+    assert.equal(stored.status, "PROVEN");
+    assert.deepEqual(stored.evidenceAssertionIds, ["assertion-a"]);
+    assert.deepEqual(stored.proof.reasons, ["Synthetic fixture"]);
+    const listed = await readRepository.list({ tenantId: "tenant-a", subjectRef: "subject-a", limit: 5 });
+    assert.equal(listed.length, 1);
+    assert.equal(listed[0].proofId, "proof-a");
+    const otherTenantProofs = await readRepository.list({ tenantId: "tenant-b", subjectRef: "subject-a" });
+    assert.deepEqual(otherTenantProofs, []);
     const visible = await asTenant(appPool, "tenant-a", "SELECT proof_id, proof_status FROM helixis_claim_proofs");
     assert.deepEqual(visible.rows, [{ proof_id: "proof-a", proof_status: "PROVEN" }]);
     const links = await asTenant(appPool, "tenant-a", "SELECT assertion_id FROM helixis_claim_proof_assertions");
