@@ -20,3 +20,7 @@ Expose persisted claim-proof snapshots to application services without rerunning
 - Driver-neutral repository only; no HTTP route, UI integration, auth middleware, database pool, migration runner, or deployment wiring.
 - The repository accepts a structured composite cursor, not an opaque signed API token. A future HTTP layer should encode and validate both values in a tamper-resistant cursor token.
 - The returned snapshots are typed contracts validated for structural consistency, not independently clinically validated content.
+
+
+## Pagination lookahead
+The authorized read service requests one extra row beyond the public page size (maximum 100). It returns at most the requested number of records and a composite continuation cursor only when that extra row exists. The repository therefore accepts an internal limit up to 101; clients cannot request more than 100.
