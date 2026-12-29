@@ -11,7 +11,7 @@ Additional checks reject unknown attribution carrying actor metadata, unknown po
 
 \`reconcileNarrativeWithStructured\` compares narrative assertions with an explicit normalized structured assertion contract. Records are grouped by subject, experiencer and exact concept identity: case-sensitive coding-system identifier plus exact code, or exact normalized display plus domain when uncoded.
 
-Results are \`AGREEMENT\`, \`CONFLICTED\`, \`NARRATIVE_ONLY\`, \`STRUCTURED_ONLY\` or \`INCOMPARABLE\`. The result preserves both original input arrays and all assertion IDs. It never edits, deletes, ranks or chooses a winner. Unknown time/dimensions and non-overlapping effective times prevent a positive agreement; non-overlap is not treated as contradiction. Polarity/certainty disagreements on otherwise identity-matched, temporally overlapping assertions are exposed as conflict.
+Results are \`AGREEMENT\`, \`CONFLICTED\`, \`NARRATIVE_ONLY\`, \`STRUCTURED_ONLY\` or \`INCOMPARABLE\`. The result preserves both original input arrays and all assertion IDs. It never edits, deletes, ranks or chooses a winner. Unknown time/dimensions and non-overlapping effective times prevent a positive agreement; non-overlap is not treated as contradiction. Point timestamps are expanded to their declared YEAR, MONTH or DAY granularity before overlap checks; INSTANT remains exact. Polarity/certainty disagreements on otherwise identity-matched, temporally overlapping assertions are exposed as conflict.
 
 There is no fuzzy text matching, terminology expansion, identity inference, coding-system crosswalk or source precedence. Duplicate source assertions remain distinct.
 
