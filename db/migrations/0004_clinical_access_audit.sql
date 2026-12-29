@@ -15,23 +15,12 @@ CREATE TABLE IF NOT EXISTS helixis_clinical_access_audit (
   )),
   occurred_at TIMESTAMPTZ NOT NULL,
   event_fingerprint TEXT NOT NULL CHECK (length(event_fingerprint) = 64),
-  event_data JSONB NOT NULL CHECK (jsonb_typeof(event_data) = 'object'),
+  schema_version SMALLINT NOT NULL CHECK (schema_version = 1),
+  event_type TEXT NOT NULL CHECK (event_type = 'CLINICAL_CLAIM_PROOF_READ'),
   CONSTRAINT helixis_clinical_access_audit_pk PRIMARY KEY (tenant_id, request_id),
   CONSTRAINT helixis_clinical_access_audit_outcome_reason_ck CHECK (
     (outcome = 'SUCCESS' AND reason IS NULL) OR
     (outcome IN ('DENIED', 'FAILURE') AND reason IS NOT NULL)
-  ),
-  CONSTRAINT helixis_clinical_access_audit_event_data_ck CHECK (
-    event_data->>'eventType' = 'CLINICAL_CLAIM_PROOF_READ' AND
-    event_data->>'requestId' = request_id AND
-    event_data->>'tenantId' = tenant_id AND
-    event_data->>'action' = action AND
-    event_data->>'outcome' = outcome AND
-    jsonb_typeof(event_data->'actor') = 'object' AND
-    jsonb_object_length(event_data) IN (8, 9) AND
-    jsonb_object_length(event_data->'actor') = 2 AND
-    event_data->'actor'->>'issuer' = actor_issuer AND
-    event_data->'actor'->>'subject' = actor_subject
   )
 );
 
