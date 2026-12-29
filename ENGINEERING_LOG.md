@@ -422,3 +422,38 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - PR #6 targets `feat/evidence-bound-clinical-claims` and is stacked on PR #5.
 - Latest CI run #13 passed install, lint, typecheck, unit tests, and production build. [Run #13](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52488315003).
 - No PR has been merged as part of P4.
+
+
+### 2026-12-29 — P5 clinician review interaction prototype (implementation in progress)
+
+**Goal**
+- Demonstrate the human review step against the P2 reconciliation service while keeping source assertions and evidence proof state separate.
+
+**Changes on `feat/clinician-review-prototype`**
+- Added a local-only review interaction to the synthetic Metformin evidence panel.
+- Reviewer can select ACCEPTED, REJECTED, or DEFERRED and provide a rationale.
+- The UI creates a typed `ReconciliationDecision` with synthetic actor metadata, timestamp, rationale, and references to all assertions in the group.
+- The P2 reconciliation service re-evaluates the group with the decision; review coverage updates to REVIEWED and latest decision is displayed.
+- Evidence assessment and P3 proof status remain CONFLICTED, demonstrating that a review record does not rewrite source evidence or turn conflict into proof.
+- Added responsive review controls and `docs/clinician-review-prototype.md`.
+
+**Domain and safety decisions**
+- The interaction is explicitly local-only and ephemeral; React component state is not durable storage or an audit log.
+- Actor metadata is synthetic and must never be trusted for production audit records. Production actor identity must be derived server-side from an authenticated session.
+- No EHR/HIS integration, chart write, or autonomous decision is introduced.
+- Reloading the page clears the local demo decision.
+
+**Validation**
+- P5 changes are queued for CI. P4 UI CI passed all five gates: [run #13](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52488315003).
+- No local build is claimed because this environment cannot clone/install the repository.
+
+**Known limitations**
+- No durable persistence, authenticated identity, role authorization, tenant isolation, or server-side audit trail exists.
+- No concurrency/idempotency controls or institutional decision supersession policy exists.
+- The UI uses a synthetic clinician identity and synthetic medication evidence only.
+
+**Next**
+1. Run CI for P5 and address any lint/typecheck/test/build failures.
+2. Open PR #7 targeting `feat/evidence-inspection-workspace`; merge order remains PR #3, #4, #5, #6, then #7.
+3. Design a server-side append-only review API and audit store before any production review workflow.
+4. Add authentication, role/tenant authorization, audit retention, and security threat model before live clinical integration.
