@@ -929,7 +929,7 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - No live patient data, EHR/HIS integration, chart writes, autonomous clinical decisions or clinical endpoint. Synthetic metadata only.
 
 **Validation**
-- P41 GitHub Actions validation pending. P40 remains validated by run [#52593376094](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52593376094).
+- Initial P41 run [#52593985183](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52593985183) failed both jobs at TypeScript compilation. Lint passed. Root causes: TypeScript could not narrow an optional capability after a compound denial condition, and the request contract typed authentication methods as arbitrary strings rather than the manifest's ConnectorAuthMethod union. Corrected with an explicit missing-capability guard, typed auth method grants, and defensive capabilityGrants array validation. The PostgreSQL service initialized successfully; its test command stopped at the same compile errors, so no PostgreSQL assertions ran. Full rerun pending.
 
 **Next**
 - Complete P41 CI, then proceed to P42 normalized source receipts and immutable import-event contracts, followed by P43 sandbox conformance and integration validation.
