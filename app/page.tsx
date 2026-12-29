@@ -199,7 +199,7 @@ export default function Home() {
             <div className="drawer-section-title evidence-list-heading">INSPECTABLE SOURCE ASSERTIONS <span>{demoMedicationProof.evidenceSources.length} SOURCES</span></div>
             <div className="proof-source-list">
               {demoMedicationProof.evidenceSources.map(source=><div className="proof-source" key={source.assertionId}>
-                <div className="proof-source-top"><b>{source.sourceDisplayName}</b><Status value={source.assertedStatus==="UNKNOWN"?"PARTIAL":source.assertedStatus==="STOPPED"?"CONFLICTED":"SUPPORTED"}/></div>
+                <div className="proof-source-top"><b>{source.sourceDisplayName}</b><span className={`assertion-status assertion-${source.assertedStatus.toLowerCase()}`}>{source.assertedStatus.replaceAll("_"," ")}</span></div>
                 <span>{source.sourceKind.replaceAll("_"," ")} · Record {source.sourceRecordId}</span>
                 <small>Effective from {source.effectiveFrom.slice(0,10)} · Recorded {source.recordedAt.slice(0,10)}</small>
                 <small>Assertion ID: {source.assertionId}</small>
