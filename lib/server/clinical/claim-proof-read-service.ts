@@ -1,7 +1,8 @@
 import type { VerifiedIdentity, TenantMembershipRepository } from "../auth/contracts";
 import { resolveTenantAccess, requireCapability } from "../auth/tenant-access";
 import type { ClaimProofScope } from "../../domain/clinical/postgres-claim-proof-repository";
-import type { ListClaimProofsInput, PostgresClaimProofReadRepository, StoredClaimProof } from "../../domain/clinical/postgres-claim-proof-read-repository";
+import type { ClaimProofCursor, ListClaimProofsInput, PostgresClaimProofReadRepository, StoredClaimProof } from "../../domain/clinical/postgres-claim-proof-read-repository";
+import type { SignedClaimProofCursorCodec } from "./claim-proof-api-boundary";
 
 export interface ClaimProofSubjectAccessRepository {
   /** Must resolve the opaque subject reference against an authoritative server-side access policy. */
@@ -17,6 +18,7 @@ export interface ClaimProofReadServiceDependencies {
   memberships: TenantMembershipRepository;
   subjects: ClaimProofSubjectAccessRepository;
   proofs: Pick<PostgresClaimProofReadRepository, "get" | "list">;
+  cursorCodec: Pick<SignedClaimProofCursorCodec, "decode">;
   now?: () => number;
 }
 
@@ -44,7 +46,7 @@ export interface GetClaimProofInput {
 export interface ListClaimProofsRequest extends ClaimProofScope {
   principal: VerifiedIdentity;
   limit?: number;
-  before?: string;
+  cursorToken?: string;
 }
 
 /**
@@ -58,7 +60,7 @@ export class ClaimProofReadService {
   constructor(private readonly dependencies: ClaimProofReadServiceDependencies) {}
 
   async get(input: GetClaimProofInput): Promise<ClaimProofReadResult<StoredClaimProof | null>> {
-    if (!input.requestedTenantId?.trim() || !input.subjectRef?.trim() || !input.proofId?.trim()) {
+    if (!input.requestedTenantId?.trim() || input.requestedTenantId.length > 128 || !input.subjectRef?.trim() || input.subjectRef.length > 256 || !input.proofId?.trim() || input.proofId.length > 256) {
       return { ok: false, reason: "INVALID_REQUEST" };
     }
     const access = await resolveTenantAccess(
@@ -90,13 +92,13 @@ export class ClaimProofReadService {
   }
 
   async list(input: ListClaimProofsRequest): Promise<ClaimProofReadResult<StoredClaimProof[]>> {
-    if (!input.tenantId?.trim() || !input.subjectRef?.trim()) {
+    if (!input.tenantId?.trim() || input.tenantId.length > 128 || !input.subjectRef?.trim() || input.subjectRef.length > 256) {
       return { ok: false, reason: "INVALID_REQUEST" };
     }
     if (input.limit !== undefined && (!Number.isInteger(input.limit) || input.limit < 1 || input.limit > 100)) {
       return { ok: false, reason: "INVALID_REQUEST" };
     }
-    if (input.before !== undefined && !Number.isFinite(Date.parse(input.before))) {
+    if (input.cursorToken !== undefined && (input.cursorToken.length < 20 || input.cursorToken.length > 2048)) {
       return { ok: false, reason: "INVALID_REQUEST" };
     }
     const access = await resolveTenantAccess(
@@ -117,11 +119,17 @@ export class ClaimProofReadService {
     });
     if (!allowed) return { ok: false, reason: "SUBJECT_ACCESS_DENIED" };
 
+    let before: ClaimProofCursor | undefined;
+    if (input.cursorToken !== undefined) {
+      const decoded = this.dependencies.cursorCodec.decode(input.cursorToken, { tenantId: access.context.tenantId, subjectRef: input.subjectRef });
+      if (!decoded) return { ok: false, reason: "INVALID_REQUEST" };
+      before = decoded;
+    }
     const repositoryInput: ListClaimProofsInput = {
       tenantId: access.context.tenantId,
       subjectRef: input.subjectRef,
       ...(input.limit === undefined ? {} : { limit: input.limit }),
-      ...(input.before === undefined ? {} : { before: input.before }),
+      ...(before === undefined ? {} : { before }),
     };
     return { ok: true, value: await this.dependencies.proofs.list(repositoryInput) };
   }
