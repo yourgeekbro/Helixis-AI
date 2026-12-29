@@ -909,3 +909,5 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - Unit tests exposed a test-fixture accounting bug: the missing-evidence case counted the required transaction-local tenant-context SELECT as an insert.
 - Corrected the test to increment its insert counter only for SQL containing `INSERT INTO`; repository behavior was unchanged.
 - PostgreSQL integration job was still running when this failure was triaged. P14 remains unvalidated until both required jobs pass on the corrected head.
+
+- Validation branch retargeted to the corrected P14 head after the first CI run exposed a test-only counter bug; a fresh full run is required on this exact head.
