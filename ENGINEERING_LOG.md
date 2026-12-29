@@ -933,3 +933,10 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 
 **Next**
 - Complete P41 CI, then proceed to P42 normalized source receipts and immutable import-event contracts, followed by P43 sandbox conformance and integration validation.
+
+
+**P41 second CI failure and corrective follow-up — 2026-12-30**
+- Corrected rerun [#52594887113](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52594887113) failed both jobs during TypeScript compilation. The prior narrowing adjustment was insufficient: TypeScript still considered the capability lookup possibly undefined at the three property-access lines. The PostgreSQL integration command stopped at compilation; no integration assertions ran.
+- Corrected the implementation with an explicit capability === undefined guard that throws the domain denial, allowing control-flow narrowing without relying on a compound never helper expression.
+- Also moved defensive capabilityGrants array/non-empty/member validation ahead of .map() to avoid malformed-input runtime exceptions before the contract can deny safely.
+- Fix commit: 212707b955d3423b6431f0cf71cb4efe9909cb2c. Full CI rerun required; P41 remains unvalidated until both jobs pass.
