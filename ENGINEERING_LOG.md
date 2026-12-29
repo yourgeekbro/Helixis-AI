@@ -1050,3 +1050,10 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - Root cause: the test intended to exercise reusing an existing issuer/key ID with different public-key material, but accidentally changed the key ID. That made it a distinct valid key registration while reusing the first registration's globally unique event ID, so PostgreSQL correctly rejected the duplicate event primary key before the intended identity-conflict assertion.
 - Corrected the fixture to retain the same issuer and key ID while changing only the public key. The repository should then reject the attempted key replacement as `TRUST_KEY_IDENTITY_CONFLICT`, before inserting another event.
 - No production implementation change was made for this fixture error. Full CI rerun required; P45 remains unvalidated until both jobs pass.
+
+
+#### P45 second PostgreSQL CI failure correction — 2026-12-30
+- Corrected run [#52601154210](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52601154210) passed lint, typecheck, unit tests and production build; PostgreSQL integration failed at the final nonce-row count assertion.
+- Root cause: after adding a concurrent replay test, the fixture intentionally consumed two distinct nonce values (one sequential replay case and one concurrent race case), but the final persistence assertion still expected one row. PostgreSQL correctly stored two unique nonce records.
+- Corrected the expected durable nonce count from 1 to 2. The concurrent assertion separately verifies exactly one CONSUMED and one REPLAY result for the same nonce.
+- No production code change. Full CI rerun required; P45 remains unvalidated until both required jobs pass.
