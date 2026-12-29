@@ -1009,3 +1009,9 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 
 **Next**
 - After P43 validation, implement a trusted sandbox-runner architecture and signed evidence/attestation contracts before considering actual third-party artifact execution.
+
+
+**P43 initial CI failure and test correction — 2026-12-30**
+- Initial run [#52598900151](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52598900151) passed lint and typecheck but failed one unit-test assertion. PostgreSQL integration was still running at the time of inspection.
+- Root cause: the test changed the execution bundle's artifact digest but left the embedded source receipt's artifact digest valid, while expecting both ARTIFACT_DIGEST_MISMATCH and RECEIPT_SCOPE_MISMATCH. The evaluator correctly reported only the execution artifact mismatch. This was a test-fixture expectation defect, not a production-code defect.
+- Corrected the fixture to change both digests, so it independently exercises execution artifact identity and receipt-to-authorized-connector binding. Full CI rerun required.
