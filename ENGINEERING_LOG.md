@@ -238,3 +238,35 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 **Next**
 1. Keep provider-specific OIDC implementation gated on institutional decisions: selected IdP/issuer and client model, authoritative tenant-membership source, MFA/assurance requirements, and session policy.
 2. Until those decisions are supplied, continue only with provider-neutral contracts, test harnesses, and threat-model refinements; do not invent production authentication behavior.
+
+
+### 2026-12-29 — P14 validation and P15 read-only proof retrieval
+
+**P14 validation**
+- GitHub Actions run [#65](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52521518349), head `172023051518fe9c918fe8d428170df49a463a6d`, completed successfully.
+- Quality job passed lint, typecheck, unit tests, and production build.
+- PostgreSQL repository integration job passed.
+- GitHub reports validation PR [#22](https://github.com/yourgeekbro/Helixis-AI/pull/22) merged to `main` at `53fdce949d124d0184f4390ee0e23d4f25404b5d`. This is recorded as repository state, not as authorization to merge other open PRs.
+
+**P15 goal**
+- Retrieve previously persisted medication claim-proof snapshots for inspection without recalculating historical proof.
+
+**Changes**
+- Added `PostgresClaimProofReadRepository` with tenant/subject-scoped `get` and `list` methods.
+- Each read sets tenant context transaction-locally, constrains by tenant and opaque subject, and returns stored claim/proof snapshots plus relational assertion references.
+- List results are newest-first with a bounded limit and exclusive timestamp cursor.
+- Reader validates snapshot ID/status and assertion-link consistency, failing closed on mismatches.
+- Added unit tests, extended PostgreSQL integration coverage to exercise get/list using the restricted runtime role, and documented the contract in `docs/claim-proof-read-repository.md`.
+
+**Safety and limitations**
+- Reader never invokes the proof evaluator or recalculates historical proof/freshness.
+- Missing proof returns `null` (or an empty list); it is not evidence of clinical absence.
+- Driver-neutral repository only. No HTTP endpoint, UI, auth middleware, runtime DB pool, migration runner, or deployment wiring.
+- Synthetic fixtures only; no live patient data, EHR/HIS connector, chart write, or autonomous clinical decision.
+
+**Validation**
+- P15 CI validation is pending. Do not treat this slice as validated until lint, typecheck, unit tests, production build, and PostgreSQL integration all pass.
+
+**Next**
+1. Validate P15 on GitHub Actions and correct any real failures.
+2. Add a server authorization façade only after binding reads to verified identity, active tenant membership, and an explicit read capability; do not expose the repository directly to an HTTP route.
