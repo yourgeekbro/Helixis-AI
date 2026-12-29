@@ -39,12 +39,17 @@ test("PostgreSQL approval events are tenant-isolated and append-only against imm
   assert.deepEqual(await eventRepo.list({tenantId:"tenant-b",registerId:"register-a",registerVersion:1,role:"SECURITY"}),[]);
   await assert.rejects(()=>eventRepo.append({...event,payload:{...event.payload,sequence:1,eventId:"event-b"},
    idempotencyKey:"approval-request-0002"}),/foreign key|violates|sequence/i);
-  const client=await appPool.connect();try{
-   await client.query("BEGIN");await client.query("SELECT set_config('helixis.tenant_id',$1,true)",["tenant-a"]);
-   await assert.rejects(()=>client.query("UPDATE helixis_governance_approval_events SET event_type='REVOKED'"),e=>e.code==="42501");
-   await assert.rejects(()=>client.query("DELETE FROM helixis_governance_approval_events"),e=>e.code==="42501");
-   await client.query("ROLLBACK");
-  }finally{client.release();}
+  async function expectDenied(sql){
+   const client=await appPool.connect();
+   try{
+    await client.query("BEGIN");await client.query("SELECT set_config('helixis.tenant_id',$1,true)",["tenant-a"]);
+    await assert.rejects(()=>client.query(sql),e=>e.code==="42501");
+    await client.query("ROLLBACK");
+   }catch(error){try{await client.query("ROLLBACK");}catch{}throw error;}
+   finally{client.release();}
+  }
+  await expectDenied("UPDATE helixis_governance_approval_events SET event_type='REVOKED'");
+  await expectDenied("DELETE FROM helixis_governance_approval_events");
   await assert.rejects(()=>admin.query("UPDATE helixis_governance_approval_events SET event_type='REVOKED'"),
    e=>e.code==="P0001" && /append-only/i.test(e.message));
  }finally{
