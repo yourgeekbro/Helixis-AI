@@ -118,5 +118,5 @@ test("revocation is terminal except administrative retirement", () => {
   const revoked = transitionIntegrationRegistration(record({ state: "ACTIVE", stateVersion: 2 }),
     command({ action: "REVOKE", expectedStateVersion: 2 }), actor(), now);
   assert.equal(revoked.registration.state, "REVOKED");
-  denied(() => transitionIntegrationRegistration(revoked.registration, command(), actor(), now), "TRANSITION_NOT_ALLOWED");
+  denied(() => transitionIntegrationRegistration(revoked.registration, command({ expectedStateVersion: 3 }), actor(), now), "TRANSITION_NOT_ALLOWED");
 });
