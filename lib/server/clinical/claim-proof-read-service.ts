@@ -32,9 +32,15 @@ export type ClaimProofReadDenial =
   | "SUBJECT_ACCESS_DENIED"
   | "INVALID_REQUEST";
 
+export interface ClaimProofReadAuditContext {
+  /** Set only after an active membership has been matched to the verified identity. */
+  tenantId: string;
+  actor: { issuer: string; subject: string };
+}
+
 export type ClaimProofReadResult<T> =
   | { ok: true; value: T }
-  | { ok: false; reason: ClaimProofReadDenial };
+  | { ok: false; reason: ClaimProofReadDenial; auditContext?: ClaimProofReadAuditContext };
 
 export interface GetClaimProofInput {
   principal: VerifiedIdentity;
@@ -71,7 +77,14 @@ export class ClaimProofReadService {
     );
     if (!access.ok) return { ok: false, reason: access.reason };
     if (!requireCapability(access.context, "clinical:medication-review:read")) {
-      return { ok: false, reason: "CAPABILITY_DENIED" };
+      return {
+        ok: false,
+        reason: "CAPABILITY_DENIED",
+        auditContext: {
+          tenantId: access.context.tenantId,
+          actor: { issuer: access.context.principal.issuer, subject: access.context.principal.subject },
+        },
+      };
     }
     const allowed = await this.dependencies.subjects.canReadSubject({
       issuer: access.context.principal.issuer,
@@ -79,7 +92,14 @@ export class ClaimProofReadService {
       tenantId: access.context.tenantId,
       subjectRef: input.subjectRef,
     });
-    if (!allowed) return { ok: false, reason: "SUBJECT_ACCESS_DENIED" };
+    if (!allowed) return {
+      ok: false,
+      reason: "SUBJECT_ACCESS_DENIED",
+      auditContext: {
+        tenantId: access.context.tenantId,
+        actor: { issuer: access.context.principal.issuer, subject: access.context.principal.subject },
+      },
+    };
 
     const scope: ClaimProofScope = {
       tenantId: access.context.tenantId,
