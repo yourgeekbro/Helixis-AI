@@ -708,3 +708,11 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - Added driver-neutral PostgreSQL event repository, lifecycle tests, PostgreSQL RLS/immutability integration test, and docs.
 - P33 uses P31 cryptographic verification before event append. Trust provisioning, identity authentication, notification, UI, and institutional policy remain external dependencies.
 - No live clinical endpoint, patient data, EHR/HIS integration, chart writes, or autonomous clinical decisions. P33 CI pending.
+
+
+### P32 CI correction — 2026-12-29
+
+- Initial P32 full CI run [#52582722029](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52582722029) found two test expectation defects; application lint and typecheck passed before unit tests, while PostgreSQL integration executed the new migration and repository tests.
+- Unit test correction: an out-of-range history limit is specified to reject with a bounded validation error, not return an empty list. The assertion now checks rejection.
+- PostgreSQL test correction: the repository rejects a nonsequential version before SQL, so the integration assertion now expects the repository's sequential-version validation error rather than a database foreign-key error.
+- No production implementation changes were required for these failures. A fresh full CI run is required before P32 is marked validated.
