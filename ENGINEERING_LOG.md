@@ -986,3 +986,32 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - PR [#53](https://github.com/yourgeekbro/Helixis-AI/pull/53) was subsequently merged externally at `442cb10e0d5519c65b3c407870f2bd93e715d019`. No merge action was performed here.
 - The Vercel deployment check separately reported the account/team 24-hour deployment-rate limit. GitHub CI success is not a successful Vercel deployment; no deployment is claimed.
 - P42 is complete as a contract and test milestone only. Durable receipt/event persistence, cryptographic verification, connector runtime and institutional deployment remain unimplemented.
+
+
+### P43 — Sandbox conformance and integration validation framework — 2026-12-30
+
+**Goal**
+- Add an offline, deterministic evaluator for sandbox evidence bundles, checking observed connector behavior against P40 capability manifests/certification, P41 institutional authorization and P42 source receipt/import-event contracts.
+
+**Implementation on `test/sandbox-integration-conformance`**
+- Added `lib/domain/integration/sandbox-conformance.ts` with strict comparisons for artifact identity, certified/authorized capability scope, observed protocol/interaction/direction/resources/scopes/auth methods, receipt binding, import-event chain and replay outcomes.
+- Added synthetic-only, isolation-profile, no-inbound-listener, no-secret-exposure, outbound-host allowlist, duration and memory policy checks.
+- Added adversarial tests for capability escalation, undeclared/unexercised capabilities, revoked/expired authorization, artifact/receipt mismatch, broken event chains, replay failures, network violations and isolation/resource failures.
+- Added `docs/sandbox-integration-conformance.md` documenting the offline evidence model and future runner requirements.
+- Added the P43 branch to the CI pull-request target allow-list.
+
+**Critical limitation**
+- The evaluator consumes evidence; it does not execute, download, import or inspect connector artifacts. It cannot enforce resource/network isolation or authenticate runner attestations. Those require a future independently operated sandbox runtime, signed evidence, artifact provenance, secret broker and tamper-evident evidence custody.
+- Synthetic fixtures only. No live patient data, source-system connection, EHR/HIS access, chart writes, clinical endpoint or autonomous clinical decision.
+
+**Validation**
+- CI pending. P43 is not validated until lint, typecheck, unit tests, production build and PostgreSQL integration all pass.
+
+**Next**
+- After P43 validation, implement a trusted sandbox-runner architecture and signed evidence/attestation contracts before considering actual third-party artifact execution.
+
+
+**P43 initial CI failure and test correction — 2026-12-30**
+- Initial run [#52598900151](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52598900151) passed lint and typecheck but failed one unit-test assertion. PostgreSQL integration was still running at the time of inspection.
+- Root cause: the test changed the execution bundle's artifact digest but left the embedded source receipt's artifact digest valid, while expecting both ARTIFACT_DIGEST_MISMATCH and RECEIPT_SCOPE_MISMATCH. The evaluator correctly reported only the execution artifact mismatch. This was a test-fixture expectation defect, not a production-code defect.
+- Corrected the fixture to change both digests, so it independently exercises execution artifact identity and receipt-to-authorized-connector binding. Full CI rerun required.
