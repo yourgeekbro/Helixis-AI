@@ -162,7 +162,7 @@ test("does not prove when a cited source has no declared coverage requirement", 
     coverage: [freshCoverage],
     policy,
   });
-  assert.equal(result.status, "UNPROVEN");
+  assert.equal(result.status, "PARTIAL");
   assert.equal(result.checks.sourceCoverageComplete, false);
 });
 
