@@ -32,8 +32,8 @@ export interface GovernanceRegisterStore {
   append(input: AppendGovernanceRegisterVersionInput): Promise<GovernanceRegisterAppendResult>;
   get(input: { tenantId: string; registerId: string; version: number }): Promise<StoredGovernanceRegisterVersion | null>;
 }
-export interface GovernanceApprovalEventStore extends ApprovalLifecycleRepository {}
-export interface GovernanceAuditStore extends GovernanceAuditRepository {}
+export type GovernanceApprovalEventStore = ApprovalLifecycleRepository;
+export type GovernanceAuditStore = GovernanceAuditRepository;
 
 export interface InstitutionalGovernanceWorkflowDependencies {
   authorizer: GovernanceWorkflowAuthorizer;
