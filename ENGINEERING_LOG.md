@@ -761,3 +761,13 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - The version repository now recomputes SHA-256 from every stored snapshot returned by append/get/list and rejects a mismatch rather than returning a silently altered register snapshot.
 - Added a regression test that mutates a stored snapshot in the fake database and confirms reads fail closed on digest mismatch.
 - Full cumulative CI is required after this integrity check was added.
+
+
+### P31–P35 cumulative GitHub Actions verification — 2026-12-29
+
+- P31 cryptographic verification passed full CI in [run #52582762601](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52582762601).
+- P32–P34 cumulative governance stack passed both quality and PostgreSQL integration jobs in [run #52585671761](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52585671761).
+- The complete P31–P35 stack, including the final P32 snapshot-digest read verification and P35 lint correction, passed lint, TypeScript typecheck, unit tests, production build, and PostgreSQL integration in [run #52586641102](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52586641102).
+- P31–P35 implementation PRs [#39](https://github.com/yourgeekbro/Helixis-AI/pull/39), [#40](https://github.com/yourgeekbro/Helixis-AI/pull/40), [#41](https://github.com/yourgeekbro/Helixis-AI/pull/41), [#42](https://github.com/yourgeekbro/Helixis-AI/pull/42), and [#43](https://github.com/yourgeekbro/Helixis-AI/pull/43) remain open and unmerged for review. Validation-only draft PR [#44](https://github.com/yourgeekbro/Helixis-AI/pull/44) targets main and is also unmerged.
+- Vercel continues to report the account/team build-rate limit on the latest commit. This is separate from GitHub Actions; no successful deployment is claimed.
+- These milestones add governance contracts and persistence only. They do not enable a live clinical endpoint, patient-data integration, EHR/HIS access, chart writes, or autonomous clinical decisions. Institutional authorization, identity/trust infrastructure, operational ownership, and deployment approval remain prerequisites.
