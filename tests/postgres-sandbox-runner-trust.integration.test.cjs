@@ -42,13 +42,16 @@ test("PostgreSQL trusted runner registry and nonce store are append-only, idempo
    expiresAt:"2026-12-30T08:10:00.000Z",executionId:"exec-a"}),"CONSUMED");
   assert.equal(await repo.consume({issuer:key.issuer,keyId:key.keyId,nonce:"abcdefghijklmnopqrstuv",
    expiresAt:"2026-12-30T08:10:00.000Z",executionId:"exec-a"}),"REPLAY");
+  const concurrent = await Promise.all([1,2].map(() => repo.consume({issuer:key.issuer,keyId:key.keyId,nonce:"zyxwvutsrqponmlkjihgfe",expiresAt:"2026-12-30T08:10:00.000Z",executionId:"exec-concurrent"})));
+  assert.deepEqual(concurrent.sort(),["CONSUMED","REPLAY"]);
   const revocation={issuer:key.issuer,keyId:key.keyId,actorRef:"platform-security-reviewer",
    reason:"Synthetic key rotation",idempotencyKey:"revoke-1",eventId:"event-revoke-1",
    occurredAt:"2026-12-30T08:01:00.000Z"};
   assert.equal(await repo.revokeKey(revocation),"APPENDED");
   assert.equal(await repo.revokeKey(revocation),"ALREADY_RECORDED");
   assert.equal((await repo.listTrustedKeys()).length,0);
-  await assert.rejects(()=>repo.registerKey(registration),/TRUST_KEY/);
+  assert.equal(await repo.registerKey(registration),"ALREADY_RECORDED");
+  assert.equal((await repo.listTrustedKeys()).length,0);
   const visible=await transaction(appPool,tx=>tx.query("SELECT count(*)::int AS n FROM helixis_sandbox_runner_attestation_nonces"));
   assert.equal(visible.rows[0].n,1);
   await assert.rejects(()=>appPool.query("UPDATE helixis_sandbox_runner_keys SET key_id='x'"),e=>e.code==="42501");
