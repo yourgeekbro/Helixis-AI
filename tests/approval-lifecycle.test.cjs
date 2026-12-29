@@ -62,6 +62,10 @@ test("approval lifecycle requires a signed request followed by role-authorized a
   const second = await recordApprovalLifecycleEvent({ tenantId:"tenant-a",payload:approval.payload,
     signature:approval.signature,trustKeys,repository:fake.repository,idempotencyKey:"request-0002",now });
   assert.equal(second.state.status,"APPROVED");
+  const retry = await recordApprovalLifecycleEvent({ tenantId:"tenant-a",payload:approval.payload,
+    signature:approval.signature,trustKeys,repository:fake.repository,idempotencyKey:"request-0002",now });
+  assert.equal(retry.status,"ALREADY_RECORDED");
+  assert.equal(retry.state.status,"APPROVED");
 });
 
 test("approval can be revoked only by institutional authority with a reason", async () => {
@@ -112,4 +116,12 @@ test("unsigned, wrong-role, wrong-actor, and out-of-order events are rejected", 
   await assert.rejects(()=>recordApprovalLifecycleEvent({tenantId:"tenant-a",payload:approval.payload,
     signature:approval.signature,trustKeys,repository:fake.repository,idempotencyKey:"request-3",now}),
     e=>e.reason==="EVENT_TRANSITION_INVALID");
+});
+
+
+test("an expired approval cannot be revoked after its expiry time", () => {
+  const events=[makeEvent("REQUESTED",1).payload,
+    makeEvent("APPROVED",2,{approvalExpiresAt:"2026-12-29T11:30:00.000Z"}).payload,
+    makeEvent("REVOKED",3,{occurredAt:"2026-12-29T11:45:00.000Z"}).payload];
+  assert.throws(()=>reduceApprovalLifecycle(events,now),e=>e.reason==="EVENT_TRANSITION_INVALID");
 });
