@@ -293,7 +293,7 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - Invalid review decisions are not silently ignored; they are returned in a deduplicated rejection list with reasons.
 
 **Validation**
-- Added P2 test cases to the existing `npm test` suite. CI for this branch is pending; no local test/build is claimed because the current execution environment cannot install dependencies or clone the repository.
+- Added P2 test cases to the existing `npm test` suite. CI for this branch was not initially triggered because the workflow only targeted pull requests with base `main`. The P1 branch's workflow filter has now been expanded to include `feat/clinical-domain-model`; a fresh P2 run is expected once the updated base branch is available. No local test/build is claimed because the current execution environment cannot install dependencies or clone the repository.
 - P1 CI passed on the latest P1 branch head: [run #8](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52478770064).
 
 **Safety/privacy**
@@ -313,3 +313,7 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 
 **Pull request dependency**
 - PR #3 remains open and unmerged at the time of this entry. P2 is stacked on `feat/clinical-domain-model` and must not merge to `main` before PR #3.
+
+**CI workflow adjustment**
+- Updated the P1 base branch and this branch so pull-request CI also runs when a stacked pull request targets `feat/clinical-domain-model`, while retaining CI for PRs targeting `main`.
+- This avoids treating an untriggered workflow as a passing check. Verify the new PR #4 run before considering P2 validated.
