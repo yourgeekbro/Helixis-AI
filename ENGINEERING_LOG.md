@@ -1072,3 +1072,10 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - The policy module consumes trusted server-side identity context; it does not authenticate operators or persist approvals. Audit validation is not audit delivery.
 - No management API, durable approval store, institutional IdP, KMS/HSM, runner runtime, connector execution, live patient data, EHR/HIS access, chart writes or clinical endpoint.
 - CI pending; P46 is not validated until both quality and PostgreSQL integration jobs pass.
+
+ 
+#### P46 initial CI failure and test-module resolution fix — 2026-12-30
+- Initial run [#52602517700](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52602517700) passed the PostgreSQL integration job. The quality job reached the unit-test step and failed because the new P46 test required the TypeScript source path under `lib/`, while the repository test harness compiles domain modules to `.test-dist/` before running CommonJS tests.
+- Root cause: the test imported `../lib/domain/integration/sandbox-trust-governance` instead of the compiled module path used by all existing domain unit tests.
+- Corrected the test to require `../.test-dist/lib/domain/integration/sandbox-trust-governance.js`. No production code change.
+- Full CI rerun required; P46 remains unvalidated until both jobs pass.
