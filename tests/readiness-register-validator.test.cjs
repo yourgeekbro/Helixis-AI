@@ -86,6 +86,7 @@ test("duplicate approvals and malformed input fail closed", () => {
   value.decision = "BLOCKED";
   const result = validateReadinessRegister(value, now);
   assert.ok(result.issues.some(issue => issue.code === "APPROVAL_DUPLICATE"));
+  assert.equal(result.computedDecision, "BLOCKED");
   assert.equal(validateReadinessRegister(null, now).computedDecision, "BLOCKED");
 });
 
