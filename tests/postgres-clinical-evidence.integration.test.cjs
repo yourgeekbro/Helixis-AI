@@ -3,6 +3,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const { randomBytes } = require("node:crypto");
 const { Pool } = require("pg");
+const { PostgresMedicationEvidenceRepository } = require("../.test-dist/lib/domain/clinical/postgres-evidence-repository.js");
 const databaseUrl = process.env.HELIXIS_TEST_DATABASE_URL;
 
 test("PostgreSQL clinical evidence enforces tenant scope, references, validation, and append-only records", { skip: !databaseUrl }, async () => {
@@ -77,6 +78,64 @@ test("PostgreSQL clinical evidence enforces tenant scope, references, validation
     await assert.rejects(()=>appPool.query("TRUNCATE helixis_medication_assertions"),e=>e.code==="42501");
     await assert.rejects(()=>admin.query("UPDATE helixis_medication_assertions SET asserted_status='STOPPED'"),e=>e.code==="P0001" && /append-only/i.test(e.message));
     await assert.rejects(()=>admin.query("DELETE FROM helixis_evidence_sources"),e=>e.code==="P0001" && /append-only/i.test(e.message));
+    // Exercise the typed repository against the restricted PostgreSQL role.
+    const repository = new PostgresMedicationEvidenceRepository({
+      async transaction(work) {
+        const client = await appPool.connect();
+        try {
+          await client.query("BEGIN");
+          const result = await work({
+            async query(sql, parameters = []) {
+              const response = await client.query(sql, parameters);
+              return { rows: response.rows };
+            },
+          });
+          await client.query("COMMIT");
+          return result;
+        } catch (error) {
+          await client.query("ROLLBACK");
+          throw error;
+        } finally { client.release(); }
+      },
+    });
+    await repository.append({
+      tenantId: "tenant-a",
+      subjectRef: "subject-a",
+      source: {
+        id: "source-b", kind: "PRESCRIPTION", displayName: "Synthetic prescription",
+        sourceRecordId: "opaque-prescription-ref", capturedAt: "2026-12-29T11:00:00.000Z",
+      },
+      assertions: [{
+        id: "assertion-b",
+        medication: { display: "Synthetic medication", strength: "10 mg" },
+        assertedStatus: "STOPPED",
+        temporal: {
+          effectiveFrom: "2026-12-15T00:00:00.000Z",
+          effectiveTo: null,
+          recordedAt: "2026-12-29T11:00:00.000Z",
+        },
+        source: {
+          id: "source-b", kind: "PRESCRIPTION", displayName: "Synthetic prescription",
+          sourceRecordId: "opaque-prescription-ref", capturedAt: "2026-12-29T11:00:00.000Z",
+        },
+        sourceText: "Synthetic source wording must not be persisted",
+      }],
+      coverage: [{
+        id: "coverage-b", sourceId: "source-b", scope: "PRESCRIPTIONS",
+        periodStart: "2026-12-01T00:00:00.000Z",
+        periodEnd: "2026-12-29T00:00:00.000Z",
+        completeness: "COMPLETE", queriedAt: "2026-12-29T11:00:00.000Z",
+        limitations: [],
+      }],
+    });
+    const persisted = await repository.read({ tenantId: "tenant-a", subjectRef: "subject-a" });
+    assert.equal(persisted.sources.length, 2);
+    assert.equal(persisted.assertions.length, 2);
+    assert.equal(persisted.coverage.length, 2);
+    assert.equal(persisted.assertions.find(item => item.id === "assertion-b").sourceText, undefined);
+    const otherTenant = await repository.read({ tenantId: "tenant-b", subjectRef: "subject-a" });
+    assert.deepEqual(otherTenant, { sources: [], assertions: [], coverage: [] });
+
   } finally {
     if (appPool) await appPool.end();
     await admin.query("DROP TABLE IF EXISTS helixis_medication_assertions,helixis_evidence_coverage,helixis_evidence_sources CASCADE");
