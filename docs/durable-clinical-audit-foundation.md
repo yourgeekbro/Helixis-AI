@@ -25,3 +25,18 @@ Persist the P19 metadata-only claim-proof read audit event in PostgreSQL with te
 - No HTTP route or clinical endpoint is added.
 - No OIDC/session adapter, authoritative membership or subject-access implementation, runtime pool/secrets, migration runner, SIEM/WORM export, deployment, or institutional audit policy is supplied.
 - No live clinical data, EHR/HIS integration, chart writes, or autonomous clinical decisions.
+
+## Route orchestration prototype
+- `ClaimProofRouteOrchestrator` is a framework-neutral GET handler prototype; it does not register a Next.js route.
+- It obtains identity only through an injected trusted resolver, validates a strict tenant/subject query allow-list, delegates authorization and retrieval to `ClaimProofReadService`, and uses the P19 response/error projections.
+- For an authorized read, it awaits the durable audit append before returning the claim-proof DTO. Audit failure returns a generic 500 and the clinical DTO is not returned. Responses are marked `Cache-Control: no-store` and carry a server-generated request ID.
+- This first orchestration slice records successful authorized reads. It intentionally does not write tenant audit rows for unauthenticated, malformed, membership-denied, capability-denied, or subject-denied requests: some of those requests do not yet have a trusted tenant scope. A later orchestration slice must add explicit post-membership denial auditing and an institution-approved security audit channel for pre-membership failures. Never audit an untrusted tenant selector as an authorized tenant.
+- The orchestrator catches infrastructure errors and returns a generic response, but it does not yet provide structured internal telemetry. That must be connected before deployment.
+
+## Route release gates
+1. Supply an institution-selected OIDC/session adapter that cryptographically verifies identity and enforces session/MFA policy.
+2. Supply authoritative tenant membership and subject-access repositories.
+3. Supply managed PostgreSQL connectivity, migration execution, secret management, and a runtime role with the documented restrictions.
+4. Define audit outage behavior, operational alerting, backup/retention, export/WORM requirements, and institution-owned audit review.
+5. Add rate limiting, request tracing, structured protected telemetry, and security review.
+6. Only then add a Next.js route that composes these dependencies. Keep it read-only and inaccessible until all gates pass.
