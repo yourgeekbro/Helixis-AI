@@ -31,7 +31,7 @@ export interface InvitationRepository {
     tenantId: string; tokenDigest: string; normalizedEmail: string;
     issuer: string; subject: string; acceptedAt: string;
   }): Promise<{ status: "ACCEPTED"; membership: OrganizationMembership } |
-    { status: "NOT_FOUND" | "EXPIRED" | "EMAIL_MISMATCH" | "ALREADY_USED" | "IDENTITY_MISMATCH" }>;
+    { status: "NOT_FOUND" | "EXPIRED" | "EMAIL_MISMATCH" | "ALREADY_USED" | "IDENTITY_MISMATCH" | "ORGANIZATION_INACTIVE" }>;
 }
 export interface InvitationResult { invitation: Omit<OrganizationInvitation, "tokenDigest">; token: string; }
 export class InvitationError extends Error {
@@ -72,7 +72,16 @@ export async function createOrganizationInvitation(
     invitation, actorMembershipId: access.membership.membershipId,
   });
   if (result !== "CREATED") throw new InvitationError(result);
-  const { tokenDigest: _storedDigest, ...safeInvitation } = invitation;
+  const safeInvitation: Omit<OrganizationInvitation, "tokenDigest"> = {
+    invitationId: invitation.invitationId,
+    tenantId: invitation.tenantId,
+    normalizedEmail: invitation.normalizedEmail,
+    roleIds: invitation.roleIds,
+    facilityIds: invitation.facilityIds,
+    expiresAt: invitation.expiresAt,
+    status: invitation.status,
+    invitedBy: invitation.invitedBy,
+  };
   return { invitation: safeInvitation, token };
 }
 

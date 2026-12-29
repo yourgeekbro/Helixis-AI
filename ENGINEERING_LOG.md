@@ -6,7 +6,7 @@
 - **Product statement:** An intelligence layer to help clinicians eliminate consultant blindness.
 - **Repository:** https://github.com/yourgeekbro/Helixis-AI
 - **Log started:** 2026-12-29
-- **Current phase:** P41 institutional connection authorization and credential-reference contracts; synthetic-data demonstration only; clinical endpoints remain blocked
+- **Current phase:** P55 OIDC server authentication runtime; provider configuration and institutional authorization remain pending; synthetic-data demonstration only; clinical endpoints remain blocked
 - **Current baseline:** Initial workspace PR #1 merged into `main`; governance milestones P31–P35 subsequently merged externally. See the milestone entries below for exact PRs and CI evidence.
 
 ---
@@ -1153,3 +1153,54 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - PR [#58](https://github.com/yourgeekbro/Helixis-AI/pull/58) remains open and unmerged for review.
 - These milestones deliver provider-neutral account lifecycle, organization and permission contracts plus a web portal shell. They do not activate real user registration or sign-in because no identity provider, callback/configuration, email delivery or session deployment is selected. Membership/invitation persistence adapters and protected application API middleware also remain required.
 - Vercel preview/deployment is a separate status from GitHub Actions; no deployment success is claimed.
+
+ 
+## P55 — OIDC server authentication and PostgreSQL session runtime — 2026-12-30
+- Added concrete provider-neutral OpenID Connect Authorization Code + PKCE S256 using `openid-client` v6.9.1. Discovery, code exchange and cryptographic ID-token validation remain server-side.
+- Added exact HTTPS issuer/app-origin/callback validation, explicit client authentication method (confidential basic/post or public PKCE), signature-algorithm allowlist, recent-authentication checks and minimized issuer/subject identity mapping.
+- Added PostgreSQL migration `0008_oidc_sessions.sql` and runtime repository for encrypted one-time OIDC transactions and opaque revocable web sessions. Raw nonce and PKCE verifier are AES-256-GCM encrypted with state-digest AAD; callback consume is atomic; web-session cookies are random and only their SHA-256 digests are persisted.
+- Added /api/auth/oidc/start, /api/auth/oidc/callback and POST /api/auth/logout handlers. The sign-in page exposes institutional SSO only when runtime configuration is complete; no local password form is active.
+- Added server-side session guards to dashboard, organization, Integration Console and Clinical Workspace placeholder pages. These guards authenticate a person only; tenant membership, facility scope and product permissions remain independent checks.
+- Added configuration, ID-token header/claim-mapping, encryption/tamper and PostgreSQL integration tests for concurrency, expiry, digest-only session storage and revocation.
+- No IdP vendor or issuer selected; no client registration or deployment secrets configured; no provider-specific self-registration, refresh tokens, durable membership repository, clinical data endpoint, patient data, EHR/HIS, chart writes or autonomous clinical decisions.
+- CI pending. Identity-provider configuration, database migration/least-privilege role and institutional security approval remain release gates.
+
+ 
+#### P55 initial CI lint correction
+- Run [#52608203181](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52608203181) installed dependencies, then lint failed because a literal escaped newline was present in the callback route import line. Corrected the route source to use a real line break.
+- Also removed an unused destructuring binding in the invitation safe-response mapper. The one-time bearer token remains returned once; its digest is excluded from the public invitation DTO.
+- CI rerun required.
+
+ 
+#### P55 PostgreSQL driver typecheck correction
+- Run [#52608426028](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52608426028) passed lint, then TypeScript identified the `pg` driver's generic row constraint at the adapter boundary. Kept the repository's driver-neutral generic interface and moved the cast to the two concrete `pg` query calls only.
+- Removed a redundant dynamic hash import in the callback route; the existing Node crypto import is now used for provider-error state consumption.
+- Lint passed on this run; typecheck and downstream jobs require a fresh full rerun.
+
+ 
+#### P55 test-source newline correction
+- Run [#52608650092](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52608650092) passed lint and typecheck. Unit tests then found two test files with literal escaped newline characters introduced while adding assertions: the OIDC multi-audience/azp case and the PostgreSQL session-digest assertion.
+- Corrected those source files to contain real line breaks. PostgreSQL job reached TypeScript test compilation and stopped on the same syntax errors before running database assertions.
+- Full CI rerun required.
+
+ 
+#### P55 — CI validation and corrections — 2026-12-30
+- Final validation run [#52608854774](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52608854774) passed both required jobs.
+- Quality job passed lint, TypeScript typecheck, unit tests and production build.
+- PostgreSQL integration passed the new OIDC transaction/session migration and repository checks, including concurrent one-time callback consumption, expired state, AES-GCM encrypted transaction material, opaque session token digest storage, session resolution and revocation.
+- Initial CI failures were test/source hygiene issues: a literal escaped newline in the callback route import, a redundant invitation DTO destructuring binding, pg generic typing at the concrete driver boundary, and literal escaped newlines in two newly added tests. Each was corrected; the final run is green.
+- PR [#59](https://github.com/yourgeekbro/Helixis-AI/pull/59) remains open and unmerged for review.
+- Production activation remains blocked until the institution selects/registers its OIDC provider and supplies environment secrets, applies migration 0008 and configures the least-privilege runtime DB role. No provider credentials are committed. No live clinical endpoints or data integrations are enabled.
+
+
+## P56 — PostgreSQL tenant authorization runtime — 2026-12-30
+- Added migration 0009 for tenant-scoped organizations, facilities, system-managed role templates, memberships, membership-role/facility joins and invitation records.
+- Enabled and forced PostgreSQL row-level security on every P56 tenant directory table. Each repository operation sets the tenant ID transaction-locally inside its transaction; the server repository does not trust browser-provided roles or an unverified tenant selector.
+- Added PostgresOrganizationAccessRepository implementing the organization creation, facility, membership, role and invitation repository contracts. Organization creation atomically creates a PENDING_REVIEW organization, owner membership and fixed role templates; pending organizations remain denied by the normal access resolver.
+- Facility creation atomically creates the facility and grants the creator membership its facility scope. Invitations re-resolve the active inviter from PostgreSQL, require organization member/role-management permissions, restrict facilities to the inviter's scope and block owner-role delegation.
+- Invitation acceptance validates the verified email, locks and consumes the invitation once, and atomically creates the membership and its role/facility grants. Only the token SHA-256 digest is stored; mismatch, expiry, replay and concurrent acceptance are handled without duplicate membership creation.
+- Added a shared PostgreSQL auth database adapter and getPostgresOrganizationAccessRepository server runtime factory. No HTTP endpoint was added.
+- Added PostgreSQL integration coverage for pending-organization denial, role template seeding, facility scope, cross-tenant RLS, independent clinical/integration grants, digest-only invitation storage, email mismatch non-consumption, replay and concurrent acceptance, and limited runtime privileges.
+- Added docs/postgres-tenant-authorization.md and updated the unified identity access foundation documentation.
+- P56 implementation complete and CI-validated in [run #52612442310](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52612442310): lint, TypeScript typecheck, all unit tests, production build and PostgreSQL repository integration all passed. The integration suite used a non-owner, non-superuser, NOBYPASSRLS runtime role with the documented grants. The migration and grants have not been applied to a deployed database. Organization admin APIs/UI, invitation email delivery/revocation, membership suspension/offboarding and membership audit events remain unimplemented.
+- No production identity provider, clinical API, patient data, live EHR/HIS connection, chart write or autonomous clinical decision capability is enabled.

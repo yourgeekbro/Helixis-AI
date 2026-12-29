@@ -1,4 +1,4 @@
-# Unified identity, organization and product access foundation (P47–P54)
+# Unified identity, organization and product access foundation (P47–P56)
 
 ## Product rule
 A person has one identity-provider subject. Organizations (tenants), facilities, memberships, roles and permissions are separate records. A person may join several organizations using the same identity. Registration does not create a membership, and membership does not imply access to every facility or product area.
@@ -56,8 +56,20 @@ Firestore is still a candidate control-plane metadata store, not selected. The r
 1. Select an institutional identity provider and approve user registration policy, domains, email verification and recovery process.
 2. Configure issuer/client identifiers, redirect URIs, client secrets or secret references, cookie/session keys, trusted domains and email delivery.
 3. Implement and test the concrete provider adapter, callback/PKCE or provider session validation, CSRF protections, MFA and logout/revocation behavior.
-4. Select and deploy an authoritative membership/role store and atomic invitation repository with tenant/facility isolation.
+4. Apply and provision the P56 PostgreSQL membership/role store and atomic invitation repository in the institution's deployment, with tenant/facility isolation and approved operational controls.
 5. Add protected route/API middleware to each real product endpoint; run authorization tests across tenants/facilities and verify audit events.
 6. Complete institutional security/privacy review and operational readiness.
 
 Until these gates pass, the account screens are intentionally non-submitting and no clinical or integration data endpoint should rely on this foundation as though live authentication were established.
+
+
+## P56 — Durable PostgreSQL tenant authorization runtime
+
+- Added migration 0009 for tenant-scoped organizations, facilities, fixed system roles, memberships, role/facility assignments and invitation records.
+- Forced RLS is enabled on every tenant directory table. Repository operations set transaction-local tenant context and use a non-owner, non-superuser, NOBYPASSRLS runtime role.
+- Organization creation atomically seeds the owner membership and fixed role templates while leaving the organization in PENDING_REVIEW. Pending organizations grant no product access.
+- Facility creation atomically grants the creator membership to the new facility. Invitation creation re-resolves the inviter, requires organization member/role-management permissions, restricts facilities to the inviter's scope and blocks owner-role delegation.
+- Invitation acceptance compares a verified email and consumes the invitation once in the same transaction that creates membership, role and facility grants. Only a token digest is stored.
+- Existing access resolvers can now use the PostgreSQL membership and role repositories. Integration and clinical permissions remain distinct.
+- Migration 0009 and the least-privilege runtime grants are CI-tested only; they are not applied to a deployed database. Organization admin APIs/UI, invitation email delivery, membership suspension/offboarding routes, production IdP configuration and product data routes remain unimplemented.
+- No clinical API, patient data, EHR/HIS integration, chart write or autonomous clinical decision capability is enabled.
