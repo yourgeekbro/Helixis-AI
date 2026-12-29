@@ -608,3 +608,33 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 1. Run full CI and correct concrete failures.
 2. Add institution-specific semantic validation and signature/access-control evidence only after an institution supplies its approved governance process and controlled evidence system.
 3. Keep live clinical endpoint exposure blocked until all institutional authorization and infrastructure gates are approved and evidenced.
+
+
+
+
+### 2026-12-29 — P28 merge confirmation and P29 readiness semantic validator
+
+**P28 final repository state**
+- PR [#36](https://github.com/yourgeekbro/Helixis-AI/pull/36) was subsequently merged externally to `main`.
+- Full GitHub Actions run [#113](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52570227331) passed both required jobs: lint, typecheck, unit tests, production build, and PostgreSQL integration.
+
+**P29 goal**
+- Compute readiness from gate, approval, evidence-expiry, and risk state; never trust a declared decision field alone.
+
+**Changes on `feat/readiness-register-semantic-validation`**
+- Added `lib/server/governance/readiness-register-validator.ts`, a deterministic fail-closed semantic validator returning computed decision, consistency flag, and bounded issue codes/paths.
+- Mandatory gates require PASS plus owner, evidence reference, and verification timestamp. Explicit not-applicable requires institutional authority approval and evidence reference.
+- Added optional `evidenceExpiresAt` to the P28 gate schema and template; expired or malformed expiry blocks readiness.
+- Requires SERVICE_OWNER, SECURITY, PRIVACY, CLINICAL_GOVERNANCE, and INFRASTRUCTURE approvals for internal readiness; INSTITUTIONAL_AUTHORITY is additionally required for institutionally approved state.
+- Open HIGH/CRITICAL risks block readiness. Open LOW/MEDIUM risks require owner and due date and yield CONDITIONAL after all approvals and mandatory gates pass.
+- Added unit tests for template blocking, fully evidenced approvals, missing approval, expired evidence, risk severity, not-applicable authorization, duplicate approvals, and malformed input.
+- Added `docs/readiness-register-semantic-validation.md`.
+- Updated engineering log and CI target branch list.
+
+**Limitations**
+- Validator does not authenticate evidence references, verify signatures, or establish approver authority; institution-controlled identity, evidence storage, and governance remain necessary.
+- No production register store, route, telemetry integration, live patient data, EHR/HIS access, chart writes, or autonomous clinical decisions.
+- Clinical endpoint exposure remains blocked.
+
+**Validation**
+- P29 full CI validation pending.
