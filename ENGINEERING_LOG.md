@@ -547,3 +547,30 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - PostgreSQL integration job passed the full existing PostgreSQL repository integration suite.
 - P26 is CI-validated as a reusable contract harness plus synthetic in-memory fixture. It does not validate a real queue adapter, exporter, real contention latency, production telemetry destination, or clinical endpoint.
 - PR [#34](https://github.com/yourgeekbro/Helixis-AI/pull/34) remains open and unmerged for maintainer review. No merge action was taken by the assistant.
+
+
+
+
+### 2026-12-29 — P26 merge confirmation and P27 institutional operational-readiness contract
+
+**P26 final repository state**
+- PR [#34](https://github.com/yourgeekbro/Helixis-AI/pull/34) was subsequently merged externally to `main` at `dbd5e269d6f585c7486148f76e8a321cd71f4c08`. No merge action was taken by the assistant.
+
+**P27 goal**
+- Define measurable, institution-reviewable acceptance criteria for operational telemetry availability, queue saturation/loss, exporter recovery, retention, access control, audit dependencies, monitoring/incident response, and resilience.
+- Make the distinction explicit between repository-level evidence, readiness for institutional review, and actual institutional approval.
+
+**Changes on `feat/institutional-operational-readiness`**
+- Added `docs/institutional-operational-readiness.md` with an operational profile acceptance matrix, measurable criteria, proposed starting points clearly marked as unapproved, mandatory invariants, required evidence package, readiness states, and review cadence.
+- Defined explicit evidence requirements for availability SLI, queue occupancy/high-water/drop metrics, exporter recovery and backlog drain, retention/deletion including backups, least-privilege access, encryption/key management, audit dependency failure behavior, monitoring/on-call response, and resilience.
+- Explicitly set current status to BLOCKED because no production queue/exporter, institutional SLOs, retention policy, operational owner, vendor, or approvals have been supplied.
+- Reaffirmed that telemetry is diagnostic only, cannot replace durable clinical or pre-membership audit, and cannot alter authorization or clinical response behavior.
+- No production integrations, routes, live patient data, EHR/HIS access, chart writes, or autonomous clinical decisions.
+
+**Validation**
+- P27 full CI validation pending. Do not mark the milestone complete until lint, typecheck, unit tests, production build, and PostgreSQL integration pass.
+
+**Next**
+1. Run full CI and correct concrete failures.
+2. Only after an institution selects an approved backend and names an operational owner, translate the approved profile into adapter-specific deployment, load, recovery, retention, and access tests.
+3. Keep clinical route registration and endpoint exposure blocked until all institutional identity, membership, subject-access, durable audit, protected telemetry, deployment, and authorization gates are approved and evidenced.
