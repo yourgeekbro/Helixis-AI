@@ -29,7 +29,7 @@ export class PostgresGovernanceApprovalEventRepository implements ApprovalLifecy
   constructor(private readonly database: ApprovalEventTransactionalDatabase) {}
 
   async append(event: StoredApprovalLifecycleEvent): Promise<"APPENDED" | "ALREADY_RECORDED"> {
-    await this.database.transaction(async tx => {
+    const outcome = await this.database.transaction(async tx => {
       await tx.query("SELECT set_config('helixis.tenant_id', $1, true)", [event.tenantId]);
       const inserted = await tx.query(
         `INSERT INTO helixis_governance_approval_events
@@ -43,7 +43,7 @@ export class PostgresGovernanceApprovalEventRepository implements ApprovalLifecy
          JSON.stringify(event.payload),JSON.stringify(event.signature),event.verifiedKeyId,
          event.verifiedSignerRef,event.signatureVerifiedAt,event.idempotencyKey,event.requestFingerprint],
       );
-      if (inserted.rows.length === 1) return "APPENDED";
+      if (inserted.rows.length === 1) return "APPENDED" as const;
       const existing = await tx.query<Record<string, unknown>>(
         `SELECT request_fingerprint FROM helixis_governance_approval_events
           WHERE tenant_id=$1 AND register_id=$2 AND register_version=$3 AND role=$4 AND idempotency_key=$5`,
@@ -52,16 +52,17 @@ export class PostgresGovernanceApprovalEventRepository implements ApprovalLifecy
       if (existing.rows.length !== 1 || existing.rows[0].request_fingerprint !== event.requestFingerprint) {
         throw new Error("Approval event sequence conflict or idempotency-key reuse with different content.");
       }
-      return "ALREADY_RECORDED";
+      return "ALREADY_RECORDED" as const;
     });
-    // A retry result is resolved below using a scoped read to distinguish insert from idempotent replay.
+    if (outcome === "APPENDED") return "APPENDED";
+    // Confirm an idempotent replay against the durable event row.
     const history = await this.list({ tenantId:event.tenantId,registerId:event.payload.registerId,
       registerVersion:event.payload.registerVersion,role:event.payload.role });
     const same = history.find(item => item.idempotencyKey === event.idempotencyKey);
     if (!same || same.requestFingerprint !== event.requestFingerprint) {
       throw new Error("Approval event was not durably recorded.");
     }
-    return same.payload.eventId === event.payload.eventId ? "ALREADY_RECORDED" : "APPENDED";
+    return "ALREADY_RECORDED";
   }
 
   async list(input: { tenantId: string; registerId: string; registerVersion: number; role: string }): Promise<StoredApprovalLifecycleEvent[]> {
