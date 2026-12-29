@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { reconcileMedicationEvidence } from "../lib/domain/clinical/reconciliation";
+import type { ReconciliationDecision } from "../lib/domain/clinical/medication";
 import { proveMedicationStatusClaim } from "../lib/domain/clinical/claim-proof";
 import { completeMedicationCoverage, syntheticMedicationAssertions } from "../lib/domain/clinical/fixtures/medication-evidence";
 import {
@@ -41,11 +42,6 @@ const demoMedicationCoverage = syntheticMedicationAssertions.map((assertion, ind
   periodEnd: "2026-12-30T00:00:00.000Z",
   queriedAt: "2026-12-29T10:00:00.000Z",
 }));
-const demoMedicationReconciliation = reconcileMedicationEvidence({
-  assertions: syntheticMedicationAssertions,
-  coverage: demoMedicationCoverage,
-  policy: { asOf: "2026-12-29T11:00:00.000Z", staleAfterMs: 30 * 24 * 60 * 60 * 1000 },
-});
 const demoMedicationProof = proveMedicationStatusClaim({
   claim: {
     id: "claim-demo-metformin-status",
@@ -64,7 +60,6 @@ const demoMedicationProof = proveMedicationStatusClaim({
   coverage: demoMedicationCoverage,
   policy: { evaluatedAt: "2026-12-29T12:00:00.000Z", staleAfterMs: 30 * 24 * 60 * 60 * 1000 },
 });
-const demoMetforminGroup = demoMedicationReconciliation.groups[0];
 
 function Status({ value }: { value: Patient["status"] }) {
   const labels = { SUPPORTED:"Supported", CONFLICTED:"Conflicted", PARTIAL:"Partial", STALE:"Stale" };
@@ -80,6 +75,35 @@ export default function Home() {
   const [showNotifications, setShowNotifications] = useState(false);
   const resolved: string[] = [];
   const [mobileNav, setMobileNav] = useState(false);
+  const [demoReviewDecisions, setDemoReviewDecisions] = useState<ReconciliationDecision[]>([]);
+  const [reviewOutcome, setReviewOutcome] = useState<ReconciliationDecision["outcome"]>("DEFERRED");
+  const [reviewRationale, setReviewRationale] = useState("");
+
+  const reviewedDemoReconciliation = useMemo(() => reconcileMedicationEvidence({
+    assertions: syntheticMedicationAssertions,
+    coverage: demoMedicationCoverage,
+    decisions: demoReviewDecisions,
+    policy: { asOf: "2026-12-29T11:00:00.000Z", staleAfterMs: 30 * 24 * 60 * 60 * 1000 },
+  }), [demoReviewDecisions]);
+  const demoMetforminGroup = reviewedDemoReconciliation.groups[0];
+
+  const recordDemoReview = () => {
+    const rationale = reviewRationale.trim();
+    if (!rationale) return;
+    const previousDecision = demoReviewDecisions[demoReviewDecisions.length - 1];
+    const decision: ReconciliationDecision = {
+      id: `demo-review-${Date.now()}`,
+      medicationDisplay: "Metformin",
+      outcome: reviewOutcome,
+      actor: { id: "demo-clinician-01", displayName: "Dr. Ibrahim Malik", role: "Consultant physician" },
+      decidedAt: new Date().toISOString(),
+      rationale,
+      referencedAssertionIds: syntheticMedicationAssertions.map((assertion) => assertion.id),
+      ...(previousDecision ? { supersedesDecisionId: previousDecision.id } : {}),
+    };
+    setDemoReviewDecisions((current) => [...current, decision]);
+    setReviewRationale("");
+  };
 
   const filteredPatients = useMemo(() => patients.filter(p => {
     const matches = [p.name,p.mrn,p.department].join(" ").toLowerCase().includes(query.toLowerCase());
@@ -194,6 +218,20 @@ export default function Home() {
                 ].map(([label, passed])=><div className="proof-check-row" key={String(label)}><span>{String(label)}</span><b className={passed?"proof-pass":"proof-fail"}>{passed?"Pass":"Flag"}</b></div>)}
               </div>
               <div className="proof-reasons"><b>Why this claim is not supported</b>{demoMedicationProof.reasons.map(reason=><p key={reason}><AlertTriangle size={13}/>{reason}</p>)}</div>
+              <div className="demo-review-form">
+                <div className="demo-review-heading"><b>Clinician review</b><span>LOCAL DEMO ONLY</span></div>
+                <label htmlFor="demo-review-outcome">Review outcome</label>
+                <select id="demo-review-outcome" value={reviewOutcome} onChange={(event)=>setReviewOutcome(event.target.value as ReconciliationDecision["outcome"])}>
+                  <option value="ACCEPTED">Accept reviewed evidence</option>
+                  <option value="REJECTED">Reject reviewed evidence</option>
+                  <option value="DEFERRED">Defer decision</option>
+                </select>
+                <label htmlFor="demo-review-rationale">Review rationale</label>
+                <textarea id="demo-review-rationale" value={reviewRationale} onChange={(event)=>setReviewRationale(event.target.value)} rows={3} placeholder="Describe what was reviewed and why..." />
+                <button className="secondary-btn" disabled={!reviewRationale.trim()} onClick={recordDemoReview}>Record demo review</button>
+                <p>Decision is held in component memory for this browser session only. It is not saved to a server, EHR, or durable audit log.</p>
+                {demoMetforminGroup.review.decisions.length>0&&<div className="demo-review-latest"><b>Latest recorded demo decision</b><span>{demoMetforminGroup.review.decisions[demoMetforminGroup.review.decisions.length-1].outcome} · {demoMetforminGroup.review.decisions[demoMetforminGroup.review.decisions.length-1].actor.displayName}</span></div>}
+              </div>
             </div>
             <div className="drawer-section-title evidence-list-heading">INSPECTABLE SOURCE ASSERTIONS <span>{demoMedicationProof.evidenceSources.length} SOURCES</span></div>
             <div className="proof-source-list">
