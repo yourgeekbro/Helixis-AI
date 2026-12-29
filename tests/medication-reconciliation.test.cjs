@@ -167,3 +167,32 @@ test("retains a conflicted assessment alongside duplicate and review metadata", 
   assert.equal(result.groups[0].review.coverage, "NEEDS_REVIEW");
   assert.equal(result.groups[0].assertions.length, 2);
 });
+
+test("a human decision does not overwrite a conflicted evidence assessment", () => {
+  const stopped = fixtures.syntheticMedicationAssertions[0];
+  const active = fixtures.syntheticMedicationAssertions[1];
+  const result = domain.reconcileMedicationEvidence({
+    assertions: [stopped, active],
+    coverage: [fixtures.completeMedicationCoverage],
+    decisions: [makeDecision({
+      id: "decision-accept-conflict",
+      referencedAssertionIds: [stopped.id, active.id],
+      rationale: "Clinician review recorded for demonstration; no source assertion is modified.",
+    })],
+    policy,
+  });
+  assert.equal(result.groups[0].review.coverage, "REVIEWED");
+  assert.equal(result.groups[0].assessment.state, "CONFLICTED");
+  assert.equal(result.groups[0].assertions.length, 2);
+});
+
+test("rejects a decision with an invalid timestamp or missing rationale", () => {
+  const result = domain.reconcileMedicationEvidence({
+    assertions: [makeAssertion()],
+    coverage: [fixtures.completeMedicationCoverage],
+    decisions: [makeDecision({ decidedAt: "not-a-date", rationale: " " })],
+    policy,
+  });
+  assert.equal(result.rejectedDecisions.length, 1);
+  assert.equal(result.groups[0].review.coverage, "NEEDS_REVIEW");
+});
