@@ -556,3 +556,46 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 **Pull request**
 - Opened [PR #9 — Tenant-scoped review audit persistence foundation](https://github.com/yourgeekbro/Helixis-AI/pull/9), targeting `feat/server-side-review-workflow` and stacked on PR #8.
 - CI run [#27](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52496004226) was queued when first checked; subsequent commits to the branch retrigger CI. Final status is pending.
+
+
+### 2026-12-29 — P8 PostgreSQL integration validation
+
+**Goal**
+- Replace the P7 fake-SQL-only confidence gap with repeatable integration checks against a real PostgreSQL server and the same restricted role model documented for runtime use.
+
+**Changes on feat/postgres-integration-tests**
+- Added tests/postgres-review-repository.integration.test.cjs, which applies the P7 migration to an ephemeral PostgreSQL database and exercises the actual repository adapter through a pg transaction wrapper.
+- The test provisions a temporary runtime role that is explicitly non-superuser, non-owner, and NOBYPASSRLS, with SELECT/INSERT grants only.
+- Added assertions for transaction-local tenant context, forced RLS metadata, cross-tenant read isolation, cross-tenant write rejection, denied UPDATE/DELETE/TRUNCATE privileges, append-only trigger behavior, same-group supersession foreign-key enforcement, concurrent same-key inserts, matching idempotent retry behavior, and mismatching fingerprint rejection.
+- Added the pg package as a development dependency and the npm run test:postgres script. The production application has no new database connection configuration.
+- Added a dedicated GitHub Actions job with a disposable PostgreSQL 16 service container. The normal unit-test run skips the integration test when HELIXIS_TEST_DATABASE_URL is absent.
+- Updated docs/review-audit-persistence.md with the test contract, local invocation, CI behavior, and explicit limits.
+- Expanded the CI pull-request base-branch filter for this stacked P8 branch.
+
+**Architecture and safety decisions**
+- The integration test creates and destroys a temporary database role and test table/function inside the disposable CI database; it does not configure or connect to an institutional or production database.
+- The restricted runtime role has only SELECT and INSERT. Separate privileged migration/test operations validate the append-only trigger; production runtime credentials are not present.
+- PostgreSQL 16 CI results validate only the tested schema/adapter behavior. They do not establish the behavior of a managed production database, pooler, secret manager, backup system, or institution-specific role configuration.
+- No API route, authentication provider, tenant membership resolver, patient data model, EHR/HIS connection, chart write, or live patient data is introduced.
+
+**Validation**
+- P7 standard CI run #30 completed successfully: dependency installation, lint, typecheck, unit tests, and production build. https://github.com/yourgeekbro/Helixis-AI/actions/runs/52496115980
+- First P8 run [#32](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52497450084) passed lint, typecheck, unit tests, and production build. The PostgreSQL assertions executed through the expected RLS, permission, foreign-key, and append-only checks, but test teardown failed because the temporary role still held a schema grant. Added DROP OWNED before DROP ROLE and corrected the cleanup statement; rerun is pending. Do not claim PostgreSQL integration tests pass until the rerun reports success.
+- No local test/build is claimed.
+
+**Known limitations**
+- CI uses PostgreSQL 16 in an ephemeral service; the target production PostgreSQL version and deployment topology remain unselected.
+- The test harness uses a privileged connection to provision the test role and apply the migration; production provisioning and secret management remain unimplemented.
+- Authentication, tenant membership, role/capability policy, server API route, audit retention, backup/recovery, and institutional review remain outstanding.
+- The schema does not yet enforce source assertion references with foreign keys because a normalized evidence store has not been designed.
+- Passing this suite would not establish production security, clinical safety, regulatory compliance, or institutional readiness.
+
+**Next**
+1. Verify both P8 CI jobs and fix any PostgreSQL, lint, typecheck, unit-test, or build failures.
+2. Review identity/session and tenant membership architecture before adding a review API route; do not accept tenant or actor identity from request bodies.
+3. Define a normalized evidence/source persistence model and its referential-integrity strategy.
+4. Agree retention, correction, export, backup/recovery, and privileged-access controls with institutional stakeholders.
+
+**Pull request**
+- P8 branch: feat/postgres-integration-tests, based on P7 branch feat/review-audit-persistence-foundation.
+- Opened [PR #10 — Verify review audit persistence against PostgreSQL](https://github.com/yourgeekbro/Helixis-AI/pull/10), targeting feat/review-audit-persistence-foundation and stacked on PR #9. CI run details are pending.
