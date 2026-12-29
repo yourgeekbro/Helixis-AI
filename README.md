@@ -25,3 +25,9 @@ The first workflow is consultant encounter preparation for complex General Medic
 ## Safety boundary
 
 This is a demonstration shell, not a validated clinical decision-support system. It does not connect to a hospital system, generate medical advice, write to a chart, or make autonomous clinical decisions. Future clinical data access must be read-only by default, institutionally authorized, server-side scoped and auditable. Missing or unavailable sources must never be presented as proof that a condition, medication or event does not exist.
+
+## Clinical domain foundation
+
+The first medication evidence domain primitives are being introduced under `lib/domain/clinical`. They preserve source assertions, separate clinical effective time from source-recorded time, represent coverage explicitly, and keep order, dispense, administration and patient-reported events distinct. See [the clinical domain model specification](docs/clinical-domain-model.md).
+
+The current domain model and fixtures are engineering foundations only. They are not clinically validated and do not provide medication recommendations.
