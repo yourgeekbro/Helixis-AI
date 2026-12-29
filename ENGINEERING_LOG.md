@@ -866,7 +866,7 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - No credentials, secrets, network connections, FHIR/HL7 adapters, sync workers, patient data, live EHR/HIS integration, chart writes, autonomous clinical decisions or clinical endpoint.
 
 **Validation**
-- P39 full GitHub Actions validation is pending. Do not mark this milestone complete until both quality and PostgreSQL integration jobs pass.
+- Initial P39 run [#52592015092](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52592015092): lint and typecheck passed; PostgreSQL repository integration tests passed; unit tests had one fixture assertion failure. The revocation-terminal test supplied stale expectedStateVersion 1 after the revoke transition had advanced the record to version 3, so the implementation correctly returned VERSION_CONFLICT before reaching the terminal-transition assertion. Corrected the test to submit version 3. Full rerun pending.
 
 **Next**
 - P40: define connector capability manifests, immutable version identity, publisher submission and version/capability-specific certification contracts. Keep certification separate from institution connection authorization.
