@@ -6,7 +6,7 @@
 - **Product statement:** An intelligence layer to help clinicians eliminate consultant blindness.
 - **Repository:** https://github.com/yourgeekbro/Helixis-AI
 - **Log started:** 2026-12-29
-- **Current phase:** P40 connector capability manifests and publisher certification contracts; synthetic-data demonstration only; clinical endpoints remain blocked
+- **Current phase:** P41 institutional connection authorization and credential-reference contracts; synthetic-data demonstration only; clinical endpoints remain blocked
 - **Current baseline:** Initial workspace PR #1 merged into `main`; governance milestones P31–P35 subsequently merged externally. See the milestone entries below for exact PRs and CI evidence.
 
 ---
@@ -902,6 +902,34 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - Corrected full GitHub Actions run [#52593376094](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52593376094) passed both jobs: lint, typecheck, unit tests, production build and PostgreSQL repository integration.
 
 **Next**
-1. Complete P40 CI and address any failures with adversarial tests and log updates.
+1. P40 is fully CI-validated by run #52593376094.
 2. P41: define hospital-owned connection authorization and non-secret credential-reference contracts; ensure institution-scoped permissions remain independent from publisher certification.
 3. P43: implement sandbox conformance and certification evidence test harnesses before considering executable third-party connector artifacts.
+
+
+### P41 — Institutional connection authorization and credential references — 2026-12-30
+
+**Product rule**
+- The hospital independently authorizes a connector for an exact tenant, organization, facility set, artifact/version and capability subset.
+- Platform publisher certification remains a separate prerequisite and never grants hospital access.
+- The hospital may authorize a narrower scope than the publisher requested or the platform certified.
+
+**Implementation on `feat/institutional-connection-authorization`**
+- Added `lib/domain/integration/connection-authorization.ts` with institution-scoped verified authorizer context and an explicit `INSTITUTION_CONNECTION_AUTHORIZE` capability.
+- Authorization binds tenant, organization, exact facility set, publisher, integration, connector version and artifact digest.
+- Each capability grant must be certified for the exact connector artifact; scopes, resource types and authentication methods must be subsets of the manifest declaration.
+- Added non-secret credential reference contract with provider class (Secret Manager, KMS, HSM or institution-managed), opaque reference and version reference. Rejects URI userinfo/query/fragment, password/token/API-key literal forms and other invalid locators. No credential value is accepted or retrieved.
+- Added effective/expiry times, evidence reference, reason, authorizer identity and exact-scope matching helper.
+- Tests cover cross-tenant/org/facility denial, missing capability, revoked/expired/mismatched certification, undeclared capability, scope escalation, invalid credential references, future/expired authorization, exact-scope matching and absence of credential values.
+- Added `docs/institutional-connection-authorization.md`.
+
+**Safety and limitations**
+- This is a pure contract, not an authentication adapter, durable authorization store, revocation event store, secret-store integration or network connection.
+- Publisher certification signature/revocation verification remains a trusted server-side integration prerequisite. No hospital endpoint is contacted.
+- No live patient data, EHR/HIS integration, chart writes, autonomous clinical decisions or clinical endpoint. Synthetic metadata only.
+
+**Validation**
+- P41 GitHub Actions validation pending. P40 remains validated by run [#52593376094](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52593376094).
+
+**Next**
+- Complete P41 CI, then proceed to P42 normalized source receipts and immutable import-event contracts, followed by P43 sandbox conformance and integration validation.
