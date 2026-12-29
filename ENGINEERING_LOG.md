@@ -444,7 +444,7 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - Reloading the page clears the local demo decision.
 
 **Validation**
-- P5 changes are queued for CI. P4 UI CI passed all five gates: [run #13](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52488315003).
+- P5 CI run #14 passed dependency installation, lint, typecheck, unit tests, and production build: [run #14](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52488733324). P4 UI CI also passed all five gates: [run #13](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52488315003).
 - No local build is claimed because this environment cannot clone/install the repository.
 
 **Known limitations**
@@ -457,3 +457,10 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 2. Open PR #7 targeting `feat/evidence-inspection-workspace`; merge order remains PR #3, #4, #5, #6, then #7.
 3. Design a server-side append-only review API and audit store before any production review workflow.
 4. Add authentication, role/tenant authorization, audit retention, and security threat model before live clinical integration.
+
+
+**Pull request and validation**
+- Opened PR [#7 — Clinician review interaction prototype](https://github.com/yourgeekbro/Helixis-AI/pull/7).
+- PR #7 targets `feat/evidence-inspection-workspace` and is stacked on PR #6.
+- CI run #14 passed install, lint, typecheck, unit tests, and production build. [Run #14](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52488733324).
+- No PR has been merged as part of P5.
