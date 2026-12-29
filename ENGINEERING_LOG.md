@@ -1029,3 +1029,31 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - No sandbox runtime, durable nonce store, trust registry service, key distribution/revocation service, artifact execution, credentials, live endpoints, patient data, EHR/HIS access or chart writes.
 - P44 validates signed statements only; cryptographic signature verification does not prove the runner actually enforced its isolation claims.
 - CI pending; P44 is not validated until all quality and PostgreSQL jobs pass.
+
+
+### P44 — Validation and merge confirmation — 2026-12-30
+- GitHub Actions run [#52599713145](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52599713145) passed both required jobs: lint, typecheck, unit tests, production build and PostgreSQL integration.
+- PR [#55](https://github.com/yourgeekbro/Helixis-AI/pull/55) was subsequently closed and marked merged externally. No merge action was performed here.
+- P44 remains an attestation-verification contract, not proof that a real runner enforced isolation.
+
+### P45 — Durable sandbox runner trust registry and nonce persistence — 2026-12-30
+- Added migration `0005_sandbox_runner_trust.sql` for immutable platform-scoped Ed25519 public-key records, append-only registration/revocation events and unique attestation nonce records.
+- Added `PostgresSandboxRunnerTrustRepository` with public-key validation, immutable key registration, terminal revocation, active-key listing and atomic replay-safe nonce consumption. It implements P44's nonce-store interface.
+- Added unit and PostgreSQL integration tests for key lifecycle, idempotency, revocation, concurrent-safe database uniqueness, nonce replay, restricted non-owner runtime role and append-only enforcement.
+- Trust metadata is platform control-plane data, not tenant clinical data; no tenant RLS is applied. Dedicated role must be non-owner/non-superuser/no-BYPASSRLS and SELECT/INSERT only.
+- No private key storage, operator authentication, trust-management API, HSM/KMS integration, live runner, artifact execution, patient data, EHR/HIS or clinical endpoint.
+- CI pending; P45 is not validated until both required jobs pass.
+
+
+#### P45 CI failure correction — 2026-12-30
+- Initial run [#52600737299](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52600737299) passed lint, typecheck, unit tests and production build; PostgreSQL integration failed in one test fixture.
+- Root cause: the test intended to exercise reusing an existing issuer/key ID with different public-key material, but accidentally changed the key ID. That made it a distinct valid key registration while reusing the first registration's globally unique event ID, so PostgreSQL correctly rejected the duplicate event primary key before the intended identity-conflict assertion.
+- Corrected the fixture to retain the same issuer and key ID while changing only the public key. The repository should then reject the attempted key replacement as `TRUST_KEY_IDENTITY_CONFLICT`, before inserting another event.
+- No production implementation change was made for this fixture error. Full CI rerun required; P45 remains unvalidated until both jobs pass.
+
+
+#### P45 second PostgreSQL CI failure correction — 2026-12-30
+- Corrected run [#52601154210](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52601154210) passed lint, typecheck, unit tests and production build; PostgreSQL integration failed at the final nonce-row count assertion.
+- Root cause: after adding a concurrent replay test, the fixture intentionally consumed two distinct nonce values (one sequential replay case and one concurrent race case), but the final persistence assertion still expected one row. PostgreSQL correctly stored two unique nonce records.
+- Corrected the expected durable nonce count from 1 to 2. The concurrent assertion separately verifies exactly one CONSUMED and one REPLAY result for the same nonce.
+- No production code change. Full CI rerun required; P45 remains unvalidated until both required jobs pass.
