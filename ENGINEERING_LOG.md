@@ -737,3 +737,12 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - Audit persistence failure fails closed. Retries must reuse the same idempotency key because the underlying operation may already have committed.
 - Added synthetic workflow tests and docs. The workflow is not a route or deployed service; identity, membership, strict JSON Schema validation, trust-key registry, database pool, migration runner, and institutional operational controls remain injected external dependencies.
 - No live clinical endpoint, patient data, EHR/HIS integration, chart writes, or autonomous clinical decisions. P35 CI pending.
+
+
+### P35 workflow hardening and inherited CI corrections — 2026-12-29
+
+- Made workflow audit event IDs deterministic from tenant/register/idempotency scope and used operation-stable timestamps so a retry with the same request context can be idempotent.
+- Evaluation now requires a caller-supplied trusted timestamp; callers must reuse the same timestamp, request ID, and idempotency key on retry.
+- Removed the unused concrete repository dependency; workflow remains interface-driven and institution adapters are injected.
+- Restored malformed inherited PostgreSQL integration fixtures and isolated expected permission-denial assertions in separate transactions for P32/P33.
+- Full P35 GitHub Actions validation pending.
