@@ -842,3 +842,20 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 1. Inspect both CI jobs, especially PostgreSQL RLS, foreign-key, constraint, and append-only behavior.
 2. Add a typed repository only after subject-reference and encryption/key-management boundaries are agreed.
 3. Design claim-proof persistence after the evidence repository contract is established.
+
+
+### 2026-12-29 — P12 PostgreSQL validation completed
+
+**CI evidence**
+- GitHub Actions run [#57](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52516296833) completed with conclusion `success`.
+- Quality job passed lint, TypeScript typecheck, unit tests, and production build.
+- PostgreSQL integration job passed service initialization, dependency installation, and `npm run test:postgres`.
+- The run validates the current P12 head `54a8462e2174e8b9f1d43782fc28faf3c4044f70`.
+
+**Result and boundary**
+- The P12 schema/integration test slice is CI-validated for the behaviors exercised by the synthetic fixtures: tenant isolation, source-reference tenant/subject binding, interval and coverage checks, and append-only/runtime permission enforcement.
+- This is not a production security certification and does not establish suitability for live patient data.
+- PR [#19](https://github.com/yourgeekbro/Helixis-AI/pull/19) remains open and unmerged, stacked on PR #16. No merge was performed.
+
+**Next engineering step**
+- Review and specify a typed server-side evidence repository contract, preserving transaction-local tenant scoping and opaque subject references. Keep source content out of persistence; do not add live data connectors or patient identity mapping.
