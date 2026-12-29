@@ -945,3 +945,37 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 **P41 third CI failure and test correction — 2026-12-30**
 - CI run [#52595453330](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52595453330) passed lint but failed the unit-test stage. The failing case changed the requested connector version and expected PUBLISHER_CERTIFICATION_REQUIRED; the implementation correctly rejects the request earlier as CONNECTOR_IDENTITY_MISMATCH because connector identity is bound to the manifest before certification status is evaluated. This was an incorrect test expectation, not a product-code defect.
 - Updated the test to assert CONNECTOR_IDENTITY_MISMATCH for a connector-version mismatch. Commit: 80ab85171cdf364e1098a7dc55e98f40b9c7aced. Full CI rerun required; no PostgreSQL integration success is inferred from the prior run.
+
+
+### P42 — Normalized source receipts and immutable import-event contracts — 2026-12-30
+
+**P41 validation and repository state**
+- P41 full GitHub Actions run [#52595981225](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52595981225) passed both jobs: lint, typecheck, unit tests, production build and PostgreSQL integration.
+- GitHub reports P41 PR [#52](https://github.com/yourgeekbro/Helixis-AI/pull/52) merged externally at `ecf646f355011cf2e8f96423f644ec4c99cd3d99`. No merge action was performed here.
+
+**Goal**
+- Define normalized, provenance-preserving source receipts and an append-only import lifecycle without introducing a connector runtime, live data access or clinical trust claims.
+
+**Implementation on `feat/source-receipts-import-events`**
+- Added `lib/domain/integration/source-receipts.ts` with a versioned receipt contract binding tenant, integration registration, institutional connection authorization, publisher/integration, connector artifact/version, source system/instance/opaque record/version, payload digest/media type, receipt time, retrieval coverage, idempotency key and receipt fingerprint.
+- Receipt metadata deliberately excludes raw payload bytes, clinical text, patient demographics, resolved subject identifiers and extracted assertions.
+- Added explicit requested and observed coverage windows, completeness state and limitation codes so partial retrieval cannot be presented as complete.
+- Added immutable import event types for receipt recording, transport validation pass/failure, identity quarantine, import commit and rejection.
+- Added per-import event sequence and predecessor linkage, tenant/import/receipt scope checks, validation-report references, bounded reason-code requirements and terminal quarantine/rejection/failure states.
+- Added deterministic lifecycle projection and replay classification for append, identical replay and idempotency conflict.
+- Added driver-neutral receipt and event repository interfaces requiring atomic idempotency, expected-version compare-and-swap, tenant-scoped reads and append-only persistence.
+- Added adversarial unit tests in `tests/source-receipts.test.cjs` and design boundaries in `docs/source-receipts-import-events.md`.
+- Added P42 branch to the CI pull-request target allow-list.
+
+**Trust and safety boundaries**
+- Connection authorization, transport/ingestion validation and clinical evidence validation remain independent gates.
+- IMPORT_COMMITTED means only that the ingestion transaction was accepted; it is not proof of patient identity, clinical validity, completeness or clinical trust.
+- Hashes/fingerprints are trusted ingress inputs. The pure validator checks their format but does not hash bytes, verify signatures or authenticate the producer.
+- Opaque source record references may still be sensitive in a real deployment and require institution-approved encryption, access controls, retention and logging restrictions.
+- No PostgreSQL migration/adapter, RLS policy, API route, queue, connector execution, FHIR/HL7 adapter, sync worker, patient identity resolution, raw payload storage, live patient data, EHR/HIS access, chart writes, autonomous clinical decisions or clinical endpoint was added.
+
+**Validation**
+- P42 GitHub Actions validation is pending. Do not treat the contracts as validated until both the quality and PostgreSQL integration jobs complete successfully.
+
+**Next**
+- P43: sandbox conformance and integration validation framework. It should test connector behavior against declared capabilities, authorization scope and receipt/event invariants without executing untrusted artifacts against live systems or using real patient data.
