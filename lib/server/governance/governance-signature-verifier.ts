@@ -1,6 +1,6 @@
 import { createPublicKey, verify as verifySignature } from "node:crypto";
 
-export type GovernanceSignaturePurpose = "REGISTER_APPROVAL" | "EVIDENCE_ATTESTATION" | "APPROVAL_LIFECYCLE_EVENT";
+export type GovernanceSignaturePurpose = "REGISTER_APPROVAL" | "EVIDENCE_ATTESTATION" | "APPROVAL_LIFECYCLE_EVENT" | "AUDIT_CHECKPOINT";
 export type GovernancePayloadValue = string | number | boolean | null;
 export type GovernanceSignaturePayload = Readonly<Record<string, GovernancePayloadValue>>;
 
@@ -42,7 +42,7 @@ export type GovernanceSignatureVerification =
   | { valid: false; reason: GovernanceSignatureFailure };
 
 const DOMAIN = "HELIXIS-GOVERNANCE-SIGNATURE-V1";
-const PURPOSES: readonly GovernanceSignaturePurpose[] = ["REGISTER_APPROVAL", "EVIDENCE_ATTESTATION", "APPROVAL_LIFECYCLE_EVENT"];
+const PURPOSES: readonly GovernanceSignaturePurpose[] = ["REGISTER_APPROVAL", "EVIDENCE_ATTESTATION", "APPROVAL_LIFECYCLE_EVENT", "AUDIT_CHECKPOINT"];
 
 function isTimestamp(value: unknown): value is string {
   return typeof value === "string" &&
