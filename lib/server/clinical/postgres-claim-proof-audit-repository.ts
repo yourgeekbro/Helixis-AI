@@ -52,15 +52,17 @@ export class PostgresClaimProofAuditRepository {
         !event.requestId?.trim() || event.requestId.length > 128 ||
         !event.actor?.issuer?.trim() || event.actor.issuer.length > 512 ||
         !event.actor?.subject?.trim() || event.actor.subject.length > 256 ||
-        !Number.isFinite(Date.parse(event.occurredAt)) ||
+        !Number.isFinite(Date.parse(event.occurredAt)) || new Date(event.occurredAt).toISOString() !== event.occurredAt ||
         !["READ_ONE", "READ_LIST"].includes(event.action) ||
         !["SUCCESS", "DENIED", "FAILURE"].includes(event.outcome) ||
         (event.outcome === "SUCCESS" && event.reason !== undefined) ||
-        (event.outcome !== "SUCCESS" && event.reason === undefined)) {
+        (event.outcome !== "SUCCESS" && event.reason === undefined) ||
+        (event.reason !== undefined && !["INVALID_REQUEST", "IDENTITY_INVALID", "MEMBERSHIP_DENIED", "CAPABILITY_DENIED", "SUBJECT_ACCESS_DENIED", "CURSOR_INVALID", "INTERNAL_ERROR"].includes(event.reason))) {
       throw new Error("Claim-proof audit event failed persistence validation.");
     }
     const allowed = new Set(["schemaVersion", "eventType", "occurredAt", "requestId", "actor", "tenantId", "action", "outcome", "reason"]);
-    if (Object.keys(event).some((key) => !allowed.has(key))) {
+    if (Object.keys(event).some((key) => !allowed.has(key)) ||
+        Object.keys(event.actor).some((key) => key !== "issuer" && key !== "subject")) {
       throw new Error("Claim-proof audit event contains unsupported fields.");
     }
   }
