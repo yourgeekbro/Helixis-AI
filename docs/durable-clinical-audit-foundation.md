@@ -40,3 +40,9 @@ Persist the P19 metadata-only claim-proof read audit event in PostgreSQL with te
 4. Define audit outage behavior, operational alerting, backup/retention, export/WORM requirements, and institution-owned audit review.
 5. Add rate limiting, request tracing, structured protected telemetry, and security review.
 6. Only then add a Next.js route that composes these dependencies. Keep it read-only and inaccessible until all gates pass.
+
+
+**Schema refinement after CI**
+- The first migration shape check failed on PostgreSQL 16 with SQLSTATE 22P02; replacing it with `jsonb_object_length` then failed because that function is not available in the PostgreSQL runtime used by CI.
+- The audit table now stores only normalized typed metadata columns (including schema version and event type), rather than a redundant JSONB event blob. This makes the database field set explicit and avoids depending on non-portable JSON object functions.
+- The repository enforces the exact P19 event and actor key allow-lists before insert. Full PostgreSQL integration must pass on this schema before validation is claimed.
