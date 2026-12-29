@@ -210,3 +210,8 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 2. Generate and commit a package lockfile from a network-enabled development environment.
 3. Add unit-test infrastructure alongside the first clinical domain model in P1; do not add meaningless placeholder tests just to report a test count.
 4. Update this log with the CI run URL, commit, and exact results.
+
+**Pull request**
+- Opened PR [#2 — Establish CI and TypeScript quality gates](https://github.com/yourgeekbro/Helixis-AI/pull/2).
+- Branch head at PR creation: `2975400f371ec821e0b60b4470438518d2dfe11c`.
+- PR is open and not merged. CI outcome has not yet been verified.
