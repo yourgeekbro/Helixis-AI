@@ -373,3 +373,52 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - PR #5 targets `feat/medication-reconciliation-engine` and is stacked on PR #4.
 - CI run #10 passed all gates on 2026-12-29: install, lint, typecheck, unit tests, and production build. [Run #10](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52487711548).
 - No PR has been merged as part of P2/P3 work.
+
+
+### 2026-12-29 — P4 evidence inspection workspace integration (implementation in progress)
+
+**Goal**
+- Surface P1-P3 reconciliation and proof results in the existing clinician workspace so users can inspect the source evidence behind a clinical state.
+
+**Changes on `feat/evidence-inspection-workspace`**
+- Connected the patient drawer to the P1 medication evidence fixtures, P2 reconciliation service, and P3 medication-status proof checker.
+- Added a structured proof panel for the synthetic Ahmed Khan / Metformin example, including proof status, reconciliation state, human review coverage, individual deterministic checks, and proof reasons.
+- Added inspectable source assertion cards showing source kind, display name, source-local record ID, source-asserted status, effective date, recorded date, and assertion ID.
+- Kept source status labels distinct from reconciliation states; ACTIVE/STOPPED are source assertions, while SUPPORTED/CONFLICTED/PARTIAL/STALE are derived evidence states.
+- Other synthetic patient rows explicitly state that no patient-specific proof fixture is wired; they do not reuse the Ahmed Khan evidence.
+- Added responsive proof panel styling and `docs/evidence-inspection-workspace.md`.
+
+**Domain/UI decisions**
+- The UI consumes domain-service outputs; it does not independently calculate proof or reconciliation state.
+- The current contradictory fixture intentionally renders CONFLICTED, and no UI action can convert it to supported or rewrite source evidence.
+- Evidence proof is shown as a structured contract result, not as a clinical recommendation or claim of adherence.
+
+**Validation**
+- Initial P4 CI run #11 failed at lint because of one unescaped apostrophe in JSX and existing unused imports/state; no typecheck, tests, or build ran in that attempt. These lint issues were corrected. Intermediate run #12 was cancelled by the concurrency policy when the engineering log was updated. Latest run #13 passed dependency installation, lint, typecheck, unit tests, and production build: [run #13](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52488315003). P3 CI passed all gates: [run #10](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52487711548).
+- No local build is claimed because this environment cannot clone/install the repository.
+
+**Safety/privacy**
+- All patient and evidence records remain fabricated.
+- No live clinical data, EHR/HIS integration, chart writes, or autonomous decisions are added.
+
+**Known limitations**
+- The proof panel is currently wired to one synthetic patient fixture only.
+- The dashboard's existing queue and resolved controls remain demonstration-only and are not persisted clinician review records.
+- Live loading, error, and source-authorization states remain future work pending an approved integration.
+
+**Next**
+1. Run lint, typecheck, tests, and production build for the UI integration.
+2. Open PR #6 targeting `feat/evidence-bound-clinical-claims`; merge order remains PR #3, #4, #5, then #6.
+3. Replace the local-only demonstration interactions with a persisted, auditable clinician review workflow after the evidence contract is reviewed.
+4. Design security, tenancy, source authorization, and audit controls before any live institutional integration.
+
+
+**CI correction**
+- Removed unused UI imports and unused setter, escaped the JSX apostrophe, and removed an unused binding in the reconciliation helper.
+- Latest CI run #13 passed all five gates on the corrected P4 branch head.
+
+**Pull request and validation**
+- Opened PR [#6 — Connect evidence proof and source inspection to workspace](https://github.com/yourgeekbro/Helixis-AI/pull/6).
+- PR #6 targets `feat/evidence-bound-clinical-claims` and is stacked on PR #5.
+- Latest CI run #13 passed install, lint, typecheck, unit tests, and production build. [Run #13](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52488315003).
+- No PR has been merged as part of P4.
