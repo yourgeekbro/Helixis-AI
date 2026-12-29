@@ -32,7 +32,7 @@ function makeTransaction(overrides = {}) {
   };
 }
 test("OIDC transaction-store contract", async (t) => {
-  defineOidcTransactionStoreContract({
+  await defineOidcTransactionStoreContract({
     test: (name, fn) => t.test(name, fn),
     createStore: async () => new InMemoryTransactionStore(),
     makeTransaction,
