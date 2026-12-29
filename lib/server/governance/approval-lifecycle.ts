@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type {
   GovernanceSignaturePayload, GovernanceTrustKey, SignedGovernanceEnvelope,
 } from "./governance-signature-verifier";
@@ -68,8 +69,17 @@ export function reduceApprovalLifecycle(
   let state: ApprovalLifecycleState = {
     status: "NOT_REQUESTED", approvalExpiresAt: null, sequence: 0, lastEventId: null,
   };
+  let previousOccurredAt = 0;
   for (const event of events) {
     if (event.sequence !== state.sequence + 1) throw new ApprovalLifecycleError("EVENT_SEQUENCE_INVALID");
+    if (!isTimestamp(event.occurredAt) || Date.parse(event.occurredAt) < previousOccurredAt) {
+      throw new ApprovalLifecycleError("EVENT_INVALID");
+    }
+    previousOccurredAt = Date.parse(event.occurredAt);
+    if (state.status === "APPROVED" && state.approvalExpiresAt &&
+        Date.parse(event.occurredAt) >= Date.parse(state.approvalExpiresAt)) {
+      state = { ...state, status: "EXPIRED" };
+    }
     switch (event.eventType) {
       case "REQUESTED":
         if (!["NOT_REQUESTED", "REVOKED", "EXPIRED", "SUPERSEDED"].includes(state.status)) {
@@ -164,15 +174,23 @@ export async function recordApprovalLifecycleEvent(input: {
     tenantId: input.tenantId, registerId: event.registerId,
     registerVersion: event.registerVersion, role: event.role,
   });
+  const canonical = JSON.stringify(event, Object.keys(event).sort());
+  const fingerprint = createHash("sha256").update(canonical).digest("hex");
+  const existing = history.find(item => item.idempotencyKey === input.idempotencyKey);
+  if (existing) {
+    if (existing.requestFingerprint !== fingerprint || existing.payload.eventId !== event.eventId) {
+      throw new ApprovalLifecycleError("EVENT_INVALID");
+    }
+    return { status: "ALREADY_RECORDED", state: reduceApprovalLifecycle(history.map(item => item.payload), now) };
+  }
   const state = reduceApprovalLifecycle(history.map(item => item.payload), now);
   if (event.sequence !== state.sequence + 1) throw new ApprovalLifecycleError("EVENT_SEQUENCE_INVALID");
   const nextState = reduceApprovalLifecycle([...history.map(item => item.payload), event], now);
-  const canonical = JSON.stringify(event, Object.keys(event).sort());
   const stored: StoredApprovalLifecycleEvent = {
     tenantId: input.tenantId, payload: event, signature: input.signature,
     verifiedKeyId: verification.keyId, verifiedSignerRef: verification.signerRef,
     signatureVerifiedAt: now.toISOString(), idempotencyKey: input.idempotencyKey,
-    requestFingerprint: canonical,
+    requestFingerprint: fingerprint,
   };
   const status = await input.repository.append(stored);
   return { status, state: nextState };
