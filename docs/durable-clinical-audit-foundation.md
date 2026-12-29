@@ -55,3 +55,12 @@ Persist the P19 metadata-only claim-proof read audit event in PostgreSQL with te
 - Missing, inactive, mismatched, or invalid membership results have no audit context and therefore cannot cause a tenant-scoped clinical audit write. The route never copies the caller's tenant selector into an audit event.
 - If denial-audit persistence fails, the route returns a generic 500. No clinical content is returned.
 - This is not the pre-membership security audit channel. Unauthenticated and membership-resolution failures still require an institution-selected security logging/audit service with approved identity, minimization, retention, and access controls. No caller-supplied tenant or subject selector may be placed into that channel by default.
+
+
+## P21/P22 — Denial and list-route orchestration
+- The read-one and read-list orchestration now append metadata-only denial events for capability and subject-access denials only after the service resolves an active membership matching the verified identity.
+- Invalid signed cursors are also audited only after membership, capability, and subject authorization have succeeded. Invalid or missing membership never supplies tenant audit context.
+- The list handler uses strict query parsing, the scope-bound HMAC cursor codec, and one-row lookahead. It returns no more than the requested public page size and issues a next cursor only when a further row exists.
+- Both successful list reads and post-membership denials are durably audited before the response. Audit persistence failure returns a generic 500. The public denial remains a generic response.
+- No tenant ID, subject reference, cursor, proof identifier, or clinical snapshot is included in the audit event or list response envelope.
+- These handlers remain framework-neutral. No Next.js route or live clinical endpoint is registered.
