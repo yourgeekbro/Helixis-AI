@@ -22,11 +22,12 @@ const membership = {
 };
 
 function fixture({ member = membership, subjectAllowed = true, proofs = {} } = {}) {
-  const calls = { membership: [], subject: [], get: [], list: [] };
+  const calls = { membership: [], subject: [], get: [], list: [], cursor: [] };
   const service = new ClaimProofReadService({
     now: () => now,
     memberships: { async findMembership(input) { calls.membership.push(input); return member; } },
     subjects: { async canReadSubject(input) { calls.subject.push(input); return subjectAllowed; } },
+    cursorCodec: { decode(token, scope) { calls.cursor.push({ token, scope }); return { evaluatedAt: "2026-12-29T10:00:00.000Z", proofId: "proof-older" }; } },
     proofs: {
       async get(input) { calls.get.push(input); return proofs.get ?? null; },
       async list(input) { calls.list.push(input); return proofs.list ?? []; },
@@ -73,13 +74,14 @@ test("denies subject outside the verified user's authorized scope before proof l
   assert.equal(ctx.calls.get.length, 0);
 });
 
-test("list applies the same authorization chain and passes only resolved tenant scope", async () => {
+test("list decodes signed cursor only after the complete authorization chain", async () => {
   const ctx = fixture({ proofs: { list: [{ proofId: "proof-1" }] } });
   const result = await ctx.service.list({
     principal, tenantId: "tenant-alpha", subjectRef: "opaque-subject-1", limit: 5,
-    before: "2026-12-30T00:00:00.000Z",
+    before: { evaluatedAt: "2026-12-29T10:00:00.000Z", proofId: "proof-older" },
   });
   assert.deepEqual(result, { ok: true, value: [{ proofId: "proof-1" }] });
+  assert.deepEqual(ctx.calls.cursor[0], { token: "signed.cursor.token", scope: { tenantId: "tenant-alpha", subjectRef: "opaque-subject-1" } });
   assert.deepEqual(ctx.calls.list[0], {
     tenantId: "tenant-alpha", subjectRef: "opaque-subject-1", limit: 5,
     before: "2026-12-30T00:00:00.000Z",
