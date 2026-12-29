@@ -115,3 +115,17 @@ test("expired identity is denied before subject or proof lookup", async () => {
   assert.equal(ctx.calls.subject.length, 0);
   assert.equal(ctx.calls.get.length, 0);
 });
+
+test("list denies membership and subject access before cursor decoding or proof reads", async () => {
+  const noMembership = fixture({ member: null });
+  const denied = await noMembership.service.list({ principal, tenantId: "tenant-alpha", subjectRef: "subject", cursorToken: "signed.cursor.token" });
+  assert.deepEqual(denied, { ok: false, reason: "MEMBERSHIP_NOT_FOUND" });
+  assert.equal(noMembership.calls.cursor.length, 0);
+  assert.equal(noMembership.calls.list.length, 0);
+
+  const noSubject = fixture({ subjectAllowed: false });
+  const subjectDenied = await noSubject.service.list({ principal, tenantId: "tenant-alpha", subjectRef: "subject", cursorToken: "signed.cursor.token" });
+  assert.deepEqual(subjectDenied, { ok: false, reason: "SUBJECT_ACCESS_DENIED" });
+  assert.equal(noSubject.calls.cursor.length, 0);
+  assert.equal(noSubject.calls.list.length, 0);
+});
