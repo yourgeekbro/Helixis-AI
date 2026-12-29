@@ -775,3 +775,20 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 1. Run the conformance harness in CI.
 2. When a real transaction-store adapter is selected, run this same suite against its ephemeral integration database and add encryption, retention, isolation, and failure-mode tests.
 3. Continue with provider-neutral session-security contracts only after reviewing the institution's required session lifecycle.
+
+
+### 2026-12-29 — PR #16 CI failure triage and corrections
+
+**CI evidence**
+- Run [#52504789273](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52504789273) failed in both required jobs.
+- Quality job: lint and typecheck passed; unit tests failed and production build was skipped. The four nested OIDC transaction-store tests were cancelled because the parent test did not await the promises returned by `t.test()`.
+- PostgreSQL job: the concurrent idempotency case raised SQLSTATE `23505` on `helixis_review_decisions_pk`. The insert handled only the idempotency unique constraint, while both concurrent requests used the same decision primary key.
+- Node.js 20 action deprecation was a warning and was not the cause of either job failure.
+
+**Corrections prepared**
+- Made the reusable OIDC contract helper asynchronous, await all nested test results, and await the helper in its parent test.
+- Changed the review repository insert to untargeted `ON CONFLICT DO NOTHING`, so any unique conflict falls through to the idempotency-key lookup. A primary-key collision without a matching idempotency row remains an explicit error rather than silently returning another decision.
+
+**Validation status**
+- Corrections are committed to the PR #16 branch; CI rerun is required. Do not claim the fixes pass until both the general quality job and dedicated PostgreSQL integration job complete successfully.
+- No production OIDC authentication or provider integration was added.
