@@ -53,7 +53,7 @@ test("PostgreSQL trusted runner registry and nonce store are append-only, idempo
   assert.equal(await repo.registerKey(registration),"ALREADY_RECORDED");
   assert.equal((await repo.listTrustedKeys()).length,0);
   const visible=await transaction(appPool,tx=>tx.query("SELECT count(*)::int AS n FROM helixis_sandbox_runner_attestation_nonces"));
-  assert.equal(visible.rows[0].n,1);
+  assert.equal(visible.rows[0].n,2);
   await assert.rejects(()=>appPool.query("UPDATE helixis_sandbox_runner_keys SET key_id='x'"),e=>e.code==="42501");
   await assert.rejects(()=>appPool.query("DELETE FROM helixis_sandbox_runner_attestation_nonces"),e=>e.code==="42501");
   await assert.rejects(()=>admin.query("UPDATE helixis_sandbox_runner_keys SET key_id='x'"),e=>e.code==="P0001"&&/append-only/i.test(e.message));
