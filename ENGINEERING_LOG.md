@@ -684,4 +684,5 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 
 **Pull request**
 - P10 branch: `docs/authentication-threat-model`, based on `feat/identity-tenant-authorization-contract`.
-- P10 PR link and CI result will be appended after creation.
+- Opened [PR #12 — Authentication threat model and provider decision record](https://github.com/yourgeekbro/Helixis-AI/pull/12), targeting `feat/identity-tenant-authorization-contract`.
+- No Actions run was visible at the time of this update; verify PR checks after GitHub schedules them.
