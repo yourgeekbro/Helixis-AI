@@ -164,6 +164,8 @@ Important behavior:
 - xmldom 0.8.15 is the patched 0.8.x release for the published 2026 parser issues affecting versions through 0.8.14.
 - The 2026 Node-SAML advisories affecting versions through 5.2.0 were reviewed in P89.1; 5.3.0 is the first version identified as fixing the transform-counting and Redirect SigAlg issues. This still requires rechecking immediately before any future package pin.
 
+- The 2026-12-29 advisory set includes three additional fixes first present in 5.3.0: non-XMLDSig-namespace Transform elements could bypass transform counting and cause unauthenticated CPU denial of service (GHSA-595x-9cv7-rg8f); attacker-controlled Redirect `SigAlg` could trigger catastrophic regular-expression backtracking (GHSA-5v8g-mvp7-q3pr); and a replay-cache collision involving `InResponseTo` could undo assertion replay rejection (GHSA-p963-3f26-437m). The reviewed 5.3.0 candidate is above the reported affected range, but the exact tagged source and lockfile must still be rechecked before any future pin. The first two issues also reinforce independent message-size, algorithm, and CPU-boundary controls.
+
 This is a version-specific advisory screen, not a guarantee that no unknown or newly disclosed issue exists. Re-run the advisory review and inspect the exact lockfile again before P89.4 selection.
 
 ## Helixis repository baseline issue discovered
@@ -208,3 +210,15 @@ A follow-up review of the current npm package documentation for the exact 5.3.0 
 - This validates the documentation change against repository lint/typecheck/unit/build and PostgreSQL/migration CI gates; it does not validate SAML runtime behavior or close any P89.2 security gate.
 
 The package remains a candidate only. The full dependency advisory/source review, parser adversarial tests, strict algorithm/field adapter, durable atomic replay store, ingress limits, exact-version fixture suite and independent security review remain open.
+
+### Additional 2026-12-29 Node-SAML advisory cross-check
+
+The current advisory index identifies three additional issues fixed in 5.3.0, all reported as affecting versions through 5.2.0:
+
+| Advisory | Affected behavior | Candidate implication |
+|---|---|---|
+| [GHSA-595x-9cv7-rg8f](https://github.com/node-saml/node-saml/security/advisories/GHSA-595x-9cv7-rg8f) | Transform counting could ignore Transform elements outside the XMLDSig namespace while the XML signature engine still processed them, enabling CPU exhaustion. | Keep exact 5.3.0+ pin; retain strict XML size/transform limits and CPU abuse tests. |
+| [GHSA-5v8g-mvp7-q3pr](https://github.com/node-saml/node-saml/security/advisories/GHSA-5v8g-mvp7-q3pr) | Attacker-controlled Redirect `SigAlg` could trigger catastrophic regex backtracking. | Keep exact 5.3.0+ pin; independently constrain accepted Redirect algorithm identifiers and input lengths. |
+| [GHSA-p963-3f26-437m](https://github.com/node-saml/node-saml/security/advisories/GHSA-p963-3f26-437m) | In 5.2.0, an `InResponseTo`/assertion replay-cache key collision could undo replay rejection. | Require the fixed release and Helixis-specific replay-cache isolation, namespacing and concurrency tests. |
+
+This advisory cross-check is based on the current public advisory index and package documentation, not an independent exploit reproduction. It does not replace inspection of the exact tagged source or adversarial tests. Node-SAML 5.3.0 remains only a candidate; the dependency is not installed or selected.
