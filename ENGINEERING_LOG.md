@@ -510,3 +510,238 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 **Pull request**
 - Opened [PR #8 — Define server-side clinician review workflow](https://github.com/yourgeekbro/Helixis-AI/pull/8), targeting `feat/clinician-review-prototype` and stacked on PR #7. PR head: `b347b3ebe9e8226f5f038a91384e13d01409fa06`.
 - GitHub Actions run [#15](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52494249695) was queued when this log was last checked; no passing CI result is claimed yet.
+
+
+### 2026-12-29 — P7 review audit persistence foundation
+
+**P6 validation correction**
+- The earlier P6 entry recorded CI as pending at the time of its first check. Subsequent GitHub Actions runs #23 and #25 completed successfully. Run [#25](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52494294341) passed install, lint, typecheck, unit tests, and production build on commit `aa9c0f69ff70ff8ee52bf5b845fe54e1841f3c3f`.
+
+**Goal**
+- Add a tenant-scoped PostgreSQL persistence schema and repository adapter for P6 review decisions, while keeping the application decoupled from a specific SQL driver and avoiding claims of a deployed database.
+
+**Changes on `feat/review-audit-persistence-foundation`**
+- Added `db/migrations/0001_review_decisions.sql` with tenant-scoped decision identity, tenant-scoped idempotency uniqueness, medication group identity, optional same-tenant/same-group supersession foreign key, JSON decision snapshot, and database creation timestamp.
+- Enabled and forced PostgreSQL row-level security using a transaction-local `helixis.tenant_id` setting.
+- Added an append-only trigger rejecting UPDATE and DELETE. Runtime role provisioning guidance explicitly excludes UPDATE, DELETE, TRUNCATE, ownership, and BYPASSRLS.
+- Added `PostgresReviewDecisionRepository`, which sets tenant context in the transaction, uses unique-conflict-safe insert semantics, returns the original record for matching idempotent retries, and rejects idempotency-key reuse with a different fingerprint.
+- Added a driver-neutral transactional SQL interface; no database package or connection secret was added.
+- Made medication group scope an explicit repository input rather than parsing it from the fingerprint. Bound the stable request fingerprint to the authenticated actor ID as well as normalized review request fields, preventing an idempotency key from replaying under a different reviewer.
+- Added fake-SQL adapter tests and `docs/review-audit-persistence.md` describing deployment requirements and validation limits.
+- Expanded CI pull-request base filters for the P7 stacked branch.
+
+**Architecture and safety decisions**
+- PostgreSQL is the proposed persistence target for review audit records; this is a schema/adapter implementation, not a connected or deployed service.
+- Runtime tenant isolation depends on PostgreSQL RLS plus a non-owner, non-BYPASSRLS application role. A verified server identity must supply tenant context; request-body tenant IDs are not trusted.
+- The adapter requires a transaction abstraction pinned to one connection. Production use must validate concurrency and isolation behavior against a real PostgreSQL instance.
+- Review snapshots remain distinct from source assertions and evidence proof. The schema does not invent a patient/evidence data model or imply clinical correctness.
+- The schema does not implement legal retention, correction, deletion, export, or institutional audit policy.
+
+**Validation**
+- Added unit tests for transaction-local tenant setting, append result, matching idempotent retry, fingerprint mismatch, and migration security invariants.
+- CI for P7 is pending at the time of this log update. No PostgreSQL integration test or deployed database validation is claimed.
+
+**Known limitations**
+- Migration has not been applied to a running database; no driver, database URL, secret, identity provider, or API route is configured.
+- Fake SQL tests cannot prove PostgreSQL RLS, triggers, unique-index concurrency, role permissions, or connection-pool transaction behavior.
+- Assertion references are checked by the P6 service but are not database foreign keys until a normalized evidence store is designed.
+- Production deployment requires privileged migration role, restricted runtime role grants, real database integration tests, backup/recovery controls, and institutional retention policy.
+
+**Next**
+1. Run CI and fix any TypeScript/test/lint/build failures.
+2. Add PostgreSQL integration tests using a real ephemeral PostgreSQL service and least-privilege runtime role.
+3. Review identity provider/session architecture and tenant membership resolution before exposing any API route.
+4. Define evidence/source persistence and audit retention with clinical, security, and institutional stakeholders.
+
+**Pull request**
+- Opened [PR #9 — Tenant-scoped review audit persistence foundation](https://github.com/yourgeekbro/Helixis-AI/pull/9), targeting `feat/server-side-review-workflow` and stacked on PR #8.
+- CI run [#27](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52496004226) was queued when first checked; subsequent commits to the branch retrigger CI. Final status is pending.
+
+
+### 2026-12-29 — P8 PostgreSQL integration validation
+
+**Goal**
+- Replace the P7 fake-SQL-only confidence gap with repeatable integration checks against a real PostgreSQL server and the same restricted role model documented for runtime use.
+
+**Changes on feat/postgres-integration-tests**
+- Added tests/postgres-review-repository.integration.test.cjs, which applies the P7 migration to an ephemeral PostgreSQL database and exercises the actual repository adapter through a pg transaction wrapper.
+- The test provisions a temporary runtime role that is explicitly non-superuser, non-owner, and NOBYPASSRLS, with SELECT/INSERT grants only.
+- Added assertions for transaction-local tenant context, forced RLS metadata, cross-tenant read isolation, cross-tenant write rejection, denied UPDATE/DELETE/TRUNCATE privileges, append-only trigger behavior, same-group supersession foreign-key enforcement, concurrent same-key inserts, matching idempotent retry behavior, and mismatching fingerprint rejection.
+- Added the pg package as a development dependency and the npm run test:postgres script. The production application has no new database connection configuration.
+- Added a dedicated GitHub Actions job with a disposable PostgreSQL 16 service container. The normal unit-test run skips the integration test when HELIXIS_TEST_DATABASE_URL is absent.
+- Updated docs/review-audit-persistence.md with the test contract, local invocation, CI behavior, and explicit limits.
+- Expanded the CI pull-request base-branch filter for this stacked P8 branch.
+
+**Architecture and safety decisions**
+- The integration test creates and destroys a temporary database role and test table/function inside the disposable CI database; it does not configure or connect to an institutional or production database.
+- The restricted runtime role has only SELECT and INSERT. Separate privileged migration/test operations validate the append-only trigger; production runtime credentials are not present.
+- PostgreSQL 16 CI results validate only the tested schema/adapter behavior. They do not establish the behavior of a managed production database, pooler, secret manager, backup system, or institution-specific role configuration.
+- No API route, authentication provider, tenant membership resolver, patient data model, EHR/HIS connection, chart write, or live patient data is introduced.
+
+**Validation**
+- P7 standard CI run #30 completed successfully: dependency installation, lint, typecheck, unit tests, and production build. https://github.com/yourgeekbro/Helixis-AI/actions/runs/52496115980
+- First P8 run [#32](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52497450084) passed lint, typecheck, unit tests, and production build. The PostgreSQL assertions executed through the expected RLS, permission, foreign-key, and append-only checks, but test teardown failed because the temporary role still held a schema grant. Added DROP OWNED before DROP ROLE and corrected the cleanup statement; rerun is pending. Do not claim PostgreSQL integration tests pass until the rerun reports success.
+- No local test/build is claimed.
+
+**Known limitations**
+- CI uses PostgreSQL 16 in an ephemeral service; the target production PostgreSQL version and deployment topology remain unselected.
+- The test harness uses a privileged connection to provision the test role and apply the migration; production provisioning and secret management remain unimplemented.
+- Authentication, tenant membership, role/capability policy, server API route, audit retention, backup/recovery, and institutional review remain outstanding.
+- The schema does not yet enforce source assertion references with foreign keys because a normalized evidence store has not been designed.
+- Passing this suite would not establish production security, clinical safety, regulatory compliance, or institutional readiness.
+
+**Next**
+1. Verify both P8 CI jobs and fix any PostgreSQL, lint, typecheck, unit-test, or build failures.
+2. Review identity/session and tenant membership architecture before adding a review API route; do not accept tenant or actor identity from request bodies.
+3. Define a normalized evidence/source persistence model and its referential-integrity strategy.
+4. Agree retention, correction, export, backup/recovery, and privileged-access controls with institutional stakeholders.
+
+**Pull request**
+- P8 branch: feat/postgres-integration-tests, based on P7 branch feat/review-audit-persistence-foundation.
+- Opened [PR #10 — Verify review audit persistence against PostgreSQL](https://github.com/yourgeekbro/Helixis-AI/pull/10), targeting feat/review-audit-persistence-foundation and stacked on PR #9. CI run details are pending.
+
+
+### 2026-12-29 — P9 identity and tenant authorization boundary
+
+**Goal**
+- Define a provider-neutral trust boundary for verified identity, tenant membership, and reviewer capability before exposing any server-side clinical review API.
+
+**Changes on feat/identity-tenant-authorization-contract**
+- Added lib/server/auth/contracts.ts with a verified-principal contract, explicit clinical capability names, tenant membership record, authoritative membership repository interface, and resolved tenant access context.
+- Added lib/server/auth/tenant-access.ts to deny missing tenant selection, invalid/expired identity timestamps, missing/inactive memberships, and issuer/subject/tenant scope mismatches. A client-selected tenant is treated only as an untrusted lookup selector.
+- Added lib/server/auth/reviewer-context.ts to create the P6 reviewer context only when the resolved tenant membership explicitly grants clinical:medication-review:write. Actor identity is namespaced by issuer and subject; display name and role are taken from tenant membership.
+- Added tests/server-auth.test.cjs for active membership, missing/suspended membership, mismatched subject/tenant, invalid/expired timestamps, and capability denial.
+- Added docs/identity-and-tenant-authorization.md with the trust boundary, proposed OIDC/session baseline, institutional decisions, tests, and explicit non-implementation statements.
+- Expanded the CI pull-request base-branch filter for P9.
+- P8 PR #10 is merged in GitHub state into feat/review-audit-persistence-foundation. Its PostgreSQL 16 integration run [#35](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52497790821) passed both jobs: standard quality checks and PostgreSQL repository integration.
+
+**Architecture and safety decisions**
+- No identity-provider vendor is selected. No token verification, sign-in, session cookie, tenant directory, role mapping, API route, or production auth is implemented.
+- VerifiedIdentity may only be constructed by a future server authentication adapter after signature, issuer, audience, nonce/state/PKCE, time, and assurance checks. The P9 helpers only perform basic timestamp and membership consistency checks.
+- Tenant ID supplied by a client is never trusted as authority; the membership repository must bind issuer + subject + requested tenant to an active tenant-scoped membership.
+- Authorization is capability-based and deny-by-default. Institutional owners must define role-to-capability mapping and supersession rules.
+- No live patient data, EHR/HIS integration, chart writes, medical advice, or autonomous clinical decisions.
+
+**Validation**
+- P8 PostgreSQL CI run #35 passed: https://github.com/yourgeekbro/Helixis-AI/actions/runs/52497790821
+- P9 CI run [#37](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52499029064) completed successfully: lint, typecheck, unit tests, production build, and PostgreSQL repository integration all passed.
+- No local test/build is claimed; validation evidence is from GitHub Actions.
+
+**Known limitations**
+- A TypeScript interface cannot prove a principal was cryptographically verified; the future auth adapter and module boundaries must enforce this trust contract.
+- The tenant membership repository is an interface only; no authoritative directory or provisioning/deprovisioning flow exists.
+- Role-to-capability mapping, MFA/assurance requirements, session duration/revocation, CSRF strategy, audit retention, and incident response require institutional/security decisions.
+- No server API route is exposed and the local-only review prototype remains non-durable.
+
+**Next**
+1. Run and review P9 CI; correct any implementation or test failures.
+2. Decide the institutional identity provider, OIDC application model, session strategy, MFA requirements, and tenant membership source after a threat model.
+3. Implement the actual server authentication adapter and authoritative membership repository only after those choices.
+4. Add a server review route with schema validation, CSRF/origin protection, capability checks, idempotency, rate limits, and structured security audit events.
+5. Define evidence/source persistence and tenant-scoped referential integrity before broadening beyond the synthetic review fixture.
+
+**Pull request**
+- P9 branch: feat/identity-tenant-authorization-contract, based on P8 merge commit 337024bd1f7a0b074c73f48152ccf5ea733a9356.
+- Opened [PR #11 — Identity and tenant authorization boundary](https://github.com/yourgeekbro/Helixis-AI/pull/11). It remains open and unmerged.
+- CI run [#37](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52499029064) passed both jobs.
+
+
+### 2026-12-29 — P10 authentication threat model and provider decision record
+
+**Goal**
+- Convert the P9 identity/tenant boundary into a reviewable security design baseline, while avoiding an unsupported identity-provider or membership-directory choice.
+
+**Changes on `docs/authentication-threat-model`**
+- Added `docs/authentication-threat-model.md` covering security objectives, assets, trust boundaries, threat scenarios, required mitigations, a minimum protected-request authorization sequence, pre-launch verification gates, open institutional decisions, and explicit limitations.
+- Added `docs/identity-provider-decision.md` as ADR-001. It records that provider selection is deferred until a pilot institution confirms its IdP, tenant model, authoritative membership source, MFA/assurance policy, session requirements, and operational ownership.
+- Updated this engineering log with P9 PR #11 and CI run #37 final results.
+
+**Architecture and security decisions**
+- Retain the P9 provider-neutral contracts. Do not choose Entra ID, Okta, Keycloak, Auth0, or another provider by assumption; examples in ADR-001 are illustrative only.
+- Protected operations must fail closed across identity verification, session validation, membership resolution, capability checks, tenant-scoped database context, request validation, and durable audit append.
+- Explicitly cover cross-tenant access through routes, repositories, connection pools, caches, background jobs, and audit retrieval—not only the initial membership lookup.
+- No provider-specific adapter, login, session, membership directory, API route, or production security control is implemented in P10.
+
+**Validation**
+- P9 GitHub Actions run [#37](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52499029064) passed both jobs: lint/typecheck/unit tests/production build and PostgreSQL repository integration.
+- P10 CI run [#39](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52499552754) passed both jobs: lint/typecheck/unit tests/production build and PostgreSQL integration. No local build or tests are claimed.
+- P9 PR [#11](https://github.com/yourgeekbro/Helixis-AI/pull/11) remains open and unmerged.
+
+**Safety and privacy**
+- No live patient data, EHR/HIS connection, chart write, medical advice, or autonomous clinical decision logic added.
+- The threat model is a design baseline, not an institutional security assessment, penetration test, compliance attestation, or production-readiness claim.
+
+**Known limitations**
+- The participating institution has not supplied its identity provider, membership authority, MFA/assurance requirements, session policy, deployment architecture, or role-to-capability policy.
+- No production authentication, authorization directory, protected route, session lifecycle, security monitoring, or incident response capability exists yet.
+- Threats and controls require validation by institutional security/privacy stakeholders and against the actual deployment topology.
+
+**Next**
+1. Review P10 threat model and ADR with the pilot institution; record actual IdP and membership source decisions before coding a vendor adapter.
+2. Once those decisions exist, implement the provider adapter and server-managed session with protocol-level tests for signature, issuer, audience, time, nonce/state/PKCE, key rotation, revocation, and assurance.
+3. Implement the authoritative tenant membership repository and institutional role-to-capability mapping, including revocation freshness.
+4. Only after the trust chain is implemented and tested, design the protected review API route and verify CSRF/origin, tenant isolation, audit persistence, idempotency, rate limits, and security events.
+
+**Pull request**
+- P10 branch: `docs/authentication-threat-model`, based on `feat/identity-tenant-authorization-contract`.
+- Opened [PR #12 — Authentication threat model and provider decision record](https://github.com/yourgeekbro/Helixis-AI/pull/12), targeting `feat/identity-tenant-authorization-contract`.
+- PR #12 CI run [#39](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52499552754) passed both jobs.
+
+
+### 2026-12-29 — P11 vendor-neutral OIDC integration seam
+
+**Goal**
+- Make safe implementation progress on authentication without selecting an identity provider or inventing institutional membership policy.
+
+**Changes on `feat/oidc-integration-seam`**
+- Added `lib/server/auth/oidc-contracts.ts` with OIDC deployment configuration, server-side authorization transaction/store interfaces, an authentication-adapter interface, and a configuration-shape validator.
+- Added `tests/oidc-contracts.test.cjs` for HTTPS endpoint constraints, required OIDC scope, explicit asymmetric algorithm allowlist, malformed scope rejection, authentication-age validation, and URL credential/fragment rejection.
+- Added `docs/oidc-integration-seam.md` with the future adapter's protocol obligations: Authorization Code + PKCE, one-time state/nonce transaction consumption, issuer/audience/signature/time/nonce/assurance validation, JWKS rotation, secret minimization, and fail-closed behavior.
+- No provider SDK, OIDC discovery, token exchange, JWT/JWKS verification, callback route, login UI, session cookie, transaction-store implementation, or membership directory was added.
+
+**Validation**
+- P10 CI run [#39](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52499552754) passed both jobs: lint/typecheck/unit tests/production build and PostgreSQL repository integration.
+- P11 CI has not yet been observed; validation is pending GitHub Actions.
+- No local test/build is claimed.
+
+**Security boundaries and limitations**
+- Configuration validation checks shape only; it does not authenticate users or validate an issuer/token.
+- The OIDC interfaces are contracts only. A future implementation must use vetted protocol libraries and independently tested transaction storage and session management.
+- Institutional IdP, authoritative membership source, MFA/assurance, session policy, deployment topology, and operational ownership remain undecided.
+- No live patient data, EHR/HIS integration, chart write, medical advice, or autonomous clinical decision logic added.
+
+**Next**
+1. Run P11 CI and resolve any lint, type, unit, build, or PostgreSQL integration failures.
+2. Obtain the pilot institution's identity provider and membership-source decisions; then implement a concrete adapter using a maintained OIDC library and protocol-level integration tests.
+3. Implement server-managed session lifecycle and authoritative membership resolution before exposing any protected review API.
+4. Revisit the OIDC configuration policy with institutional security, including any strictly isolated local-development exception.
+
+**Pull request**
+- P11 branch: `feat/oidc-integration-seam`, descended from the P10 authentication design commit.
+- Opened cumulative [PR #13 — Tenant authorization and OIDC integration contracts](https://github.com/yourgeekbro/Helixis-AI/pull/13), targeting `feat/review-audit-persistence-foundation`. PR #13 remains open and unmerged.
+- GitHub Actions run for the P11 head commit has not yet appeared; verify CI and resolve any failures before treating this milestone as validated.
+
+
+### 2026-12-29 — P11 CI failure triage and correction
+
+**Trigger**
+- Reviewed the uploaded GitHub Actions Unit tests log for run [#43](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52501250327).
+- The suite reported 49 passed, 1 failed, and 1 skipped. The sole failure was the OIDC redirect validation test: `javascript:alert(1)` is parsed by the platform URL parser, then rejected by the validator's HTTPS-only policy as `REDIRECT_URI_MUST_USE_HTTPS`; the test incorrectly expected `REDIRECT_URI_INVALID`.
+
+**Correction**
+- Updated `tests/oidc-contracts.test.cjs` to assert `REDIRECT_URI_MUST_USE_HTTPS` for a syntactically parseable but insecure callback scheme.
+- No production validator behavior was weakened or changed. The HTTPS-only callback policy remains intact.
+- Created branch `fix/oidc-redirect-validation-test` from the merged P11 foundation and committed the test correction.
+
+**Validation**
+- The uploaded run #43 log establishes the original failure. A new CI run for the correction is pending; no passing rerun is claimed.
+- The PostgreSQL integration test was skipped in this run's general unit-test job; the dedicated PostgreSQL workflow job must be checked separately.
+
+**PR state clarification**
+- GitHub currently reports PR #13 merged at merge commit `68ab809fc1381614f7f4cc348d5906c2f10f913e`. This merge occurred in repository state outside this assistant's action; do not attribute it to this work.
+- The correction is on `fix/oidc-redirect-validation-test`; open a follow-up PR against `feat/review-audit-persistence-foundation` and verify its checks.
+
+**Next**
+1. Open the focused test-correction PR and inspect all CI jobs, including the dedicated PostgreSQL integration job.
+2. If CI passes, retain the correction; if it fails, inspect the failing job logs and fix the underlying issue.
+3. Resume concrete OIDC implementation only after the pilot institution identifies its IdP, authoritative membership source, MFA/assurance and session policies.

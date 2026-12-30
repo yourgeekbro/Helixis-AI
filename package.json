@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
-    "test": "tsc --project tsconfig.test.json && node --test tests/*.test.cjs"
+    "test": "tsc --project tsconfig.test.json && node --test tests/*.test.cjs",
+    "test:postgres": "tsc --project tsconfig.test.json && node --test tests/postgres-review-repository.integration.test.cjs"
   },
   "dependencies": {
     "next": "^15.3.0",
@@ -22,6 +23,7 @@
     "@types/react-dom": "^19.0.0",
     "eslint": "^8.57.1",
     "eslint-config-next": "^15.3.0",
+    "pg": "^8.16.3",
     "typescript": "^5.7.0"
   }
 }
