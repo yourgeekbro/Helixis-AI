@@ -1843,7 +1843,8 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - Replace stale P77/P78 pending-validation statements with their final CI and merge outcomes.
 
 **Validation**
-- Pending cleanup pull-request CI: lint, typecheck, unit tests, production build and PostgreSQL repository integration.
+- PR #83 head `92f3d7e67936bfa52f006c9523821e6e8bb32171` passed lint, typecheck, unit tests and production build, plus PostgreSQL repository integration, in CI run 52774206462.
+- PR #83 remains open for review/merge; the cleanup is CI-validated on its current implementation head.
 
 **Branch maintenance**
 - The repository inventory contains four merged feature branches awaiting deletion: `feat/authorized-claim-proof-read-service`, `feat/governance-audit-ledger-verification`, `feat/p74-durable-institution-connection-authorization` and `feat/versioned-governance-register-store`. `main` is retained. Branch deletion must be completed through a GitHub control with delete-branch permission; the available repository connection in this session does not expose that operation.
