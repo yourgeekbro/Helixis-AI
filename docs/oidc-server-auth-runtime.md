@@ -35,7 +35,7 @@ All values must be environment-specific and secret-managed by the deployment pla
 The session expires no later than the verified ID-token expiry. No refresh-token persistence or refresh flow is implemented in P55. MFA is recognized only for explicitly configured AMR values that map to a supported method (`otp`/`totp` → TOTP, `hwk`/`fido` → WebAuthn, `passkey` → passkey). An IdP claim that does not match the configured mapping does not create MFA evidence.
 
 ## Database migration and runtime permissions
-Apply `db/migrations/0008_oidc_sessions.sql` with a privileged migration role. The application runtime role must be non-owner, NOSUPERUSER and NOBYPASSRLS. Grant only:
+Apply `db/migrations/0002_oidc_authorization_transactions.sql`, then `db/migrations/0008_oidc_sessions.sql`, then `db/migrations/0027_oidc_transaction_schema_compatibility.sql`, in that order, with a privileged migration role. The 0008 transaction-table `CREATE TABLE IF NOT EXISTS` does not update the legacy 0002 table; 0027 supplies the shared schema without discarding existing encrypted transaction rows. The application runtime role must be non-owner, NOSUPERUSER and NOBYPASSRLS. Grant only:
 - `SELECT, INSERT, DELETE` on `helixis_oidc_authorization_transactions` (single-use transaction consumption is a DELETE ... RETURNING).
 - `SELECT, INSERT` on `helixis_web_sessions`.
 - Column-level `UPDATE (revoked_at)` on `helixis_web_sessions`.
