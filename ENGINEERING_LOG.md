@@ -1251,3 +1251,11 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - Corrected the owner membership EXISTS predicate in both bounded query variants to use the same declared owner-membership alias. No RLS policy, database privilege or authorization boundary was weakened.
 - Final run [#52680348492](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52680348492) passed both required jobs. Quality passed lint, TypeScript typecheck, unit tests and production build. PostgreSQL integration passed the complete tenant authorization, lifecycle and P58 organization overview/invitation/owner-marker assertions.
 - PR [#62](https://github.com/yourgeekbro/Helixis-AI/pull/62) remains open and unmerged, stacked on P57 PR #61.
+
+
+#### P17 CI correction — encrypted OIDC nonce round trip — 2026-12-30
+- PR [#8](https://github.com/yourgeekbro/Helixis-AI/pull/8) failed in CI run [#52682668524](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52682668524). Lint passed; TypeScript typecheck failed because the PostgreSQL OIDC transaction adapter returned a transaction without the required raw `nonce` field. The PostgreSQL job stopped at the same TypeScript compilation error before executing integration assertions.
+- The OIDC contract requires both the raw nonce (for ID-token nonce validation) and its digest (for integrity comparison). Updated the encrypted payload to include the raw nonce, restored it on consume, and reject incomplete payloads. The raw nonce remains encrypted at rest; it is never added as a plaintext database column.
+- Updated the PostgreSQL integration fixture to include a correctly derived SHA-256 nonce digest, and added an assertion that the raw nonce is not present in ciphertext as plaintext. Updated the migration comment and design documentation to describe the actual encrypted fields.
+- No tenant authorization, OIDC provider configuration, clinical route, database deployment, or patient-data access was enabled by this correction. The injected cipher remains deployment-supplied; CI uses only an ephemeral test cipher.
+- CI rerun required; the Vercel deployment status was separately reported as failed and is not diagnosed or represented as fixed by this change.
