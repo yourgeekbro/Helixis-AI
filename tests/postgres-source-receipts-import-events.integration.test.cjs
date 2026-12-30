@@ -194,8 +194,10 @@ test("PostgreSQL institutional connection authorization is tenant-isolated, appe
         /unexpired institutional authorization already exists/i.test(error.message),
     );
 
-    const { PostgresSourceReceiptImportEventRepository, sourceReceiptFingerprint, importEventFingerprint } =
+    const { PostgresSourceReceiptImportEventRepository } =
       require("../.test-dist/lib/domain/integration/postgres-source-receipt-import-event-repository.js");
+    const { sourceReceiptFingerprint, importEventFingerprint } =
+      require("../.test-dist/lib/domain/integration/source-receipt-fingerprints.js");
     const sourceRepo = new PostgresSourceReceiptImportEventRepository(database);
     await admin.query(fs.readFileSync("db/migrations/0026_durable_source_receipts_import_events.sql", "utf8"));
     await admin.query("GRANT SELECT,INSERT ON public.helixis_source_receipts,public.helixis_import_events TO " + role);

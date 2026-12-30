@@ -36,7 +36,7 @@ import {
 import {
   importEventFingerprint,
   sourceReceiptFingerprint,
-} from "./postgres-source-receipt-import-event-repository";
+} from "./source-receipt-fingerprints";
 
 export const REQUIRED_RELEASE_CONTROLS = [
   "INSTITUTIONAL_IDENTITY_AND_TENANT_ACCESS",
