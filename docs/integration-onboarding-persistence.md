@@ -35,12 +35,12 @@ This milestone does not create a network connection, retrieve credentials, execu
 
 PostgreSQL integration tests cover tenant isolation, forced RLS, registration idempotency, append-only history, event ordering, stale-version rejection, conflicting replay, event projection, and the production activation block. The migration is CI-tested only and is not deployed by this pull request.
 
-## Remaining P74–P78 sequence
+## Remaining P76–P78 sequence
 
 - P74: Implemented in the P74 branch: durable institutional connection authorization and append-only suspension/revocation lifecycle, still separate from publisher certification.
-- P75: Add the combined onboarding preflight that binds exact artifact, capability, facility scope, certification, authorization and sandbox conformance evidence.
+- P75: Implemented in the stacked P75 branch: deterministic combined preflight binds exact registration, artifact/manifest digest, institution-authorized capability subset, facility scope, certification, authorization and synthetic sandbox conformance. It is read-only and cannot activate production.
 - P76: Add trusted operational validation evidence and independently verify runner attestation/replay-protection status.
 - P77: Add source receipt/import persistence with tenant-scoped idempotency and immutable event chaining.
 - P78: Add the final controlled release-readiness evaluator and operator evidence package. Production activation remains blocked unless every required gate is verified and the institution's external approval is recorded.
 
-The sequence is a proposed implementation plan. Institutional identity provider, secret manager, sandbox infrastructure, source endpoints, operational owners and approvals remain unselected/unprovided.
+P75 is a pure evaluator with no persistence or connector runtime. Its CI validation and PR merge are separate acceptance steps. Institutional identity provider, secret manager, trusted sandbox infrastructure, source endpoints, operational owners and approvals remain unselected/unprovided.
