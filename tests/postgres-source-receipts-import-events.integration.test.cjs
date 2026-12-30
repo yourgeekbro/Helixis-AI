@@ -14,6 +14,9 @@ const {
 const {
   PostgresInstitutionalConnectionAuthorizationRepository,
 } = require("../.test-dist/lib/domain/integration/postgres-institutional-connection-authorization-repository.js");
+const {
+  transitionIntegrationRegistration,
+} = require("../.test-dist/lib/domain/integration/integration-registry.js");
 
 const databaseUrl = process.env.HELIXIS_TEST_DATABASE_URL;
 const t0 = "2026-12-30T08:00:00.000Z";
@@ -200,6 +203,7 @@ test("PostgreSQL institutional connection authorization is tenant-isolated, appe
       require("../.test-dist/lib/domain/integration/source-receipt-fingerprints.js");
     const sourceRepo = new PostgresSourceReceiptImportEventRepository(database);
     await admin.query(fs.readFileSync("db/migrations/0026_durable_source_receipts_import_events.sql", "utf8"));
+    await admin.query(fs.readFileSync("db/migrations/0029_enforce_source_receipt_authorization_binding.sql", "utf8"));
     await admin.query("GRANT SELECT,INSERT ON public.helixis_source_receipts,public.helixis_import_events TO " + role);
     const receipt = {
       schemaVersion:"1.0",receiptId:"receipt-p77",importId:"import-p77",tenantId:"tenant-one",
@@ -216,6 +220,165 @@ test("PostgreSQL institutional connection authorization is tenant-isolated, appe
     assert.equal(await sourceRepo.appendReceipt(receipt),"ALREADY_RECORDED");
     assert.deepEqual(await sourceRepo.getReceipt("tenant-one","receipt-p77"),receipt);
     assert.equal(await sourceRepo.getReceipt("tenant-two","receipt-p77"),null);
+
+    const makeReceipt = (base, overrides) => {
+      const value = { ...base, ...overrides, receiptFingerprint: "" };
+      value.receiptFingerprint = sourceReceiptFingerprint(value);
+      return value;
+    };
+
+    const wrongArtifactReceipt = makeReceipt(receipt, {
+      receiptId: "receipt-wrong-artifact",
+      importId: "import-wrong-artifact",
+      idempotencyKey: "receipt-wrong-artifact-once",
+      artifactDigest: "sha256:" + "f".repeat(64),
+    });
+    await assert.rejects(
+      () => sourceRepo.appendReceipt(wrongArtifactReceipt),
+      (error) => error.code === "P0001" && /artifact digest does not match/i.test(error.message),
+    );
+
+    async function createRegistrationAuthorization(registrationId, authorizationId) {
+      const value = registration(registrationId);
+      assert.equal(await registrationRepository.create({
+        registration: value, actor: integrationActor,
+        idempotencyKey: "register-" + registrationId,
+        reason: "Create a synthetic registration for DBM-004 enforcement tests.",
+      }), "APPENDED");
+      const authorizationValue = authorizeInstitutionalConnection(
+        manifest, certification, authorizationRequest(authorizationId), institutionActor, t1,
+      );
+      assert.equal(await authorizationRepository.create({
+        authorization: authorizationValue, registrationId,
+        actor: institutionActor, idempotencyKey: "authorize-" + authorizationId,
+      }), "APPENDED");
+      return value;
+    }
+
+    async function transitionRegistration(registrationId, action, occurredAt, idempotencyKey) {
+      const current = await registrationRepository.get(registrationId, "tenant-one");
+      const result = transitionIntegrationRegistration(
+        current,
+        {
+          action,
+          expectedStateVersion: current.stateVersion,
+          idempotencyKey,
+          reason: "Synthetic DBM-004 lifecycle enforcement fixture.",
+        },
+        integrationActor,
+        occurredAt,
+      );
+      assert.equal(await registrationRepository.transition({
+        tenantId: "tenant-one",
+        registrationId,
+        expectedStateVersion: current.stateVersion,
+        idempotencyKey,
+        result,
+      }), "APPENDED");
+    }
+
+    await createRegistrationAuthorization(
+      "registration-suspended", "authorization-suspended",
+    );
+    await transitionRegistration("registration-suspended", "ACTIVATE", t2, "activate-suspended-fixture");
+    await transitionRegistration("registration-suspended", "SUSPEND", t3, "suspend-registration-fixture");
+
+    const revokedRegistration = await createRegistrationAuthorization(
+      "registration-revoked", "authorization-revoked",
+    );
+    await transitionRegistration("registration-revoked", "REVOKE", t2, "revoke-registration-fixture");
+
+    const retiredRegistration = await createRegistrationAuthorization(
+      "registration-retired", "authorization-retired",
+    );
+    await transitionRegistration("registration-retired", "RETIRE", t2, "retire-registration-fixture");
+
+    for (const [registrationId, authorizationId, receiptId] of [
+      ["registration-suspended", "authorization-suspended", "receipt-suspended-registration"],
+      ["registration-revoked", "authorization-revoked", "receipt-revoked-registration"],
+      ["registration-retired", "authorization-retired", "receipt-retired-registration"],
+    ]) {
+      const rejectedReceipt = makeReceipt(receipt, {
+        receiptId,
+        importId: "import-" + receiptId,
+        integrationRegistrationId: registrationId,
+        connectionAuthorizationId: authorizationId,
+        idempotencyKey: "idempotency-" + receiptId,
+        receivedAt: "2026-12-30T08:20:00.000Z",
+      });
+      await assert.rejects(
+        () => sourceRepo.appendReceipt(rejectedReceipt),
+        (error) => error.code === "P0001" && /eligible current integration registration state/i.test(error.message),
+      );
+    }
+
+    // Hold the exact P74 event lock while another connection attempts to
+    // persist a receipt. Once REVOKED commits, the blocked receipt must observe
+    // the new lifecycle state and fail instead of racing through the old state.
+    await createRegistrationAuthorization("registration-race", "authorization-race");
+    const raceReceipt = makeReceipt(receipt, {
+      receiptId: "receipt-revocation-race",
+      importId: "import-revocation-race",
+      integrationRegistrationId: "registration-race",
+      connectionAuthorizationId: "authorization-race",
+      idempotencyKey: "receipt-revocation-race-once",
+      receivedAt: "2026-12-30T08:21:00.000Z",
+    });
+    const lockClient = await admin.connect();
+    let appendSettled = false;
+    let appendPromise;
+    try {
+      await lockClient.query("BEGIN");
+      await lockClient.query(
+        "SELECT pg_advisory_xact_lock(hashtextextended($1,0))",
+        ["institution-authorization-event:tenant-one:authorization-race"],
+      );
+      appendPromise = sourceRepo.appendReceipt(raceReceipt).finally(() => {
+        appendSettled = true;
+      });
+
+      let observedWait = false;
+      for (let attempt = 0; attempt < 100; attempt += 1) {
+        const waiting = await admin.query(
+          "SELECT EXISTS (SELECT 1 FROM pg_stat_activity " +
+          "WHERE datname=current_database() AND wait_event_type='Lock' " +
+          "AND wait_event='advisory' AND query ILIKE '%helixis_source_receipts%') AS waiting",
+        );
+        if (waiting.rows[0].waiting) {
+          observedWait = true;
+          break;
+        }
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      }
+      assert.equal(observedWait, true, "receipt insert must wait on the shared P74 authorization lock");
+      assert.equal(appendSettled, false);
+
+      await lockClient.query(
+        "INSERT INTO public.helixis_institution_connection_authorization_events " +
+        "(tenant_id,authorization_id,event_id,event_type,from_status,to_status,state_version," +
+        "actor_ref,idempotency_key,reason,request_fingerprint,occurred_at) " +
+        "VALUES ($1,$2,$3,'REVOKED','AUTHORIZED','REVOKED',2,$4,$5,$6,$7,$8)",
+        [
+          "tenant-one", "authorization-race", "authorization-race:2",
+          institutionActor.actorRef, "revoke-race", "Synthetic concurrent revocation.",
+          "e".repeat(64), "2026-12-30T08:22:00.000Z",
+        ],
+      );
+      await lockClient.query("COMMIT");
+      await assert.rejects(
+        () => appendPromise,
+        (error) => error.code === "P0001" &&
+          /current authorized institutional connection/i.test(error.message),
+      );
+    } catch (error) {
+      try { await lockClient.query("ROLLBACK"); } catch {}
+      if (appendPromise && !appendSettled) {
+        await appendPromise.catch(() => {});
+      }
+      throw error;
+    } finally {
+      lockClient.release();
+    }
     const firstEvent={schemaVersion:"1.0",eventId:"import-p77:1",tenantId:"tenant-one",importId:"import-p77",
       receiptId:"receipt-p77",sequence:1,eventType:"RECEIPT_RECORDED",occurredAt:"2026-12-30T08:06:31.000Z",
       idempotencyKey:"event-received",previousEventId:null,eventFingerprint:""};
