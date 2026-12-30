@@ -1582,3 +1582,32 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - Added only column-scoped `UPDATE (followup_id)` to the governance executor on the P69 follow-up table. The existing BEFORE UPDATE/DELETE immutable-history trigger remains in force; no table-wide UPDATE grant or application-runtime grant was added.
 - The prior CI run's active-operator fixture correction remains in place. The latest failing assertion is the database privilege requirement, not the active-operator check.
 - Required next validation: rerun PostgreSQL repository integration and lint/typecheck/unit/build. P70 remains incomplete until both jobs pass.
+
+
+## P70 validation and merge — 2026-12-30
+
+- PR #74 was merged to main at commit `7cc7602b60ffcc6654e49fd111c0faf4c388830d`.
+- CI run 52737907950 passed PostgreSQL repository integration and lint/typecheck/unit tests/production build.
+- The final PostgreSQL correction grants only column-scoped UPDATE on the P69 follow-up key to permit `SELECT ... FOR UPDATE`; immutable-history enforcement remains in place.
+- P70 is CI-validated. Migration 0021 remains undeployed pending institutional DBA review and deployment.
+
+## P71 — controlled governance-alert resolution — 2026-12-30
+
+**Goal**
+- Add a formal, auditable resolution record after independent verification without mutating the immutable acknowledged alert.
+
+**Changes**
+- Add migration `0022_platform_governance_alert_controlled_resolution.sql` with a separate append-only resolution ledger linked to the alert, remediation follow-up and P70 verification.
+- Permit resolution only from the latest `VERIFIED` assessment. A later `NOT_VERIFIED` or `INCONCLUSIVE` assessment invalidates an earlier VERIFIED assessment for resolution purposes.
+- Require a currently ACTIVE resolver distinct from both the remediation reporter and independent verifier.
+- Enforce one resolution record per alert and preserve paired optional evidence-reference/SHA-256 metadata.
+- Keep the alert row and its ACKNOWLEDGED status unchanged. Deny PUBLIC/application-runtime function and table privileges.
+- Extend PostgreSQL integration tests for negative and inconclusive assessments, stale verification, actor separation, inactive resolver, immutable resolution history, duplicate resolution and unchanged alert state.
+
+**Safety and limitations**
+- Resolution is an institutional governance record based on an operator assessment, not proof of evidence authenticity, delivery, remediation quality or clinical safety.
+- No alert auto-closure, scheduler, notification delivery, production grant, clinical endpoint, patient data, EHR/HIS integration or chart write is enabled.
+- Migration remains CI-only pending review and institutional DBA deployment.
+
+**Validation**
+- Pending PostgreSQL integration and lint/typecheck/unit/build CI. P71 is not complete until both required jobs pass.
