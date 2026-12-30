@@ -435,6 +435,10 @@ test("migration runner validates, serializes and applies the complete PostgreSQL
         assert.ok(audit.value.every((event) => event.actorIssuer && event.actorSubject && event.rationale));
 
         // SQL-level writes cannot bypass the actor context even with table grants.
+        await adminRoleClient.query("BEGIN");
+        await adminRoleClient.query(
+          "SELECT set_config('helixis.tenant_id',$1,true)", [adminTenant],
+        );
         await assert.rejects(
           () => adminRoleClient.query(
             "UPDATE helixis_oidc_provider_registrations SET version=version+1,status='PENDING_APPROVAL' " +
@@ -443,6 +447,7 @@ test("migration runner validates, serializes and applies the complete PostgreSQL
           ),
           /actor context is required/i,
         );
+        await adminRoleClient.query("ROLLBACK");
         await assert.rejects(
           () => adminRoleClient.query(
             "UPDATE helixis_oidc_provider_registration_events SET rationale='tampered' " +
