@@ -21,10 +21,10 @@ const OIDC_HTTP_TIMEOUT_MS = 8000;
  * Bound identity-provider HTTP responses, reject redirects, and require HTTPS.
  * Deployment egress policy must additionally restrict reachable networks.
  */
-const boundedOidcFetch: typeof oidc.customFetch = async (input, options) => {
-  const target = input instanceof Request
-    ? new URL(input.url)
-    : input instanceof URL ? input : new URL(String(input));
+type DiscoveryOptions = NonNullable<Parameters<typeof oidc.discovery>[4]>;
+type OidcCustomFetch = NonNullable<DiscoveryOptions[typeof oidc.customFetch]>;
+const boundedOidcFetch: OidcCustomFetch = async (input, options) => {
+  const target = new URL(input);
   if (target.protocol !== "https:" || target.username || target.password) {
     throw new Error("OIDC_ENDPOINT_MUST_USE_HTTPS");
   }
@@ -160,7 +160,7 @@ async function discoverClient(config: OidcRuntimeConfiguration): Promise<Discove
     config.clientId,
     clientMetadata,
     auth,
-    { timeout: OIDC_HTTP_TIMEOUT_MS / 1000, customFetch: boundedOidcFetch },
+    { timeout: OIDC_HTTP_TIMEOUT_MS / 1000, [oidc.customFetch]: boundedOidcFetch },
   );
 }
 
