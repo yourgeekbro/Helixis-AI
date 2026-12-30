@@ -1324,3 +1324,9 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - Added the PostgreSQL tenant authorization integration test (which applies migrations 0008–0014 and exercises P62 evidence and operator governance assertions) to the `test:postgres` command.
 - Added a P63 architecture/validation note. No new runtime grants, self-service platform operator provisioning, evidence upload, or clinical capabilities were introduced.
 - P63 CI validation is pending. Do not describe migration 0014 as deployment-ready until the PostgreSQL integration job passes against the corrected migration.
+
+
+#### P63 CI correction — shared PostgreSQL test isolation — 2026-12-30
+- Initial P63 run [#52689777780](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52689777780) passed lint, typecheck and production build but failed the PostgreSQL job: Node's test runner executed three integration-test files concurrently against the same database. Their migration setup and teardown raced, producing missing-table and missing-role errors.
+- Changed `test:postgres` to use Node's `--test-concurrency=1`, preserving the existing test files and assertions while serializing suites that share the database. No schema, RLS policy, authorization check or runtime grant was weakened.
+- Rerun required; migration 0014 remains CI-only and is not deployment-approved until the serialized PostgreSQL suite passes.
