@@ -192,6 +192,8 @@ GRANT SELECT ON public.helixis_platform_operators,public.helixis_platform_operat
 GRANT UPDATE(status,resolved_at) ON public.helixis_platform_operator_recovery_requests TO helixis_platform_governance_executor;
 GRANT INSERT ON public.helixis_platform_operator_recovery_events,public.helixis_platform_governance_alert_outbox
   TO helixis_platform_governance_executor;
+-- ON CONFLICT (dedupe_key) requires SELECT on the conflict-target column.
+GRANT SELECT (dedupe_key) ON public.helixis_platform_governance_alert_outbox TO helixis_platform_governance_executor;
 GRANT EXECUTE ON FUNCTION public.helixis_record_platform_operator_recovery_event() TO helixis_platform_governance_executor;
 GRANT EXECUTE ON FUNCTION public.helixis_guard_platform_governance_alert() TO helixis_platform_governance_executor;
 GRANT CREATE ON SCHEMA public TO helixis_platform_governance_executor;
