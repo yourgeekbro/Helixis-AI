@@ -1728,3 +1728,26 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 
 **Validation**
 - CI run 52746903778 passed both required gates on implementation commit `e3e3ec1d5a8ca06e25babf500ec34d741075b73d`: PostgreSQL repository integration, and lint/typecheck/unit tests/production build. P74 is CI-validated; PR #78 remains open for review/merge. Migration 0025 is not deployed.
+
+## P75 — combined integration onboarding preflight — 2026-12-30
+
+**Goal**
+- Compose P40 publisher certification, P41 institution authorization, P43 offline sandbox-conformance evidence and the P73 registration into one deterministic, read-only preflight decision.
+
+**Changes**
+- Add `evaluateIntegrationOnboardingPreflight` to bind the exact registration, tenant, organization, facility set, publisher, integration, connector version, artifact digest, manifest digest, certification, authorization and synthetic sandbox execution/receipt.
+- Derive the required capability set from the persisted institutional authorization grants rather than trusting a caller-supplied capability list. Require each grant's scopes, resource types and authentication methods to remain within the exact manifest declaration and require publisher certification for every institution-granted capability.
+- Extend the P43 conformance contract to accept an explicit required capability subset while preserving the legacy default of all declared manifest capabilities. Reject observed operations outside the institution-authorized subset, even when declared or platform-certified.
+- Bind the synthetic source receipt to the exact P73 registration ID and P74 authorization ID; retain artifact, receipt, event-chain and replay-claim checks.
+- Return a deterministic PREFLIGHT_PASSED/BLOCKED result with issue codes and, only on success, an immutable scope/evidence binding. The result explicitly reports productionActivationAllowed=false.
+- Add adversarial synthetic tests for capability narrowing, unauthorized observed operations, manifest-digest mismatch, facility mismatch, registration/authorization receipt binding, invalid grants, suspended registration, non-synthetic evidence, malformed evidence and expired authorization.
+- Add `docs/combined-integration-onboarding-preflight.md` and update the P73–P78 onboarding sequence documentation.
+
+**Safety and limitations**
+- P75 is a pure offline evaluator; it does not persist preflight results, mutate registration/authorization, retrieve credentials, connect to endpoints, execute artifacts, ingest source data or expose clinical routes.
+- P75 consumes the manifest digest and certification/authorization/sandbox evidence as trusted service inputs. It does not verify publisher or runner signatures, trust-key revocation, runner identity or durable nonce replay protection; those remain P76 work.
+- The sandbox report is not proof of enforced isolation. All test identities, manifests, receipts and evidence are synthetic. P73's database-level production activation block remains intact. No live patient data, EHR/HIS connection, chart writes or autonomous clinical decisions are enabled.
+- P74 PR #78 remains open and unmerged; this P75 branch is intentionally stacked on the P74 branch so it cannot be merged independently of its prerequisite.
+
+**Validation**
+- Pending P75 PR CI. Acceptance requires both PostgreSQL repository integration and lint/typecheck/unit tests/production build to pass on the final P75 head.
