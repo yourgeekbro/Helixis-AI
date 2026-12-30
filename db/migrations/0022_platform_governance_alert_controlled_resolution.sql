@@ -119,14 +119,14 @@ BEGIN
     RAISE EXCEPTION 'Only an acknowledged governance alert can be resolved';
   END IF;
   IF EXISTS (SELECT 1 FROM public.helixis_platform_governance_alert_resolutions
-    WHERE alert_id=v_verification.alert_id) THEN
+    WHERE alert_id=v_followup.alert_id) THEN
     RAISE EXCEPTION 'Governance alert already has a resolution record';
   END IF;
 
   INSERT INTO public.helixis_platform_governance_alert_resolutions
     (alert_id,followup_id,verification_id,resolution_type,resolver_issuer,
      resolver_subject,rationale,evidence_reference,evidence_sha256)
-  VALUES (v_verification.alert_id,v_verification.followup_id,p_verification_id,
+  VALUES (v_followup.alert_id,v_verification.followup_id,p_verification_id,
     'REMEDIATION_VERIFIED',p_resolver_issuer,p_resolver_subject,p_rationale,
     p_evidence_reference,p_evidence_sha256)
   RETURNING resolution_id INTO v_resolution_id;
