@@ -51,6 +51,18 @@ test("PostgreSQL OIDC transactions are encrypted, one-time and web sessions are 
   assert.equal(preservedLegacy.rows[0].nonce_digest,null);
   assert.equal(preservedLegacy.rows[0].sealed_transaction,null);
   assert.equal(preservedLegacy.rows[0].redirect_uri,null);
+  await assert.rejects(
+   () => admin.query(
+    `INSERT INTO helixis_oidc_authorization_transactions
+     (state_digest,created_at,expires_at,encryption_key_id,encryption_nonce,encryption_auth_tag,
+      encrypted_payload,nonce_digest,sealed_transaction,redirect_uri)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
+    [sha("mixed-format-transaction"),"2026-12-30T08:00:00.000Z","2026-12-30T08:05:00.000Z",
+     "legacy-key",Buffer.from("nonce"),Buffer.from("tag"),Buffer.from("ciphertext"),
+     sha("nonce"),"v1."+"x".repeat(120),"https://helixis.example.test/callback"],
+   ),
+   (error) => error.code === "23514",
+  );
   await admin.query(`GRANT USAGE ON SCHEMA public TO ${role}`);
   await admin.query(`GRANT SELECT,INSERT,DELETE ON helixis_oidc_authorization_transactions TO ${role}`);
   await admin.query(`GRANT SELECT,INSERT ON helixis_web_sessions TO ${role}`);
