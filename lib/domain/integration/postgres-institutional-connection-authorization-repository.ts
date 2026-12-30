@@ -50,15 +50,10 @@ function grantIdentity(authorization: InstitutionalConnectionAuthorization): unk
     authMethods: sorted(grant.authMethods),
   })).sort((a, b) => String(a.capabilityId).localeCompare(String(b.capabilityId)));
 }
-function authorizationFingerprint(
-  authorization: InstitutionalConnectionAuthorization,
-  actorRef: string,
-  idempotencyKey: string,
-): string {
+function immutableAuthorizationFingerprint(authorization: InstitutionalConnectionAuthorization): string {
   return digest({
     authorizationId: authorization.authorizationId,
     tenantId: authorization.tenantId,
-    registrationId: authorization.authorizationId, // overwritten by repository input below
     organizationRef: authorization.organizationRef,
     facilityRefs: sorted(authorization.facilityRefs),
     publisherRef: authorization.publisherRef,
@@ -71,9 +66,8 @@ function authorizationFingerprint(
     expiresAt: authorization.expiresAt,
     evidenceRef: authorization.evidenceRef,
     reason: authorization.reason.trim(),
-    authorizedBy: actorRef,
+    authorizedBy: authorization.authorizedBy,
     decidedAt: authorization.decidedAt,
-    idempotencyKey,
   });
 }
 function eventFingerprint(event: InstitutionalAuthorizationLifecycleEvent): string {
@@ -378,8 +372,15 @@ export class PostgresInstitutionalConnectionAuthorizationRepository {
 
     return this.database.transaction(async (tx) => {
       await setTenant(tx, input.tenantId);
-      const current = await readAuthorization(tx, input.authorizationId, input.tenantId, event.occurredAt);
-      if (!current) throw new Error("INSTITUTION_CONNECTION_AUTHORIZATION_NOT_FOUND");
+      const owner = await tx.query(
+        "SELECT registration_id FROM public.helixis_institution_connection_authorizations " +
+        "WHERE tenant_id=$1 AND authorization_id=$2",
+        [input.tenantId, input.authorizationId],
+      );
+      if (!owner.rows.length) throw new Error("INSTITUTION_CONNECTION_AUTHORIZATION_NOT_FOUND");
+      if (owner.rows[0].registration_id !== input.registrationId) {
+        throw new Error("INSTITUTION_CONNECTION_AUTHORIZATION_REGISTRATION_MISMATCH");
+      }
       await lockRegistration(tx, input.tenantId, input.registrationId);
       await tx.query(
         "SELECT pg_advisory_xact_lock(hashtextextended('institution-authorization-event:' || $1 || ':' || $2, 0))",
@@ -394,6 +395,8 @@ export class PostgresInstitutionalConnectionAuthorizationRepository {
         if (prior.rows[0].request_fingerprint === fingerprint) return "ALREADY_RECORDED";
         throw new Error("INSTITUTION_CONNECTION_AUTHORIZATION_IDEMPOTENCY_CONFLICT");
       }
+      const current = await readAuthorization(tx, input.authorizationId, input.tenantId, event.occurredAt);
+      if (!current) throw new Error("INSTITUTION_CONNECTION_AUTHORIZATION_NOT_FOUND");
       if (current.stateVersion !== input.expectedStateVersion) {
         throw new Error("INSTITUTION_CONNECTION_AUTHORIZATION_VERSION_CONFLICT");
       }
@@ -404,22 +407,16 @@ export class PostgresInstitutionalConnectionAuthorizationRepository {
           event.tenantId !== current.tenantId ||
           event.actorRef !== input.actor.actorRef ||
           event.idempotencyKey !== input.idempotencyKey ||
-          event.occurredAt !== next.decidedAt ||
-          !sameSet(current.facilityRefs, next.facilityRefs) ||
-          current.registrationId !== undefined ||
-          current.organizationRef !== next.organizationRef ||
-          current.publisherRef !== next.publisherRef ||
-          current.integrationRef !== next.integrationRef ||
-          current.connectorVersion !== next.connectorVersion ||
-          current.artifactDigest !== next.artifactDigest ||
-          current.effectiveAt !== next.effectiveAt || current.expiresAt !== next.expiresAt ||
-          current.credentialReference.reference !== next.credentialReference.reference ||
-          current.credentialReference.versionRef !== next.credentialReference.versionRef ||
-          !nonBlank(event.reason)) {
+          next.decidedAt !== current.decidedAt ||
+          immutableAuthorizationFingerprint(current) !== immutableAuthorizationFingerprint(next) ||
+          !nonBlank(event.reason) || event.reason.length > 500 ||
+          (event.action !== "SUSPEND" && event.action !== "RESUME" && event.action !== "REVOKE")) {
         throw new Error("INSTITUTION_CONNECTION_AUTHORIZATION_TRANSITION_INVALID");
       }
       if (input.actor.tenantId !== current.tenantId ||
+          !Array.isArray(input.actor.organizationRefs) ||
           !input.actor.organizationRefs.includes(current.organizationRef) ||
+          !Array.isArray(input.actor.facilityRefs) ||
           !current.facilityRefs.every((facility) => input.actor.facilityRefs.includes(facility)) ||
           !input.actor.capabilities.includes("INSTITUTION_CONNECTION_MANAGE")) {
         throw new Error("INSTITUTION_CONNECTION_AUTHORIZATION_ACTOR_SCOPE_DENIED");
@@ -454,10 +451,11 @@ export class PostgresInstitutionalConnectionAuthorizationRepository {
         authorizationId: asString(row.authorization_id, "AUTHORIZATION_ID"),
         tenantId: asString(row.tenant_id, "TENANT_ID"),
         actorRef: asString(row.actor_ref, "ACTOR_REF"),
-        action: (row.event_type === "SUSPENDED" ? "SUSPEND" :
-          row.event_type === "RESUMED" ? "RESUME" : row.event_type === "REVOKED" ? "REVOKE" :
-          "SUSPEND") as InstitutionalAuthorizationLifecycleEvent["action"],
-        fromStatus: asString(row.from_status, "FROM_STATUS") as InstitutionalAuthorizationLifecycleEvent["fromStatus"],
+        action: (row.event_type === "AUTHORIZED" ? "AUTHORIZE" :
+          row.event_type === "SUSPENDED" ? "SUSPEND" :
+          row.event_type === "RESUMED" ? "RESUME" : "REVOKE") as InstitutionalAuthorizationLifecycleEvent["action"],
+        fromStatus: row.from_status === null ? null :
+          asString(row.from_status, "FROM_STATUS") as InstitutionalAuthorizationLifecycleEvent["fromStatus"],
         toStatus: asString(row.to_status, "TO_STATUS") as InstitutionalAuthorizationLifecycleEvent["toStatus"],
         stateVersion: Number(row.state_version),
         idempotencyKey: asString(row.idempotency_key, "IDEMPOTENCY_KEY"),

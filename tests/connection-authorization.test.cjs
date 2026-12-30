@@ -93,3 +93,68 @@ test("credential references never contain a credential field", () => {
   const a = authorizeInstitutionalConnection(manifest, certification, request(), actor(), now);
   assert.deepEqual(Object.keys(a.credentialReference).sort(), ["provider", "reference", "versionRef"]);
 });
+
+
+const {
+  transitionInstitutionalConnectionAuthorization,
+} = require("../.test-dist/lib/domain/integration/connection-authorization.js");
+const manager = (overrides = {}) => ({
+  actorRef: "hospital-security-admin", tenantId: "hospital-1", organizationRefs: ["org-1"],
+  facilityRefs: ["site-a", "site-b"], capabilities: ["INSTITUTION_CONNECTION_MANAGE"], ...overrides,
+});
+const lifecycleCommand = (action, overrides = {}) => ({
+  action, expectedStateVersion: 1, idempotencyKey: action.toLowerCase() + "-1",
+  reason: "Institutional authorization lifecycle review", ...overrides,
+});
+
+test("institutional authorization lifecycle supports suspend, resume and terminal revocation", () => {
+  const authorized = authorizeInstitutionalConnection(manifest, certification, request(), actor(), now);
+  const suspended = transitionInstitutionalConnectionAuthorization(
+    authorized, lifecycleCommand("SUSPEND"), manager(), "2026-12-29T12:05:00.000Z");
+  assert.equal(suspended.authorization.status, "SUSPENDED");
+  assert.equal(suspended.authorization.stateVersion, 2);
+  assert.equal(suspended.event.fromStatus, "AUTHORIZED");
+
+  const resumed = transitionInstitutionalConnectionAuthorization(
+    suspended.authorization,
+    lifecycleCommand("RESUME", { expectedStateVersion: 2, idempotencyKey: "resume-1" }),
+    manager(), "2026-12-29T12:10:00.000Z");
+  assert.equal(resumed.authorization.status, "AUTHORIZED");
+  assert.equal(resumed.authorization.stateVersion, 3);
+
+  const revoked = transitionInstitutionalConnectionAuthorization(
+    resumed.authorization,
+    lifecycleCommand("REVOKE", { expectedStateVersion: 3, idempotencyKey: "revoke-1" }),
+    manager(), "2026-12-29T12:15:00.000Z");
+  assert.equal(revoked.authorization.status, "REVOKED");
+  assert.equal(revoked.authorization.stateVersion, 4);
+  denied(() => transitionInstitutionalConnectionAuthorization(
+    revoked.authorization,
+    lifecycleCommand("RESUME", { expectedStateVersion: 4 }),
+    manager(), "2026-12-29T12:20:00.000Z"), "AUTHORIZATION_TRANSITION_NOT_ALLOWED");
+});
+
+test("institutional lifecycle requires separate trusted tenant-scoped management capability", () => {
+  const authorized = authorizeInstitutionalConnection(manifest, certification, request(), actor(), now);
+  denied(() => transitionInstitutionalConnectionAuthorization(
+    authorized, lifecycleCommand("SUSPEND"), manager({ capabilities: [] }),
+    "2026-12-29T12:05:00.000Z"), "CAPABILITY_DENIED");
+  denied(() => transitionInstitutionalConnectionAuthorization(
+    authorized, lifecycleCommand("SUSPEND"), manager({ tenantId: "other" }),
+    "2026-12-29T12:05:00.000Z"), "TENANT_SCOPE_DENIED");
+  denied(() => transitionInstitutionalConnectionAuthorization(
+    authorized, lifecycleCommand("SUSPEND"), manager({ facilityRefs: ["site-a"] }),
+    "2026-12-29T12:05:00.000Z"), "FACILITY_SCOPE_DENIED");
+  denied(() => transitionInstitutionalConnectionAuthorization(
+    authorized, lifecycleCommand("SUSPEND", { expectedStateVersion: 99 }),
+    manager(), "2026-12-29T12:05:00.000Z"), "AUTHORIZATION_VERSION_CONFLICT");
+});
+
+test("expired institutional authorization cannot be resumed or suspended", () => {
+  const authorized = authorizeInstitutionalConnection(
+    manifest, certification,
+    request({ expiresAt: "2026-12-29T12:01:00.000Z" }), actor(), now);
+  denied(() => transitionInstitutionalConnectionAuthorization(
+    authorized, lifecycleCommand("SUSPEND"), manager(),
+    "2026-12-29T12:02:00.000Z"), "AUTHORIZATION_EXPIRED");
+});

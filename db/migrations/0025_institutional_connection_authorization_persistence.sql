@@ -238,12 +238,13 @@ DECLARE
   previous_version INTEGER;
   previous_status TEXT;
   authorization_expiry TIMESTAMPTZ;
+  authorization_decider TEXT;
 BEGIN
   PERFORM pg_advisory_xact_lock(
     hashtextextended('institution-authorization-event:' || NEW.tenant_id || ':' || NEW.authorization_id, 0)
   );
 
-  SELECT expires_at INTO authorization_expiry
+  SELECT expires_at, authorized_by INTO authorization_expiry, authorization_decider
     FROM public.helixis_institution_connection_authorizations
    WHERE tenant_id = NEW.tenant_id AND authorization_id = NEW.authorization_id;
   IF NOT FOUND THEN
@@ -261,6 +262,10 @@ BEGIN
     IF previous_version IS NOT NULL OR NEW.state_version <> 1
        OR NEW.from_status IS NOT NULL OR NEW.to_status <> 'AUTHORIZED' THEN
       RAISE EXCEPTION 'invalid initial institutional authorization event'
+        USING ERRCODE = 'P0001';
+    END IF;
+    IF NEW.actor_ref <> authorization_decider THEN
+      RAISE EXCEPTION 'initial authorization event actor must match the institutional authorizer'
         USING ERRCODE = 'P0001';
     END IF;
     IF NOT EXISTS (
@@ -310,3 +315,8 @@ REVOKE ALL ON FUNCTION public.helixis_reject_institution_connection_authorizatio
 REVOKE ALL ON FUNCTION public.helixis_validate_institution_connection_authorization() FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.helixis_validate_institution_connection_authorization_capability() FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.helixis_validate_institution_connection_authorization_event() FROM PUBLIC;
+
+
+-- The integration service role is provisioned separately as a non-owner,
+-- non-superuser, NOBYPASSRLS identity. It needs SELECT/INSERT only on these
+-- three tables and SELECT on the P73 registration tables. No UPDATE/DELETE grant.

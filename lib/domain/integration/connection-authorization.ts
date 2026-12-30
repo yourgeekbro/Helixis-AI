@@ -57,8 +57,8 @@ export interface InstitutionalAuthorizationLifecycleEvent {
   authorizationId: string;
   tenantId: string;
   actorRef: string;
-  action: InstitutionalAuthorizationLifecycleAction;
-  fromStatus: "AUTHORIZED" | "SUSPENDED";
+  action: "AUTHORIZE" | InstitutionalAuthorizationLifecycleAction;
+  fromStatus: "AUTHORIZED" | "SUSPENDED" | null;
   toStatus: "AUTHORIZED" | "SUSPENDED" | "REVOKED";
   stateVersion: number;
   idempotencyKey: string;
@@ -240,6 +240,8 @@ export function transitionInstitutionalConnectionAuthorization(
       fromStatus = current.status;
       toStatus = "REVOKED";
       break;
+    default:
+      deny("AUTHORIZATION_TRANSITION_NOT_ALLOWED");
   }
   if (command.action !== "REVOKE" &&
       (!validTime(current.expiresAt) || Date.parse(current.expiresAt) <= Date.parse(now))) {
