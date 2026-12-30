@@ -106,7 +106,8 @@ DECLARE
   session_is_superuser BOOLEAN := FALSE;
   configuration_changed BOOLEAN := FALSE;
   event_type TEXT;
-  requester RECORD;
+  requester_issuer TEXT;
+  requester_subject TEXT;
   actor_mfa_authenticated_at TEXT;
   actor_mfa_method TEXT;
 BEGIN
@@ -150,7 +151,7 @@ BEGIN
       event_type := 'ENABLE_REQUESTED';
     ELSIF OLD.status = 'PENDING_APPROVAL' AND NEW.status = 'ENABLED' THEN
       event_type := 'ENABLED';
-      SELECT e.actor_issuer,e.actor_subject INTO requester
+      SELECT e.actor_issuer,e.actor_subject INTO requester_issuer,requester_subject
       FROM helixis_oidc_provider_registration_events AS e
       WHERE e.tenant_id = OLD.tenant_id AND e.provider_id = OLD.provider_id
         AND e.provider_version = OLD.version AND e.event_type = 'ENABLE_REQUESTED'
@@ -206,7 +207,7 @@ BEGIN
     END IF;
 
     IF event_type = 'ENABLED' AND
-       requester.actor_issuer = actor_issuer AND requester.actor_subject = actor_subject THEN
+       requester_issuer = actor_issuer AND requester_subject = actor_subject THEN
       RAISE EXCEPTION 'OIDC provider enable approval must be performed by a different identity';
     END IF;
   END IF;
