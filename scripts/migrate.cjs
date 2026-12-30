@@ -312,6 +312,160 @@ async function applyMigrations(client, options) {
   }
 }
 
+async function verifyDatabaseSchema(client, migrations) {
+  const status = await getMigrationStatus(client, migrations);
+  if (status.pendingCount !== 0) {
+    fail("MIGRATION_PENDING",
+      "Schema verification requires every manifest migration to be applied; pending: " +
+      status.entries.filter((entry) => entry.status === "PENDING").map((entry) => entry.filename).join(", "));
+  }
+
+  const requiredRelations = [
+    "helixis_schema_migrations",
+    "helixis_oidc_authorization_transactions",
+    "helixis_web_sessions",
+    "helixis_organizations",
+    "helixis_platform_governance_alert_resolutions",
+    "helixis_integration_registrations",
+    "helixis_institution_connection_authorizations",
+    "helixis_source_receipts",
+    "helixis_import_events",
+  ];
+  const relationResult = await client.query(
+    "SELECT expected.name, to_regclass('public.' || quote_ident(expected.name))::text AS relation " +
+    "FROM unnest($1::text[]) AS expected(name)",
+    [requiredRelations],
+  );
+  const missingRelations = relationResult.rows
+    .filter((row) => row.relation === null)
+    .map((row) => row.name);
+  if (missingRelations.length) {
+    fail("MIGRATION_SCHEMA_CHECK_FAILED",
+      "Required relations are missing: " + missingRelations.join(", "));
+  }
+
+  const requiredColumns = [
+    ["helixis_oidc_authorization_transactions", "state_digest"],
+    ["helixis_oidc_authorization_transactions", "nonce_digest"],
+    ["helixis_oidc_authorization_transactions", "sealed_transaction"],
+    ["helixis_oidc_authorization_transactions", "redirect_uri"],
+    ["helixis_oidc_authorization_transactions", "encryption_key_id"],
+    ["helixis_oidc_authorization_transactions", "encrypted_payload"],
+    ["helixis_source_receipts", "artifact_digest"],
+    ["helixis_source_receipts", "connection_authorization_id"],
+  ];
+  const columnsResult = await client.query(
+    "SELECT table_name,column_name FROM information_schema.columns " +
+    "WHERE table_schema='public' AND (table_name,column_name) IN " +
+    "(SELECT * FROM unnest($1::text[],$2::text[]))",
+    [requiredColumns.map((item) => item[0]), requiredColumns.map((item) => item[1])],
+  );
+  const actualColumns = new Set(
+    columnsResult.rows.map((row) => row.table_name + "." + row.column_name),
+  );
+  const missingColumns = requiredColumns
+    .filter(([tableName, columnName]) => !actualColumns.has(tableName + "." + columnName))
+    .map(([tableName, columnName]) => tableName + "." + columnName);
+  if (missingColumns.length) {
+    fail("MIGRATION_SCHEMA_CHECK_FAILED",
+      "Required columns are missing: " + missingColumns.join(", "));
+  }
+
+  const requiredTriggers = [
+    ["helixis_integration_lifecycle_events", "helixis_integration_lifecycle_validate"],
+    ["helixis_institution_connection_authorization_events", "helixis_institution_connection_authorization_event_validate"],
+    ["helixis_source_receipts", "helixis_source_receipt_validate"],
+  ];
+  const triggerResult = await client.query(
+    "SELECT c.relname AS table_name, t.tgname AS trigger_name, t.tgenabled " +
+    "FROM pg_trigger t JOIN pg_class c ON c.oid=t.tgrelid " +
+    "JOIN pg_namespace n ON n.oid=c.relnamespace " +
+    "WHERE n.nspname='public' AND NOT t.tgisinternal AND " +
+    "(c.relname,t.tgname) IN (SELECT * FROM unnest($1::text[],$2::text[]))",
+    [requiredTriggers.map((item) => item[0]), requiredTriggers.map((item) => item[1])],
+  );
+  const activeTriggers = new Set(
+    triggerResult.rows
+      .filter((row) => row.tgenabled !== "D")
+      .map((row) => row.table_name + "." + row.trigger_name),
+  );
+  const missingTriggers = requiredTriggers
+    .filter(([tableName, triggerName]) => !activeTriggers.has(tableName + "." + triggerName))
+    .map(([tableName, triggerName]) => tableName + "." + triggerName);
+  if (missingTriggers.length) {
+    fail("MIGRATION_SCHEMA_CHECK_FAILED",
+      "Required validation triggers are missing or disabled: " + missingTriggers.join(", "));
+  }
+
+  const executorRoles = [
+    "helixis_platform_operator_executor",
+    "helixis_platform_operator_recovery_executor",
+    "helixis_platform_governance_executor",
+  ];
+  const roleResult = await client.query(
+    "SELECT rolname,rolcanlogin,rolsuper,rolcreatedb,rolcreaterole,rolinherit," +
+    "rolreplication,rolbypassrls,rolconfig " +
+    "FROM pg_roles WHERE rolname = ANY($1::text[])",
+    [executorRoles],
+  );
+  const roleByName = new Map(roleResult.rows.map((row) => [row.rolname, row]));
+  const unsafeRoles = executorRoles.filter((name) => {
+    const row = roleByName.get(name);
+    return !row || row.rolcanlogin || row.rolsuper || row.rolcreatedb ||
+      row.rolcreaterole || row.rolinherit || row.rolreplication ||
+      row.rolbypassrls || row.rolconfig !== null;
+  });
+  if (unsafeRoles.length) {
+    fail("MIGRATION_SCHEMA_CHECK_FAILED",
+      "Platform executor roles are missing or retain unsafe attributes: " + unsafeRoles.join(", "));
+  }
+
+  const sourceReceiptFunction = await client.query(
+    "SELECT pg_get_functiondef('public.helixis_validate_source_receipt()'::regprocedure) AS definition",
+  );
+  const sourceReceiptDefinition = sourceReceiptFunction.rows[0]?.definition ?? "";
+  if (!/artifact_digest/i.test(sourceReceiptDefinition) ||
+      !/IS DISTINCT FROM/i.test(sourceReceiptDefinition) ||
+      !/institution-authorization-event:/i.test(sourceReceiptDefinition) ||
+      !/REGISTERED[\s\S]*ACTIVE/i.test(sourceReceiptDefinition)) {
+    fail("MIGRATION_SCHEMA_CHECK_FAILED",
+      "Source receipt validator does not contain the required artifact, lifecycle and advisory-lock checks.");
+  }
+
+  const registrationFunction = await client.query(
+    "SELECT pg_get_functiondef('public.helixis_validate_integration_lifecycle_event()'::regprocedure) AS definition",
+  );
+  if (!/production activation blocked pending P74-P78 operational gates/i.test(
+    registrationFunction.rows[0]?.definition ?? "",
+  )) {
+    fail("MIGRATION_SCHEMA_CHECK_FAILED",
+      "The P73 production activation/resumption database safeguard is missing.");
+  }
+
+  const privilegeResult = await client.query(
+    "SELECT rolname, has_database_privilege(oid,current_database(),'CREATE') AS database_create " +
+    "FROM pg_roles WHERE rolname = ANY($1::text[])",
+    [executorRoles],
+  );
+  if (privilegeResult.rows.some((row) => row.database_create)) {
+    fail("MIGRATION_SCHEMA_CHECK_FAILED",
+      "A platform executor role retains database CREATE privilege.");
+  }
+
+  return {
+    ...status,
+    verifiedChecks: {
+      relations: requiredRelations.length,
+      columns: requiredColumns.length,
+      triggers: requiredTriggers.length,
+      hardenedExecutorRoles: executorRoles.length,
+      sourceReceiptAuthorizationBinding: true,
+      productionActivationBlock: true,
+      migrationLedger: status.appliedCount,
+    },
+  };
+}
+
 function printStatus(target, status, command) {
   console.log("Database migration " + command);
   console.log("Target: " + target.confirmation);
@@ -330,8 +484,8 @@ function printStatus(target, status, command) {
 }
 
 async function runCli(command) {
-  if (!["status", "plan", "apply"].includes(command)) {
-    console.error("Usage: npm run migrate:status | migrate:plan | migrate:apply");
+  if (!["status", "plan", "apply", "verify"].includes(command)) {
+    console.error("Usage: npm run migrate:status | migrate:plan | migrate:apply | migrate:verify");
     process.exitCode = 2;
     return;
   }
@@ -364,6 +518,11 @@ async function runCli(command) {
       if (command === "plan") {
         console.log("Plan is read-only; no migration SQL was executed.");
       }
+      if (command === "verify") {
+        const verification = await verifyDatabaseSchema(client, migrations);
+        console.log("Schema verification: PASSED");
+        console.log("Verified checks: " + JSON.stringify(verification.verifiedChecks));
+      }
     } finally {
       await releaseMigrationLock(client);
     }
@@ -391,4 +550,5 @@ module.exports = {
   releaseMigrationLock,
   validateManifest,
   validateHistory,
+  verifyDatabaseSchema,
 };
