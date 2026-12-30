@@ -18,7 +18,7 @@ test("PostgreSQL tenant authorization enforces RLS, granular roles, facility sco
   const password = randomBytes(24).toString("hex");
   let appPool;
   const tables = [
-    "helixis_platform_governance_alert_followups", "helixis_platform_governance_alert_events", "helixis_platform_governance_alert_outbox", "helixis_platform_governance_quorum_policy", "helixis_platform_operator_recovery_provisioning_events", "helixis_platform_operator_recovery_events", "helixis_platform_operator_recovery_approvals", "helixis_platform_operator_recovery_requests", "helixis_platform_operator_recovery_custodians", "helixis_platform_operator_recertification_events", "helixis_platform_operator_recertifications", "helixis_platform_operator_recertification_cycles", "helixis_platform_operator_provisioning_events", "helixis_platform_operator_change_events", "helixis_platform_operator_change_approvals", "helixis_platform_operator_change_requests", "helixis_platform_organization_evidence_events", "helixis_platform_organization_evidence", "helixis_platform_organization_review_events", "helixis_platform_organization_review_queue", "helixis_platform_operators", "helixis_organization_ownership_transfers", "helixis_organization_access_events", "helixis_invitation_facilities", "helixis_invitation_roles",
+    "helixis_platform_governance_alert_verifications", "helixis_platform_governance_alert_followups", "helixis_platform_governance_alert_events", "helixis_platform_governance_alert_outbox", "helixis_platform_governance_quorum_policy", "helixis_platform_operator_recovery_provisioning_events", "helixis_platform_operator_recovery_events", "helixis_platform_operator_recovery_approvals", "helixis_platform_operator_recovery_requests", "helixis_platform_operator_recovery_custodians", "helixis_platform_operator_recertification_events", "helixis_platform_operator_recertifications", "helixis_platform_operator_recertification_cycles", "helixis_platform_operator_provisioning_events", "helixis_platform_operator_change_events", "helixis_platform_operator_change_approvals", "helixis_platform_operator_change_requests", "helixis_platform_organization_evidence_events", "helixis_platform_organization_evidence", "helixis_platform_organization_review_events", "helixis_platform_organization_review_queue", "helixis_platform_operators", "helixis_organization_ownership_transfers", "helixis_organization_access_events", "helixis_invitation_facilities", "helixis_invitation_roles",
     "helixis_organization_invitations", "helixis_membership_facilities",
     "helixis_membership_roles", "helixis_organization_memberships",
     "helixis_organization_roles", "helixis_organization_facilities", "helixis_organizations",
@@ -57,6 +57,7 @@ test("PostgreSQL tenant authorization enforces RLS, granular roles, facility sco
     await admin.query(fs.readFileSync("db/migrations/0018_platform_governance_monitoring_alerts.sql", "utf8"));
     await admin.query(fs.readFileSync("db/migrations/0019_platform_governance_alert_acknowledgement.sql", "utf8"));
     await admin.query(fs.readFileSync("db/migrations/0020_platform_governance_alert_followup_evidence.sql", "utf8"));
+    await admin.query(fs.readFileSync("db/migrations/0021_platform_governance_alert_independent_verification.sql", "utf8"));
     await admin.query("CREATE ROLE " + role + " LOGIN PASSWORD '" + password +
       "' NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS");
     await admin.query("GRANT USAGE ON SCHEMA public TO " + role);
@@ -442,6 +443,44 @@ test("PostgreSQL tenant authorization enforces RLS, granular roles, facility sco
       ),
       /active platform operator is required/i,
     );
+
+    // P70: only a different active operator may independently assess reported remediation.
+    const verificationId = await admin.query(
+      "SELECT public.helixis_record_platform_governance_alert_verification($1,$2,$3,$4,$5,$6,$7) AS verification_id",
+      [followupId.rows[0].followup_id,"VERIFIED",owner.issuer,owner.subject,
+        "Synthetic independent review; referenced evidence inspected under the test contract.",
+        "vault://governance/verification/p70-001","f".repeat(64)],
+    );
+    const verification = await admin.query(
+      "SELECT verification_result,verifier_issuer,verifier_subject,rationale,evidence_reference,evidence_sha256 " +
+      "FROM helixis_platform_governance_alert_verifications WHERE verification_id=$1",
+      [verificationId.rows[0].verification_id],
+    );
+    assert.equal(verification.rows[0].verification_result,"VERIFIED");
+    assert.equal(verification.rows[0].verifier_subject,owner.subject);
+    assert.equal(verification.rows[0].evidence_reference,"vault://governance/verification/p70-001");
+    assert.equal(verification.rows[0].evidence_sha256,"f".repeat(64));
+    await assert.rejects(
+      () => admin.query("SELECT public.helixis_record_platform_governance_alert_verification($1,'VERIFIED',$2,$3,'Self verification',NULL,NULL)",
+        [followupId.rows[0].followup_id,"https://identity.example.test","independent-reviewer"]),
+      /cannot verify their own report/i,
+    );
+    await assert.rejects(
+      () => admin.query("UPDATE helixis_platform_governance_alert_verifications SET rationale='tampered' WHERE verification_id=$1",
+        [verificationId.rows[0].verification_id]),
+      /immutable/i,
+    );
+    await assert.rejects(
+      () => admin.query("DELETE FROM helixis_platform_governance_alert_verifications WHERE verification_id=$1",
+        [verificationId.rows[0].verification_id]),
+      /immutable/i,
+    );
+    const alertAfterVerification = await admin.query(
+      "SELECT status FROM helixis_platform_governance_alert_outbox WHERE alert_id=$1",
+      [alertToAcknowledge.rows[0].alert_id],
+    );
+    assert.equal(alertAfterVerification.rows[0].status,"ACKNOWLEDGED",
+      "verification must not implicitly close or mutate the alert");
     await admin.query("UPDATE helixis_platform_operators SET status='SUSPENDED' WHERE status='ACTIVE'");
     const noActiveOperators = await admin.query("SELECT count(*)::int AS count FROM helixis_platform_operators WHERE status='ACTIVE'");
     assert.equal(noActiveOperators.rows[0].count,0);

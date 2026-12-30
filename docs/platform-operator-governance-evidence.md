@@ -108,3 +108,16 @@ Migration `0020_platform_governance_alert_followup_evidence.sql` adds a separate
 - A follow-up is an operator report, not independent verification, proof of remediation, proof of delivery or a clinical safety determination. Evidence bytes remain outside PostgreSQL in an institution-approved store.
 
 The PostgreSQL integration test covers successful recording, attribution, evidence metadata, immutable history, incomplete evidence rejection and inactive-operator rejection. CI validation is pending. The migration is not deployed and no scheduler, notification delivery, production grant, clinical endpoint or patient-data access is enabled.
+
+
+## P70 — independent governance-alert remediation verification
+
+Migration `0021_platform_governance_alert_independent_verification.sql` adds a separate append-only assessment ledger linked to P69 `REMEDIATION_REPORTED` follow-ups.
+
+- Only a currently ACTIVE platform operator other than the remediation reporter may record an assessment.
+- Results are explicit: `VERIFIED`, `NOT_VERIFIED` or `INCONCLUSIVE`. Each record captures verifier issuer/subject, rationale and optional paired opaque evidence reference/SHA-256 digest.
+- The follow-up row is locked while the assessment is appended. Verification history rejects UPDATE and DELETE.
+- A dedicated NOLOGIN governance executor owns the SECURITY DEFINER function. PUBLIC and application runtime receive no EXECUTE or table access.
+- Verification does not close or mutate the alert and is not proof of evidence authenticity, delivery or clinical safety. Evidence bytes remain in an institution-approved external store.
+
+The PostgreSQL integration suite checks independent reviewer acceptance, self-verification denial, immutable history and unchanged alert status. The migration is CI-only pending review and institutional DBA deployment; no scheduler, notification delivery, clinical endpoint, patient-data access, EHR/HIS integration or chart-write capability is enabled.
