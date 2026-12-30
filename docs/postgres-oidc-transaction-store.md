@@ -7,7 +7,7 @@ P17 adds a PostgreSQL adapter for the existing one-time OIDC transaction-store c
 ## Storage and concurrency
 
 - Raw browser state is never stored. The lookup key is the state digest.
-- The nonce digest, PKCE verifier, and redirect URI are encrypted before persistence through an injected `OidcTransactionCipher`.
+- The raw OIDC nonce, its SHA-256 digest, PKCE verifier, and redirect URI are encrypted before persistence through an injected `OidcTransactionCipher`. The raw nonce must be restored for the OIDC library's ID-token nonce validation; the adapter also checks the restored nonce against its digest.
 - Ciphertext, nonce, authentication tag, and key identifier are stored separately. The key identifier allows a deployment's key manager to retain decrypt capability across key rotation.
 - The cipher receives authenticated associated data binding the ciphertext to its state digest and canonical creation/expiry timestamps, preventing ciphertext or row-metadata substitution without authentication failure.
 - `consume` uses one PostgreSQL `DELETE .. RETURNING` statement. A successful consume removes the row before returning its payload; concurrent callbacks across processes can have at most one winner.
