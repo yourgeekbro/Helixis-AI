@@ -170,17 +170,17 @@ test("PostgreSQL tenant authorization enforces RLS, granular roles, facility sco
       [platformOperator.issuer, platformOperator.subject]);
     const reviewQueue = await repository.listOrganizationReviewQueue(platformOperator);
     assert.ok(reviewQueue.some((item) => item.tenantId === "tenant-one" && item.reviewDecision === "PENDING"));
-    assert.equal(await repository.reviewOrganization({ tenantId: "tenant-one", ...platformOperator,
+    assert.equal(await repository.reviewOrganization({ tenantId: "tenant-one", actorIssuer: platformOperator.issuer, actorSubject: platformOperator.subject,
       decision: "APPROVE", reason: "Synthetic institution verification passed." }), "UPDATED");
     const reviewAudit = await admin.query("SELECT event_type FROM helixis_platform_organization_review_events WHERE tenant_id='tenant-one'");
     assert.equal(reviewAudit.rows[0].event_type, "ORGANIZATION_APPROVED");
-    assert.equal(await repository.reviewOrganization({ tenantId: "tenant-one", actorIssuer: owner.issuer,
-      actorSubject: owner.subject, decision: "REJECT", reason: "Duplicate decision must be rejected." }), "INVALID_TRANSITION");
+    assert.equal(await repository.reviewOrganization({ tenantId: "tenant-one", actorIssuer: platformOperator.issuer,
+      actorSubject: platformOperator.subject, decision: "REJECT", reason: "Duplicate decision must be rejected." }), "INVALID_TRANSITION");
     const rejectedOrganization = await createOrganization({
       name: "Synthetic Partner", type: "PARTNER", tenantId: "tenant-two", ownerRoleId: "role-owner",
     }, owner, repository, now);
     assert.equal(rejectedOrganization.status,"PENDING_REVIEW");
-    assert.equal(await repository.reviewOrganization({ tenantId: "tenant-two", ...platformOperator,
+    assert.equal(await repository.reviewOrganization({ tenantId: "tenant-two", actorIssuer: platformOperator.issuer, actorSubject: platformOperator.subject,
       decision: "REJECT", reason: "Synthetic verification evidence was insufficient." }), "UPDATED");
     const rejectedState = await repository.findMembership({
       issuer: owner.issuer, subject: owner.subject, tenantId: "tenant-two",
@@ -248,8 +248,13 @@ test("PostgreSQL tenant authorization enforces RLS, granular roles, facility sco
       displayName: "Synthetic Custom Reviewer", email: "custom-reviewer@example.test", emailVerified: true,
       authenticatedAt: new Date(Date.now() - 30000).toISOString(), expiresAt: expires,
     }, repository);
-    assert.equal(customAccepted.status, "ACCEPTED");
-    assert.deepEqual(customAccepted.membership.roleIds, ["custom-encounter-reviewer"]);
+    assert.equal(customAccepted.status, "ACTIVE");
+    assert.deepEqual(customAccepted.roleIds, ["custom-encounter-reviewer"]);
+    const customInvitationState = await admin.query(
+      "SELECT status FROM helixis_organization_invitations WHERE tenant_id=$1 AND invitation_id=$2",
+      ["tenant-one", customInvite.invitation.invitationId],
+    );
+    assert.equal(customInvitationState.rows[0].status, "ACCEPTED");
     assert.equal(await repository.retireCustomRole({
       tenantId: "tenant-one", actorMembershipId: ownerMembershipId,
       actorIssuer: owner.issuer, actorSubject: owner.subject, roleId: "custom-encounter-reviewer",
@@ -264,12 +269,12 @@ test("PostgreSQL tenant authorization enforces RLS, granular roles, facility sco
     assert.equal(await repository.changeMembershipRoles({
       tenantId: "tenant-one", actorMembershipId: ownerMembershipId,
       actorIssuer: owner.issuer, actorSubject: owner.subject,
-      targetMembershipId: customAccepted.membership.membershipId, roleIds: ["auditor"],
+      targetMembershipId: customAccepted.membershipId, roleIds: ["auditor"],
     }), "UPDATED");
     const roleAuditEvents = await repository.listAccessEvents({ tenantId: "tenant-one", limit: 100 });
     assert.ok(roleAuditEvents.some((event) => event.eventType === "ROLE_CREATED" && event.targetRoleId === "custom-encounter-reviewer"));
     assert.ok(roleAuditEvents.some((event) => event.eventType === "MEMBERSHIP_ROLES_CHANGED" &&
-      event.targetMembershipId === customAccepted.membership.membershipId));
+      event.targetMembershipId === customAccepted.membershipId));
     assert.equal(await repository.retireCustomRole({
       tenantId: "tenant-one", actorMembershipId: ownerMembershipId,
       actorIssuer: owner.issuer, actorSubject: owner.subject, roleId: "custom-encounter-reviewer",
@@ -477,28 +482,28 @@ test("PostgreSQL tenant authorization enforces RLS, granular roles, facility sco
     assert.equal(integrationClinical.reason, "PRODUCT_PERMISSION_DENIED");
 
     const secondOrganization = await createOrganization({
-      name: "Synthetic Partner", type: "PARTNER", tenantId: "tenant-two", ownerRoleId: "role-owner",
+      name: "Synthetic Partner", type: "PARTNER", tenantId: "tenant-three", ownerRoleId: "role-owner",
     }, owner, repository, new Date().toISOString());
     assert.equal(secondOrganization.status, "PENDING_REVIEW");
-    await admin.query("UPDATE helixis_organizations SET status='ACTIVE' WHERE tenant_id='tenant-two'");
+    await admin.query("UPDATE helixis_organizations SET status='ACTIVE' WHERE tenant_id='tenant-three'");
     const secondMembership = await repository.findMembership({
-      issuer: owner.issuer, subject: owner.subject, tenantId: "tenant-two",
+      issuer: owner.issuer, subject: owner.subject, tenantId: "tenant-three",
     });
     assert.ok(secondMembership);
     assert.notEqual(secondMembership.membership.membershipId, ownerMembershipId);
     assert.equal((await repository.findMembership({
-      issuer: clinician.issuer, subject: clinician.subject, tenantId: "tenant-two",
+      issuer: clinician.issuer, subject: clinician.subject, tenantId: "tenant-three",
     })), null);
 
     const unscoped = await appPool.query("SELECT tenant_id FROM helixis_organizations");
     assert.deepEqual(unscoped.rows, []);
     const scopedToOtherTenant = await transaction(appPool, async (tx) => {
-      await tx.query("SELECT set_config('helixis.tenant_id',$1,true)", ["tenant-two"]);
+      await tx.query("SELECT set_config('helixis.tenant_id',$1,true)", ["tenant-three"]);
       return tx.query("SELECT tenant_id FROM helixis_organizations ORDER BY tenant_id");
     });
-    assert.deepEqual(scopedToOtherTenant.rows.map((row) => row.tenant_id), ["tenant-two"]);
+    assert.deepEqual(scopedToOtherTenant.rows.map((row) => row.tenant_id), ["tenant-three"]);
     const crossTenantMembership = await transaction(appPool, async (tx) => {
-      await tx.query("SELECT set_config('helixis.tenant_id',$1,true)", ["tenant-two"]);
+      await tx.query("SELECT set_config('helixis.tenant_id',$1,true)", ["tenant-three"]);
       return tx.query(
         "SELECT membership_id FROM helixis_organization_memberships " +
         "WHERE tenant_id='tenant-one' AND issuer=$1 AND subject=$2",

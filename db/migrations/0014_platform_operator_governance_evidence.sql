@@ -29,7 +29,7 @@ CREATE TABLE IF NOT EXISTS helixis_platform_organization_evidence (
       AND reviewed_at IS NULL AND review_rationale IS NULL)
     OR
     (status IN ('VERIFIED','REJECTED','SUPERSEDED') AND reviewed_by_issuer IS NOT NULL
-      AND reviewed_by_subject IS NOT NULL AND reviewed_at IS NOT NULL
+      AND reviewed_by_subject IS NOT NULL AND reviewed_at IS NOT NULL AND review_rationale IS NOT NULL
       AND length(trim(review_rationale)) BETWEEN 1 AND 2000)
   ),
   CHECK (status='SUBMITTED' OR
@@ -130,7 +130,7 @@ CREATE TRIGGER helixis_platform_operator_change_approval_guard
   FOR EACH ROW EXECUTE FUNCTION helixis_validate_platform_operator_change_approval();
 
 CREATE OR REPLACE FUNCTION helixis_require_two_operator_change_approvals()
-RETURNS trigger LANGUAGE plpgsql AS $
+RETURNS trigger LANGUAGE plpgsql AS $fn$
 BEGIN
   IF NEW.status='APPROVED' AND OLD.status IS DISTINCT FROM NEW.status
      AND (SELECT count(*) FROM helixis_platform_operator_change_approvals
@@ -139,7 +139,7 @@ BEGIN
   END IF;
   RETURN NEW;
 END;
-$;
+$fn$;
 DROP TRIGGER IF EXISTS helixis_platform_operator_change_two_approvals
   ON helixis_platform_operator_change_requests;
 CREATE TRIGGER helixis_platform_operator_change_two_approvals
@@ -151,7 +151,8 @@ REVOKE ALL ON TABLE helixis_platform_organization_evidence_events FROM PUBLIC;
 REVOKE ALL ON TABLE helixis_platform_operator_change_requests FROM PUBLIC;
 REVOKE ALL ON TABLE helixis_platform_operator_change_approvals FROM PUBLIC;
 REVOKE ALL ON FUNCTION helixis_reject_platform_evidence_event_mutation() FROM PUBLIC;
-REVOKE ALL ON FUNCTION helixis_validate_platform_operator_change_approval() FROM PUBLIC;\nREVOKE ALL ON FUNCTION helixis_require_two_operator_change_approvals() FROM PUBLIC;
+REVOKE ALL ON FUNCTION helixis_validate_platform_operator_change_approval() FROM PUBLIC;
+REVOKE ALL ON FUNCTION helixis_require_two_operator_change_approvals() FROM PUBLIC;
 -- No application grants are added by this migration. DBA provisioning remains the
 -- only way to mutate helixis_platform_operators until the separately reviewed API
 -- workflow, deployment secrets, and operational controls are implemented.

@@ -1315,3 +1315,58 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - Added `docs/platform-operator-governance-evidence.md` describing the schema, separation of duties, deployment limitations and future requirements.
 - Migration 0014 remains CI-only pending institutional DBA review and approved infrastructure. No live patient data, EHR/HIS integration, clinical API, chart write, medical advice or autonomous clinical decision capability is enabled.
 - References: P62 implementation PR and final CI evidence to be added after validation.
+
+
+## P63 — Platform Governance Workflow Validation — 2026-12-30
+
+- Confirmed P62 PR #66 merged and its CI run #52689471022 completed successfully. Subsequent review found that the configured `test:postgres` command did not include the new organization-access integration suite, so P62's migration-specific assertions had not been exercised by that CI job.
+- Corrected the P62 migration's malformed dual-approval PL/pgSQL delimiter and final revoke statements; evidence review decisions now explicitly require a non-null rationale.
+- Added the PostgreSQL tenant authorization integration test (which applies migrations 0008–0014 and exercises P62 evidence and operator governance assertions) to the `test:postgres` command.
+- Added a P63 architecture/validation note. No new runtime grants, self-service platform operator provisioning, evidence upload, or clinical capabilities were introduced.
+- P63 CI validation is pending. Do not describe migration 0014 as deployment-ready until the PostgreSQL integration job passes against the corrected migration.
+
+
+#### P63 CI correction — shared PostgreSQL test isolation — 2026-12-30
+- Initial P63 run [#52689777780](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52689777780) passed lint, typecheck and production build but failed the PostgreSQL job: Node's test runner executed three integration-test files concurrently against the same database. Their migration setup and teardown raced, producing missing-table and missing-role errors.
+- Changed `test:postgres` to use Node's `--test-concurrency=1`, preserving the existing test files and assertions while serializing suites that share the database. No schema, RLS policy, authorization check or runtime grant was weakened.
+- Rerun required; migration 0014 remains CI-only and is not deployment-approved until the serialized PostgreSQL suite passes.
+
+
+#### P63 CI correction — platform review test actor mapping — 2026-12-30
+- Serialized PostgreSQL run [#52690658879](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52690658879) passed lint, typecheck and build and removed the cross-suite database race. The remaining PostgreSQL failure was an integration-test caller mismatch: `reviewOrganization` accepts `actorIssuer` / `actorSubject`, but the test spread an object with `issuer` / `subject`. The operator lookup therefore received undefined identity values and correctly returned `PLATFORM_PERMISSION_DENIED`.
+- Updated both approval and rejection test calls to pass the explicit actor identity fields. No production authorization logic, operator allowlist, or permission boundary was changed. A new PostgreSQL CI pass is required before P63 is validated.
+
+
+#### P63 CI correction — duplicate-review actor authorization — 2026-12-30
+- PostgreSQL CI run [#52692287164](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52692287164) passed lint, typecheck, unit tests and production build, but the PostgreSQL suite failed at the duplicate-review assertion. The test attempted the second review using the organization owner's identity, which is not an active platform operator; the repository correctly returned `PLATFORM_PERMISSION_DENIED` before it could evaluate the expected `INVALID_TRANSITION` state.
+- Corrected the test to repeat the review using the already-authorized synthetic platform operator. This preserves the intended assertion that a valid operator cannot review an already-decided organization twice. No production authorization behavior or database policy was changed. A fresh PostgreSQL CI run is required.
+
+#### P63 CI correction — invitation and membership lifecycle assertions — 2026-12-30
+- PostgreSQL CI exposed an incorrect assertion in the custom-role invitation integration test: `acceptOrganizationInvitation` returns the newly created membership, whose status is `ACTIVE`; the invitation record itself transitions to `ACCEPTED`. The production repository already implemented these distinct states correctly.
+- Corrected the test to assert the returned membership is ACTIVE, verify its assigned custom role, and independently query the invitation row to assert ACCEPTED. This strengthens coverage of the intended lifecycle without changing production code or authorization behavior.
+- Test correction commit: `066bb5934f917283a4a9f1c62ffd2c94641e8b6f`. A fresh CI run is required; P63 remains unvalidated until all required jobs pass.
+
+#### P63 CI correction — accepted membership return shape — 2026-12-30
+- Fresh CI run #52693181299 passed lint, typecheck, unit tests and production build, but PostgreSQL integration failed at the subsequent custom-role membership update assertion. The invitation acceptance API returns an `OrganizationMembership` directly (ACTIVE status and top-level `membershipId`), not a wrapper containing `membership`.
+- Updated the remaining test references to use `customAccepted.membershipId`. The test separately asserts the returned membership's ACTIVE status and role IDs, and the persisted invitation's ACCEPTED status. No production code changed.
+- Correction commit: `e8c2252413f2c80a6bb400843fe2689e9317eeef`. Await a fresh full CI run before treating P63 as validated.
+
+
+### 2026-12-30 — P63 PostgreSQL integration: isolate second-tenant fixture
+
+**Failure evidence**
+- CI run [#52693858634](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52693858634) passed lint, typecheck, unit tests, and production build; the PostgreSQL integration job failed in `tests/postgres-organization-access.integration.test.cjs` at the second-organization creation assertion.
+- PostgreSQL reported SQLSTATE `23505`: duplicate key on `helixis_organizations_pkey`. The same test had already created `tenant-two` earlier for the organization-rejection lifecycle case, then reused `tenant-two` later for a separate cross-tenant isolation case.
+
+**Correction**
+- Changed only the later cross-tenant isolation fixture from `tenant-two` to `tenant-three`, including its activation, membership lookup, and isolation assertions. The earlier rejected-organization scenario remains on `tenant-two`.
+- No production repository code or migration was changed; the collision was caused by a duplicated test fixture identifier, not PostgreSQL instability.
+
+**Validation / status**
+- Committed test correction; a fresh full CI run is required and pending.
+- P63 remains open and unmerged until the full PostgreSQL and lint/typecheck/build jobs pass.
+- All data in this test remains synthetic. No live clinical endpoint or institutional connection is enabled.
+
+**Next**
+1. Inspect the fresh PostgreSQL integration result.
+2. If green, record P63 validation and proceed to P64 controlled platform-operator administration and institutional evidence-review workflow design.
