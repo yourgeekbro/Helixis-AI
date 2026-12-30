@@ -5,6 +5,8 @@ const os = require("node:os");
 const path = require("node:path");
 const { execFileSync } = require("node:child_process");
 const { Client } = require("pg");
+const { PostgresOidcProviderRegistry } = require("../.test-dist/lib/server/auth/postgres-oidc-provider-registry.js");
+const { resolveOidcProvider } = require("../.test-dist/lib/server/auth/oidc-provider-registry.js");
 const {
   acquireMigrationLock,
   applyMigrations,
