@@ -116,6 +116,20 @@ test("PostgreSQL tenant authorization enforces RLS, granular roles, facility sco
       decision: "APPROVE", reason: "Synthetic institution verification passed." }), "UPDATED");
     const reviewAudit = await admin.query("SELECT event_type FROM helixis_platform_organization_review_events WHERE tenant_id='tenant-one'");
     assert.equal(reviewAudit.rows[0].event_type, "ORGANIZATION_APPROVED");
+    assert.equal(await repository.reviewOrganization({ tenantId: "tenant-one", actorIssuer: owner.issuer,
+      actorSubject: owner.subject, decision: "REJECT", reason: "Duplicate decision must be rejected." }), "INVALID_TRANSITION");
+    const rejectedOrganization = await createOrganization({
+      name: "Synthetic Partner", type: "PARTNER", tenantId: "tenant-two", ownerRoleId: "role-owner",
+    }, owner, repository, now);
+    assert.equal(rejectedOrganization.status,"PENDING_REVIEW");
+    assert.equal(await repository.reviewOrganization({ tenantId: "tenant-two", ...platformOperator,
+      decision: "REJECT", reason: "Synthetic verification evidence was insufficient." }), "UPDATED");
+    const rejectedState = await repository.findMembership({
+      issuer: owner.issuer, subject: owner.subject, tenantId: "tenant-two",
+    });
+    assert.equal(rejectedState.organizationStatus,"CLOSED");
+    const rejectedQueue = await repository.listOrganizationReviewQueue(platformOperator);
+    assert.equal(rejectedQueue.some((item)=>item.tenantId==="tenant-two"),false);
 
     const reviewed = await repository.findMembership({
       issuer: owner.issuer, subject: owner.subject, tenantId: "tenant-one",
