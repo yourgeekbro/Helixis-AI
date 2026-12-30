@@ -1,7 +1,10 @@
 import { createHash, createPublicKey } from "node:crypto";
 import {
   SandboxRunnerTrustKey,
+  SandboxAttestationExpected,
   SandboxAttestationNonceStore,
+  SandboxAttestationVerification,
+  verifySandboxAttestation,
 } from "./sandbox-runner-attestation";
 
 export interface SandboxTrustQueryResult { rows: Array<Record<string, unknown>>; }
@@ -125,6 +128,10 @@ export class PostgresSandboxRunnerTrustRepository implements SandboxAttestationN
       reason:input.reason,occurredAt:input.occurredAt,
     });
     return this.database.transaction(async (tx) => {
+      await tx.query(
+        "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))",
+        ["sandbox-runner-key:" + input.issuer + ":" + input.keyId],
+      );
       const key = await tx.query(
         "SELECT issuer FROM helixis_sandbox_runner_keys WHERE issuer=$1 AND key_id=$2",
         [input.issuer,input.keyId],
@@ -188,6 +195,52 @@ export class PostgresSandboxRunnerTrustRepository implements SandboxAttestationN
         validUntil:new Date(String(row.valid_until)).toISOString(),status:"ACTIVE" as const,
       }));
     });
+  }
+
+  /**
+   * Verify against the authoritative key registry and consume the nonce in the
+   * same DB transaction. The key advisory lock is also taken by revokeKey().
+   */
+  async verifyAttestation(input: unknown, expected: SandboxAttestationExpected): Promise<SandboxAttestationVerification> {
+    const signed = input && typeof input === "object" && !Array.isArray(input)
+      ? input as { payload?: { issuer?: unknown; keyId?: unknown } } : undefined;
+    const issuer = signed?.payload?.issuer;
+    const keyId = signed?.payload?.keyId;
+    if (typeof issuer !== "string" || !issuer.trim() || typeof keyId !== "string" || !keyId.trim())
+      return { valid: false, reason: "ATTESTATION_INVALID" };
+    try {
+      return await this.database.transaction(async (tx) => {
+        await tx.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))",
+          ["sandbox-runner-key:" + issuer + ":" + keyId]);
+        const result = await tx.query(`SELECT k.issuer,k.key_id,k.public_key_pem,k.runner_ids,k.audiences,
+          k.valid_from,k.valid_until,
+          EXISTS (SELECT 1 FROM helixis_sandbox_runner_key_events e
+            WHERE e.issuer=k.issuer AND e.key_id=k.key_id AND e.event_type='REVOKED') AS is_revoked
+          FROM helixis_sandbox_runner_keys k WHERE k.issuer=$1 AND k.key_id=$2`, [issuer,keyId]);
+        const row = result.rows[0];
+        if (!row) return { valid: false, reason: "TRUST_KEY_UNAVAILABLE" };
+        const revoked = row.is_revoked === true || row.is_revoked === "t";
+        const key: SandboxRunnerTrustKey = {
+          issuer:String(row.issuer), keyId:String(row.key_id), publicKeyPem:String(row.public_key_pem),
+          runnerIds:row.runner_ids as string[], audiences:row.audiences as string[],
+          validFrom:new Date(String(row.valid_from)).toISOString(),
+          validUntil:new Date(String(row.valid_until)).toISOString(),
+          status:revoked ? "REVOKED" : "ACTIVE", ...(revoked ? { revokedAt: "revoked" } : {}),
+        };
+        const nonceStore: SandboxAttestationNonceStore = {
+          consume: async (nonce) => {
+            const inserted = await tx.query(`INSERT INTO helixis_sandbox_runner_attestation_nonces
+              (issuer,key_id,nonce,execution_id,expires_at) VALUES ($1,$2,$3,$4,$5)
+              ON CONFLICT (issuer,key_id,nonce) DO NOTHING RETURNING nonce`,
+              [nonce.issuer,nonce.keyId,nonce.nonce,nonce.executionId,nonce.expiresAt]);
+            return inserted.rows.length ? "CONSUMED" : "REPLAY";
+          },
+        };
+        return verifySandboxAttestation(input,[key],expected,nonceStore);
+      });
+    } catch {
+      return { valid: false, reason: "TRUST_STORE_UNAVAILABLE" };
+    }
   }
 
   async consume(input: { issuer: string; keyId: string; nonce: string; expiresAt: string; executionId: string }): Promise<"CONSUMED" | "REPLAY"> {
