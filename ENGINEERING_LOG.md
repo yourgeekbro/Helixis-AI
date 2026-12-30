@@ -1315,3 +1315,12 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - Added `docs/platform-operator-governance-evidence.md` describing the schema, separation of duties, deployment limitations and future requirements.
 - Migration 0014 remains CI-only pending institutional DBA review and approved infrastructure. No live patient data, EHR/HIS integration, clinical API, chart write, medical advice or autonomous clinical decision capability is enabled.
 - References: P62 implementation PR and final CI evidence to be added after validation.
+
+
+## P63 — Platform Governance Workflow Validation — 2026-12-30
+
+- Confirmed P62 PR #66 merged and its CI run #52689471022 completed successfully. Subsequent review found that the configured `test:postgres` command did not include the new organization-access integration suite, so P62's migration-specific assertions had not been exercised by that CI job.
+- Corrected the P62 migration's malformed dual-approval PL/pgSQL delimiter and final revoke statements; evidence review decisions now explicitly require a non-null rationale.
+- Added the PostgreSQL tenant authorization integration test (which applies migrations 0008–0014 and exercises P62 evidence and operator governance assertions) to the `test:postgres` command.
+- Added a P63 architecture/validation note. No new runtime grants, self-service platform operator provisioning, evidence upload, or clinical capabilities were introduced.
+- P63 CI validation is pending. Do not describe migration 0014 as deployment-ready until the PostgreSQL integration job passes against the corrected migration.
