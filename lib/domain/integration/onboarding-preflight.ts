@@ -157,30 +157,42 @@ export function evaluateIntegrationOnboardingPreflight(
     add("REGISTRATION_SCOPE_MISMATCH");
   }
 
-  if (registration && authorization && manifest && manifestValidation.valid) {
+  const authorizationShapeValid = !!authorization &&
+    nonBlank(authorization.authorizationId) && Array.isArray(authorization.facilityRefs) &&
+    authorization.facilityRefs.every(nonBlank) && Array.isArray(authorization.capabilityGrants) &&
+    nonBlank(authorization.effectiveAt) && nonBlank(authorization.expiresAt);
+  if (!authorizationShapeValid) add("AUTHORIZATION_INVALID");
+  if (registration && authorizationShapeValid && manifest && manifestValidation.valid) {
     const exactRegistrationScope =
-      authorization.tenantId === registration.tenantId &&
-      authorization.organizationRef === registration.organizationRef &&
-      authorization.facilityRefs.length === registration.facilityRefs.length &&
-      registration.facilityRefs.every((facility) => authorization.facilityRefs.includes(facility)) &&
-      authorization.publisherRef === registration.publisherRef &&
-      authorization.integrationRef === registration.integrationRef &&
-      authorization.connectorVersion === registration.connectorVersion &&
-      authorization.artifactDigest === manifest.artifactDigest;
+      authorization!.tenantId === registration.tenantId &&
+      authorization!.organizationRef === registration.organizationRef &&
+      authorization!.facilityRefs.length === registration.facilityRefs.length &&
+      registration.facilityRefs.every((facility) => authorization!.facilityRefs.includes(facility)) &&
+      authorization!.publisherRef === registration.publisherRef &&
+      authorization!.integrationRef === registration.integrationRef &&
+      authorization!.connectorVersion === registration.connectorVersion &&
+      authorization!.artifactDigest === manifest.artifactDigest;
     if (!exactRegistrationScope) add("REGISTRATION_SCOPE_MISMATCH");
   }
 
-  if (certification && manifest && manifestValidation.valid && evaluatedAtValid &&
+  const certificationShapeValid = !!certification &&
+    nonBlank(certification.certificationId) && nonBlank(certification.submissionId) &&
+    nonBlank(certification.publisherRef) && nonBlank(certification.integrationRef) &&
+    nonBlank(certification.connectorVersion) && nonBlank(certification.artifactDigest) &&
+    nonBlank(certification.manifestDigest) && Array.isArray(certification.certifiedCapabilityIds) &&
+    certification.certifiedCapabilityIds.every(nonBlank) && nonBlank(certification.expiresAt);
+  if (!certificationShapeValid) add("CERTIFICATION_INVALID");
+  if (certificationShapeValid && manifest && manifestValidation.valid && evaluatedAtValid &&
       nonBlank(input.manifestDigest) && digestPattern.test(input.manifestDigest)) {
     const exactCertification =
-      certification.manifestDigest === input.manifestDigest &&
-      publisherCertificationMatches(certification, manifest, requiredCapabilityIds, input.evaluatedAt);
+      certification!.manifestDigest === input.manifestDigest &&
+      publisherCertificationMatches(certification!, manifest, requiredCapabilityIds, input.evaluatedAt);
     if (!exactCertification) add("CERTIFICATION_INVALID");
   }
 
-  if (authorization && registration && manifest && manifestValidation.valid &&
+  if (authorizationShapeValid && registration && manifest && manifestValidation.valid &&
       capabilityGrantsValid && evaluatedAtValid) {
-    const exactAuthorization = institutionalAuthorizationMatches(authorization, {
+    const exactAuthorization = institutionalAuthorizationMatches(authorization!, {
       tenantId: registration.tenantId,
       organizationRef: registration.organizationRef,
       facilityRefs: registration.facilityRefs,
@@ -202,11 +214,10 @@ export function evaluateIntegrationOnboardingPreflight(
   if (!policyValid) add("SANDBOX_POLICY_INVALID");
 
   let sandboxConformance: SandboxConformanceResult | null = null;
-  const authorizationShapeValid = !!authorization &&
-    Array.isArray(authorization.facilityRefs) && Array.isArray(authorization.capabilityGrants);
   if (manifest && manifestValidation.valid && registration && authorizationShapeValid &&
       capabilityGrantsValid && policyValid && evaluatedAtValid) {
-    sandboxConformance = evaluateSandboxConformance(
+    try {
+      sandboxConformance = evaluateSandboxConformance(
       manifest,
       certification,
       authorization,
@@ -224,7 +235,15 @@ export function evaluateIntegrationOnboardingPreflight(
       input.sandboxEvidence,
       input.evaluatedAt,
       input.sandboxPolicy,
-    );
+      );
+    } catch {
+      sandboxConformance = {
+        valid: false,
+        issues: ["EXECUTION_EVIDENCE_INVALID"],
+        checkedCapabilityIds: [...requiredCapabilityIds],
+        observedCapabilityIds: [],
+      };
+    }
     if (!sandboxConformance.valid) add("SANDBOX_CONFORMANCE_FAILED");
   }
 
