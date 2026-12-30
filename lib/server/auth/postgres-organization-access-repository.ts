@@ -394,6 +394,143 @@ export class PostgresOrganizationAccessRepository implements
     }
   }
 
+
+  async listOrganizationReviewQueue(actor: { issuer: string; subject: string }): Promise<Array<{
+    tenantId: string; name: string; type: OrganizationRecord["type"]; createdAt: string;
+    ownerIssuer: string; ownerSubject: string; reviewDecision: string;
+  }>> {
+    const allowed = await this.database.query<{ allowed: boolean }>(
+      "SELECT EXISTS(SELECT 1 FROM helixis_platform_operators WHERE issuer=$1 AND subject=$2 AND status='ACTIVE') AS allowed",
+      [actor.issuer, actor.subject],
+    );
+    if (allowed.rows[0]?.allowed !== true) throw new Error("PLATFORM_PERMISSION_DENIED");
+    const result = await this.database.query<{
+      tenant_id: string; name: string; organization_type: OrganizationRecord["type"];
+      created_at: string | Date; owner_issuer: string; owner_subject: string;
+    }>(
+      "SELECT tenant_id,name,organization_type,created_at,owner_issuer,owner_subject " +
+      "FROM helixis_platform_organization_review_queue ORDER BY created_at,tenant_id LIMIT 100",
+    );
+    return result.rows.map((row) => ({ tenantId:row.tenant_id,name:row.name,type:row.organization_type,
+      createdAt:toIso(row.created_at),ownerIssuer:row.owner_issuer,ownerSubject:row.owner_subject,reviewDecision:"PENDING" }));
+  }
+
+  async reviewOrganization(input: {
+    tenantId: string; actorIssuer: string; actorSubject: string;
+    decision: "APPROVE" | "REJECT"; reason: string;
+  }): Promise<"UPDATED" | "PLATFORM_PERMISSION_DENIED" | "NOT_FOUND" | "INVALID_TRANSITION" | "REASON_INVALID"> {
+    if (!input.reason?.trim() || input.reason.trim().length > 2000) return "REASON_INVALID";
+    return this.database.transaction(async (tx) => {
+      const operator = await tx.query<{ allowed:boolean }>(
+        "SELECT EXISTS(SELECT 1 FROM helixis_platform_operators WHERE issuer=$1 AND subject=$2 AND status='ACTIVE') AS allowed",
+        [input.actorIssuer,input.actorSubject]);
+      if (operator.rows[0]?.allowed !== true) return "PLATFORM_PERMISSION_DENIED";
+      await tx.query("SELECT set_config('helixis.tenant_id',$1,true)",[input.tenantId]);
+      const selected = await tx.query<{ status:string; review_decision:string }>(
+        "SELECT status,review_decision FROM helixis_organizations WHERE tenant_id=$1 FOR UPDATE",[input.tenantId]);
+      const organization=selected.rows[0];if(!organization)return "NOT_FOUND";
+      if(organization.status!=="PENDING_REVIEW"||organization.review_decision!=="PENDING")return "INVALID_TRANSITION";
+      const nextStatus=input.decision==="APPROVE"?"ACTIVE":"CLOSED";
+      const nextDecision=input.decision==="APPROVE"?"APPROVED":"REJECTED";
+      await tx.query("UPDATE helixis_organizations SET status=$2,review_decision=$3,review_reason=$4,reviewed_at=clock_timestamp()," +
+        "reviewed_by_issuer=$5,reviewed_by_subject=$6,updated_at=clock_timestamp() WHERE tenant_id=$1",
+        [input.tenantId,nextStatus,nextDecision,input.reason.trim(),input.actorIssuer,input.actorSubject]);
+      await tx.query("DELETE FROM helixis_platform_organization_review_queue WHERE tenant_id=$1",[input.tenantId]);
+      await tx.query("INSERT INTO helixis_platform_organization_review_events(event_id,tenant_id,event_type,actor_issuer,actor_subject,reason) " +
+        "VALUES ($1,$2,$3,$4,$5,$6)",[randomUUID(),input.tenantId,
+          input.decision==="APPROVE"?"ORGANIZATION_APPROVED":"ORGANIZATION_REJECTED",
+          input.actorIssuer,input.actorSubject,input.reason.trim()]);
+      return "UPDATED";
+    });
+  }
+
+  async requestOwnershipTransfer(input: {
+    tenantId:string;actorMembershipId:string;actorIssuer:string;actorSubject:string;targetMembershipId:string;
+  }):Promise<{status:"REQUESTED";transferId:string;expiresAt:string}|{status:"ORGANIZATION_INACTIVE"|"ACTOR_MEMBERSHIP_INACTIVE"|"OWNER_REQUIRED"|"TARGET_INVALID"|"TRANSFER_PENDING"}>{
+    return this.inTenant(input.tenantId,async(tx)=>{
+      const orgResult=await tx.query<{status:string;owner_issuer:string;owner_subject:string}>(
+        "SELECT status,owner_issuer,owner_subject FROM helixis_organizations WHERE tenant_id=$1 FOR UPDATE",[input.tenantId]);
+      const org=orgResult.rows[0];if(!org||org.status!=="ACTIVE")return {status:"ORGANIZATION_INACTIVE"};
+      const actor=await this.resolveLifecycleActor(tx,input);if(!actor)return {status:"ACTOR_MEMBERSHIP_INACTIVE"};
+      if(org.owner_issuer!==input.actorIssuer||org.owner_subject!==input.actorSubject)return {status:"OWNER_REQUIRED"};
+      const target=await tx.query<{issuer:string;subject:string;status:string}>(
+        "SELECT issuer,subject,status FROM helixis_organization_memberships WHERE tenant_id=$1 AND membership_id=$2 FOR UPDATE",
+        [input.tenantId,input.targetMembershipId]);
+      if(!target.rows[0]||target.rows[0].status!=="ACTIVE"||
+        (target.rows[0].issuer===input.actorIssuer&&target.rows[0].subject===input.actorSubject))return {status:"TARGET_INVALID"};
+      const pending=await tx.query<{transfer_id:string}>(
+        "SELECT transfer_id FROM helixis_organization_ownership_transfers WHERE tenant_id=$1 AND status='PENDING' FOR UPDATE",
+        [input.tenantId]);
+      if(pending.rows[0])return {status:"TRANSFER_PENDING"};
+      const transferId=randomUUID(),expiresAt=new Date(Date.now()+72*60*60*1000).toISOString();
+      await tx.query("INSERT INTO helixis_organization_ownership_transfers(tenant_id,transfer_id,requested_by_membership_id,target_membership_id,status,expires_at) " +
+        "VALUES ($1,$2,$3,$4,'PENDING',$5)",[input.tenantId,transferId,input.actorMembershipId,input.targetMembershipId,expiresAt]);
+      await this.appendAccessEvent(tx,{tenantId:input.tenantId,eventType:"OWNERSHIP_TRANSFER_REQUESTED",
+        actorMembershipId:input.actorMembershipId,actorIssuer:input.actorIssuer,actorSubject:input.actorSubject,
+        targetMembershipId:input.targetMembershipId,eventData:{transferId,expiresAt}});
+      return {status:"REQUESTED",transferId,expiresAt};
+    });
+  }
+
+  async listPendingOwnershipTransfers(input:{tenantId:string;membershipId:string}):Promise<Array<{
+    transferId:string;requestedByMembershipId:string;targetMembershipId:string;expiresAt:string;createdAt:string;
+  }>>{
+    return this.inTenant(input.tenantId,async(tx)=>{
+      const result=await tx.query<{transfer_id:string;requested_by_membership_id:string;target_membership_id:string;expires_at:string|Date;created_at:string|Date}>(
+        "SELECT transfer_id,requested_by_membership_id,target_membership_id,expires_at,created_at FROM helixis_organization_ownership_transfers " +
+        "WHERE tenant_id=$1 AND status='PENDING' AND expires_at>clock_timestamp() AND (requested_by_membership_id=$2 OR target_membership_id=$2) " +
+        "ORDER BY created_at DESC LIMIT 10",[input.tenantId,input.membershipId]);
+      return result.rows.map(row=>({transferId:row.transfer_id,requestedByMembershipId:row.requested_by_membership_id,
+        targetMembershipId:row.target_membership_id,expiresAt:toIso(row.expires_at),createdAt:toIso(row.created_at)}));
+    });
+  }
+
+  async acceptOwnershipTransfer(input:{tenantId:string;transferId:string;actorIssuer:string;actorSubject:string}):
+    Promise<"ACCEPTED"|"ORGANIZATION_INACTIVE"|"NOT_FOUND"|"TARGET_MISMATCH"|"OWNER_CHANGED"|"EXPIRED"|"ROLE_CONFIGURATION_INVALID">{
+    return this.inTenant(input.tenantId,async(tx)=>{
+      const orgResult=await tx.query<{status:string;owner_issuer:string;owner_subject:string}>(
+        "SELECT status,owner_issuer,owner_subject FROM helixis_organizations WHERE tenant_id=$1 FOR UPDATE",[input.tenantId]);
+      const org=orgResult.rows[0];if(!org||org.status!=="ACTIVE")return "ORGANIZATION_INACTIVE";
+      const transferResult=await tx.query<{transfer_id:string;requested_by_membership_id:string;target_membership_id:string;status:string;expires_at:string|Date}>(
+        "SELECT transfer_id,requested_by_membership_id,target_membership_id,status,expires_at FROM helixis_organization_ownership_transfers " +
+        "WHERE tenant_id=$1 AND transfer_id=$2 FOR UPDATE",[input.tenantId,input.transferId]);
+      const transfer=transferResult.rows[0];if(!transfer||transfer.status!=="PENDING")return "NOT_FOUND";
+      if(Date.parse(toIso(transfer.expires_at))<=Date.now()){
+        await tx.query("UPDATE helixis_organization_ownership_transfers SET status='EXPIRED',resolved_at=clock_timestamp() WHERE tenant_id=$1 AND transfer_id=$2",[input.tenantId,input.transferId]);
+        return "EXPIRED";
+      }
+      const target=await tx.query<{issuer:string;subject:string;status:string}>(
+        "SELECT issuer,subject,status FROM helixis_organization_memberships WHERE tenant_id=$1 AND membership_id=$2 FOR UPDATE",
+        [input.tenantId,transfer.target_membership_id]);
+      if(!target.rows[0]||target.rows[0].issuer!==input.actorIssuer||target.rows[0].subject!==input.actorSubject||target.rows[0].status!=="ACTIVE")return "TARGET_MISMATCH";
+      const oldOwner=await tx.query<{membership_id:string;status:string}>(
+        "SELECT membership_id,status FROM helixis_organization_memberships WHERE tenant_id=$1 AND issuer=$2 AND subject=$3 FOR UPDATE",
+        [input.tenantId,org.owner_issuer,org.owner_subject]);
+      if(!oldOwner.rows[0]||oldOwner.rows[0].status!=="ACTIVE"||oldOwner.rows[0].membership_id!==transfer.requested_by_membership_id)return "OWNER_CHANGED";
+      const roleRows=await tx.query<{role_id:string;system_role:string}>(
+        "SELECT role_id,system_role FROM helixis_organization_roles WHERE tenant_id=$1 AND status='ACTIVE' AND system_role IN ('ORGANIZATION_OWNER','ORGANIZATION_ADMIN') FOR SHARE",
+        [input.tenantId]);
+      const ownerRole=roleRows.rows.find(row=>row.system_role==="ORGANIZATION_OWNER");
+      const adminRole=roleRows.rows.find(row=>row.system_role==="ORGANIZATION_ADMIN");
+      if(!ownerRole||!adminRole)return "ROLE_CONFIGURATION_INVALID";
+      await tx.query("DELETE FROM helixis_membership_roles WHERE tenant_id=$1 AND membership_id=$2 AND role_id=$3",
+        [input.tenantId,oldOwner.rows[0].membership_id,ownerRole.role_id]);
+      await tx.query("INSERT INTO helixis_membership_roles(tenant_id,membership_id,role_id) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING",
+        [input.tenantId,oldOwner.rows[0].membership_id,adminRole.role_id]);
+      await tx.query("DELETE FROM helixis_membership_roles WHERE tenant_id=$1 AND membership_id=$2",[input.tenantId,transfer.target_membership_id]);
+      await tx.query("INSERT INTO helixis_membership_roles(tenant_id,membership_id,role_id) VALUES ($1,$2,$3)",
+        [input.tenantId,transfer.target_membership_id,ownerRole.role_id]);
+      await tx.query("UPDATE helixis_organizations SET owner_issuer=$2,owner_subject=$3,updated_at=clock_timestamp() WHERE tenant_id=$1",
+        [input.tenantId,input.actorIssuer,input.actorSubject]);
+      await tx.query("UPDATE helixis_organization_ownership_transfers SET status='ACCEPTED',resolved_at=clock_timestamp() WHERE tenant_id=$1 AND transfer_id=$2",
+        [input.tenantId,input.transferId]);
+      await this.appendAccessEvent(tx,{tenantId:input.tenantId,eventType:"OWNERSHIP_TRANSFER_ACCEPTED",
+        actorMembershipId:transfer.target_membership_id,actorIssuer:input.actorIssuer,actorSubject:input.actorSubject,
+        targetMembershipId:oldOwner.rows[0].membership_id,eventData:{transferId:input.transferId}});
+      return "ACCEPTED";
+    });
+  }
+
   private async appendAccessEvent(
     tx: AuthSqlTransaction,
     input: {
