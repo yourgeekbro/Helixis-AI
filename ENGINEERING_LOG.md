@@ -1611,3 +1611,10 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 
 **Validation**
 - Pending PostgreSQL integration and lint/typecheck/unit/build CI. P71 is not complete until both required jobs pass.
+
+
+### P71 CI correction — PostgreSQL migration setup — 2026-12-30
+
+- CI run 52739430332 passed the quality job but PostgreSQL integration stopped before P71 assertions: the test attempted to inspect the new resolution function's privileges before applying migration 0022.
+- Added migration 0022 to the PostgreSQL integration setup and added the resolution table to teardown ordering. The failure was test setup ordering; it did not exercise or invalidate the P71 SQL behavior.
+- A fresh run is required. P71 remains incomplete until PostgreSQL integration and lint/typecheck/unit/build both pass.
