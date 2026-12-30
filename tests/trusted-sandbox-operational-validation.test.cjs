@@ -61,11 +61,12 @@ const evidence=()=>({
     eventFingerprint:digest("f"),idempotencyKey:"event-idem"}],
   replay:{identicalRetryReturnedOriginal:true,conflictingRetryRejected:true},
 });
+let nonceCounter=0;
 function signEvidence(e,overrides={}){
  const payload={schemaVersion:"1.0",issuer:key.issuer,runnerId:"runner-a",keyId:key.keyId,
   audience:"helixis-sandbox",executionId:e.executionId,artifactDigest:e.artifactDigest,
   evidenceDigest:sandboxEvidenceDigest(e),isolationProfile:e.isolationProfile,
-  dataClassification:e.dataClassification,nonce:"abcdefghijklmnopqrstuv",
+  dataClassification:e.dataClassification,nonce:"abcdefghijklmnopqrstuv"+String(++nonceCounter).padStart(2,"0"),
   issuedAt:"2026-12-30T08:01:00.000Z",expiresAt:"2026-12-30T08:04:00.000Z",...overrides};
  const canonical=JSON.stringify(Object.fromEntries(Object.keys(payload).sort().map(k=>[k,payload[k]])));
  return {payload,signature:sign(null,Buffer.from(canonical),pair.privateKey).toString("base64url")};
@@ -106,11 +107,11 @@ test("rejects invalid runner signatures before evaluating sandbox report",async(
 });
 
 test("valid signature does not bypass failed synthetic sandbox conformance",async()=>{
- const e=evidence();e.dataClassification="CLINICAL_DATA";
+ const e=evidence();e.limits.inboundListeners=true;
  const result=await validateTrustedSandboxOperationalEvidence(input(e),trustService);
  assert.equal(result.valid,false);
  assert.equal(result.issues.includes("SANDBOX_CONFORMANCE_FAILED"),true);
- assert.equal(result.conformance.issues.includes("NON_SYNTHETIC_DATA"),true);
+ assert.equal(result.conformance.issues.includes("INBOUND_LISTENER_FORBIDDEN"),true);
  assert.equal(result.binding,null);
 });
 
