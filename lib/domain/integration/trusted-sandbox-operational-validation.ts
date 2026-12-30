@@ -123,7 +123,7 @@ export async function validateTrustedSandboxOperationalEvidence(
     input.conformancePolicy.allowedOutboundHosts.every(nonBlank);
   const trustServiceValid = trustService?.verificationMode === "TRANSACTIONAL_TRUST_AND_NONCE" &&
     typeof trustService.verifyAttestation === "function";
-  if (!scopeValid || !trustServiceValid || !evidence || !authorization || !manifest || !certification) {
+  if (!scopeValid || !trustServiceValid || !e || !evidence || !authorization || !manifest || !certification) {
     add("OPERATIONAL_SCOPE_INVALID");
     return {
       valid:false,status:"BLOCKED",issues,attestation:{valid:false,reason:"ATTESTATION_INVALID"},
