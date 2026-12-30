@@ -269,12 +269,12 @@ test("PostgreSQL tenant authorization enforces RLS, granular roles, facility sco
     assert.equal(await repository.changeMembershipRoles({
       tenantId: "tenant-one", actorMembershipId: ownerMembershipId,
       actorIssuer: owner.issuer, actorSubject: owner.subject,
-      targetMembershipId: customAccepted.membership.membershipId, roleIds: ["auditor"],
+      targetMembershipId: customAccepted.membershipId, roleIds: ["auditor"],
     }), "UPDATED");
     const roleAuditEvents = await repository.listAccessEvents({ tenantId: "tenant-one", limit: 100 });
     assert.ok(roleAuditEvents.some((event) => event.eventType === "ROLE_CREATED" && event.targetRoleId === "custom-encounter-reviewer"));
     assert.ok(roleAuditEvents.some((event) => event.eventType === "MEMBERSHIP_ROLES_CHANGED" &&
-      event.targetMembershipId === customAccepted.membership.membershipId));
+      event.targetMembershipId === customAccepted.membershipId));
     assert.equal(await repository.retireCustomRole({
       tenantId: "tenant-one", actorMembershipId: ownerMembershipId,
       actorIssuer: owner.issuer, actorSubject: owner.subject, roleId: "custom-encounter-reviewer",
