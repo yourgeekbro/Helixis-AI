@@ -1796,3 +1796,8 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - Receipt payload digests are metadata only; the adapter has no payload-byte, network, credential or connector execution interface. A digest does not establish source authenticity or clinical correctness.
 - Callers must perform server-side authorization and P76 trusted operational validation before persisting source receipts. P77 does not itself re-verify runner signatures or independently prove source coverage declarations.
 - All fixtures and digests are synthetic. Migration 0026 is CI-tested only and is not deployed. No live source connection, patient data, clinical endpoint, chart write or production activation is enabled.
+
+
+**P77 CI follow-up — 2026-12-30**
+- The migration syntax correction passed the earlier setup stage, and the PostgreSQL suite now reaches the P77 behavioral assertions. One negative idempotency test constructed a modified replay without recomputing its fingerprint, so the repository correctly rejected it at fingerprint validation before reaching the intended idempotency-conflict check.
+- Corrected the fixture to recompute the modified event fingerprint and assert the specific `SOURCE_IMPORT_IDEMPOTENCY_CONFLICT` path. P77 remains pending until both required CI checks pass on the latest PR head.

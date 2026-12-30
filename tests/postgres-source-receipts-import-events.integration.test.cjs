@@ -232,7 +232,9 @@ test("PostgreSQL institutional connection authorization is tenant-isolated, appe
     assert.equal(await sourceRepo.appendEvent(committedEvent,2),"APPENDED");
     assert.deepEqual((await sourceRepo.listEvents("tenant-one","import-p77")).map(e=>e.eventType),
       ["RECEIPT_RECORDED","TRANSPORT_VALIDATION_PASSED","IMPORT_COMMITTED"]);
-    await assert.rejects(()=>sourceRepo.appendEvent({...committedEvent,eventId:"replay-conflict"},2),/IDEMPOTENCY_CONFLICT|VERSION_CONFLICT/);
+    const conflictingReplay={...committedEvent,eventId:"replay-conflict",eventFingerprint:""};
+    conflictingReplay.eventFingerprint=importEventFingerprint(conflictingReplay);
+    await assert.rejects(()=>sourceRepo.appendEvent(conflictingReplay,2),/IDEMPOTENCY_CONFLICT/);
     await assert.rejects(()=>sourceRepo.appendEvent({...committedEvent,eventId:"broken-chain",sequence:4,
       idempotencyKey:"broken-chain",previousEventId:"not-the-last-event",eventFingerprint:""},3),/EVENT_FINGERPRINT_INVALID/);
     await assert.rejects(()=>appPool.query("UPDATE public.helixis_source_receipts SET source_record_version='tampered'"),
