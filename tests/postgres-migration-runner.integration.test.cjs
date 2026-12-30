@@ -3,6 +3,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
+const { execFileSync } = require("node:child_process");
 const { Client } = require("pg");
 const {
   acquireMigrationLock,
@@ -137,6 +138,19 @@ test("migration runner validates, serializes and applies the complete PostgreSQL
         productionActivationBlock: true,
         migrationLedger: migrations.length,
       });
+      const verifyOutput = execFileSync(
+        process.execPath,
+        ["scripts/migrate.cjs", "verify"],
+        {
+          cwd: path.resolve(__dirname, ".."),
+          encoding: "utf8",
+          env: {
+            ...process.env,
+            HELIXIS_MIGRATION_DATABASE_URL: connectionUrl(successDatabase),
+          },
+        },
+      );
+      assert.match(verifyOutput, /Schema verification: PASSED/);
 
       const secondRun = await applyMigrations(client, {
         migrations,
