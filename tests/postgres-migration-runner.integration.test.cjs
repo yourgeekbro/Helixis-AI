@@ -168,30 +168,39 @@ test("migration runner validates, serializes and applies the complete PostgreSQL
           "redirect_uri", "scopes", "allowed_signing_algorithms",
           "max_authentication_age_seconds", "client_authentication", "client_secret_reference",
         ];
-        const enabledValues = [
-          "tenant-p80-a", "hospital-a-entra", "Synthetic Hospital A", "ENABLED",
-          "https://issuer.example.test/tenant-a", "helixis-client-a",
-          "https://helixis.example.test/api/auth/oidc/callback/tenant-p80-a/hospital-a-entra",
-          ["openid", "profile", "email"], ["RS256"], 600, "client_secret_basic",
-          "env:HELIXIS_OIDC_PROVIDER_SECRET_HOSPITAL_A",
-        ];
-        await client.query(
-          "INSERT INTO helixis_oidc_provider_registrations (" + columns.join(",") + ") " +
-          "VALUES (" + enabledValues.map((_, index) => "$" + (index + 1)).join(",") + ")",
-          enabledValues,
-        );
-
-        await client.query(
-          "INSERT INTO helixis_oidc_provider_registrations (" + columns.join(",") + ") " +
-          "VALUES ($1,$2,$3,'DISABLED',$4,$5,$6,$7,$8,$9,$10,$11)",
-          [
-            "tenant-p80-b", "hospital-a-entra", "Synthetic Hospital B",
-            "https://issuer.example.test/tenant-b", "helixis-client-b",
-            "https://helixis.example.test/api/auth/oidc/callback/tenant-p80-b/hospital-a-entra",
-            ["openid", "profile"], ["RS256"], 600, "client_secret_basic",
-            "env:HELIXIS_OIDC_PROVIDER_SECRET_HOSPITAL_B",
-          ],
-        );
+        // P80 lookup fixtures predate the P81 application-admin lifecycle. Seed
+        // these synthetic historical rows through the privileged test connection only.
+        await client.query("ALTER TABLE helixis_oidc_provider_registrations DISABLE TRIGGER helixis_oidc_provider_admin_validate");
+        await client.query("ALTER TABLE helixis_oidc_provider_registrations DISABLE TRIGGER helixis_oidc_provider_admin_audit");
+        try {
+          const enabledValues = [
+            "tenant-p80-a", "hospital-a-entra", "Synthetic Hospital A", "ENABLED",
+            "https://issuer.example.test/tenant-a", "helixis-client-a",
+            "https://helixis.example.test/api/auth/oidc/callback/tenant-p80-a/hospital-a-entra",
+            ["openid", "profile", "email"], ["RS256"], 600, "client_secret_basic",
+            "env:HELIXIS_OIDC_PROVIDER_SECRET_HOSPITAL_A",
+          ];
+          await client.query(
+            "INSERT INTO helixis_oidc_provider_registrations (" + columns.join(",") + ") " +
+            "VALUES (" + enabledValues.map((_, index) => "$" + (index + 1)).join(",") + ")",
+            enabledValues,
+          );
+  
+          await client.query(
+            "INSERT INTO helixis_oidc_provider_registrations (" + columns.join(",") + ") " +
+            "VALUES ($1,$2,$3,'DISABLED',$4,$5,$6,$7,$8,$9,$10,$11)",
+            [
+              "tenant-p80-b", "hospital-a-entra", "Synthetic Hospital B",
+              "https://issuer.example.test/tenant-b", "helixis-client-b",
+              "https://helixis.example.test/api/auth/oidc/callback/tenant-p80-b/hospital-a-entra",
+              ["openid", "profile"], ["RS256"], 600, "client_secret_basic",
+              "env:HELIXIS_OIDC_PROVIDER_SECRET_HOSPITAL_B",
+            ],
+          );
+        } finally {
+          await client.query("ALTER TABLE helixis_oidc_provider_registrations ENABLE TRIGGER helixis_oidc_provider_admin_validate");
+          await client.query("ALTER TABLE helixis_oidc_provider_registrations ENABLE TRIGGER helixis_oidc_provider_admin_audit");
+        }
 
         providerRoleClient = new Client({ connectionString: connectionUrl(successDatabase) });
         await providerRoleClient.connect();
