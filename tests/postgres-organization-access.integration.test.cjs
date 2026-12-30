@@ -485,15 +485,28 @@ test("PostgreSQL tenant authorization enforces RLS, granular roles, facility sco
     assert.ok(eventTypes.includes("INVITATION_REVOKED"));
     assert.ok(eventTypes.includes("MEMBERSHIP_SUSPENDED"));
     assert.ok(eventTypes.includes("MEMBERSHIP_REVOKED"));
+    assert.ok(eventTypes.includes("FACILITY_CREATED"));
+    assert.ok(eventTypes.includes("FACILITY_SUSPENDED"));
+    assert.ok(eventTypes.includes("FACILITY_REACTIVATED"));
+    assert.ok(eventTypes.includes("MEMBERSHIP_FACILITIES_CHANGED"));
+    const scopeAudit = accessEvents.find((event) => event.eventType === "MEMBERSHIP_FACILITIES_CHANGED");
+    assert.deepEqual(scopeAudit.eventData.grantedFacilityIds, ["facility-two"]);
+    assert.deepEqual(scopeAudit.eventData.revokedFacilityIds, ["facility-one"]);
     assert.ok(accessEvents.every((event) => event.actorIssuer && event.actorSubject && event.occurredAt));
 
     const noOwnerGrant = await appPool.query(
       "SELECT has_table_privilege(current_user,'helixis_organization_memberships','UPDATE') AS can_update_memberships," +
       "has_column_privilege(current_user,'helixis_organization_memberships','status','UPDATE') AS can_update_membership_status," +
+      "has_table_privilege(current_user,'helixis_organization_facilities','UPDATE') AS can_update_facilities," +
+      "has_column_privilege(current_user,'helixis_organization_facilities','status','UPDATE') AS can_update_facility_status," +
+      "has_table_privilege(current_user,'helixis_membership_facilities','DELETE') AS can_delete_membership_facilities," +
       "has_table_privilege(current_user,'helixis_organization_access_events','DELETE') AS can_delete_audit",
     );
     assert.equal(noOwnerGrant.rows[0].can_update_memberships, false);
     assert.equal(noOwnerGrant.rows[0].can_update_membership_status, true);
+    assert.equal(noOwnerGrant.rows[0].can_update_facilities, false);
+    assert.equal(noOwnerGrant.rows[0].can_update_facility_status, true);
+    assert.equal(noOwnerGrant.rows[0].can_delete_membership_facilities, true);
     assert.equal(noOwnerGrant.rows[0].can_delete_audit, false);
     await assert.rejects(
       () => appPool.query("UPDATE helixis_organization_access_events SET event_type='MEMBERSHIP_REVOKED'"),
