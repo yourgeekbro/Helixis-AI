@@ -252,7 +252,7 @@ export class PostgresOrganizationAccessRepository implements
       if (invitation.facilityIds.length) {
         const facilities = await tx.query<{ facility_id: string }>(
           "SELECT facility_id FROM helixis_organization_facilities " +
-          "WHERE tenant_id=$1 AND status='ACTIVE' AND facility_id=ANY($2::text[])",
+          "WHERE tenant_id=$1 AND status='ACTIVE' AND facility_id=ANY($2::text[]) FOR SHARE",
           [invitation.tenantId, invitation.facilityIds],
         );
         if (facilities.rows.length !== invitation.facilityIds.length) return "FACILITY_SCOPE_DENIED";
@@ -846,7 +846,8 @@ export class PostgresOrganizationAccessRepository implements
     tenantId: string; limit?: number; before?: { occurredAt: string; eventId: string };
   }): Promise<Array<{
     eventId: string; eventType: string; actorIssuer: string; actorSubject: string;
-    targetMembershipId: string | null; targetInvitationId: string | null; occurredAt: string;
+    targetMembershipId: string | null; targetInvitationId: string | null;
+    targetFacilityId: string | null; eventData: Record<string, unknown>; occurredAt: string;
   }>> {
     const limit = input.limit ?? 50;
     if (!Number.isInteger(limit) || limit < 1 || limit > 100) throw new Error("ACCESS_EVENT_LIMIT_INVALID");
