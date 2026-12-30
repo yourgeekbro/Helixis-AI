@@ -7,7 +7,7 @@ const {
 const {
   sourceReceiptFingerprint,
   importEventFingerprint,
-} = require("../.test-dist/lib/domain/integration/postgres-source-receipt-import-event-repository.js");
+} = require("../.test-dist/lib/domain/integration/source-receipt-fingerprints.js");
 
 const digest = (letter) => "sha256:" + letter.repeat(64);
 const now = "2026-12-30T10:00:00.000Z";

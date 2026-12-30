@@ -1800,7 +1800,7 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 
 **P77 CI follow-up — 2026-12-30**
 - The migration syntax correction passed the earlier setup stage, and the PostgreSQL suite now reaches the P77 behavioral assertions. One negative idempotency test constructed a modified replay without recomputing its fingerprint, so the repository correctly rejected it at fingerprint validation before reaching the intended idempotency-conflict check.
-- Corrected the fixture to recompute the modified event fingerprint and assert the specific `SOURCE_IMPORT_IDEMPOTENCY_CONFLICT` path. P77 remains pending until both required CI checks pass on the latest PR head.
+- Corrected the fixture to recompute the modified event fingerprint and assert the specific `SOURCE_IMPORT_IDEMPOTENCY_CONFLICT` path. This was a historical pending-validation note; P77 was subsequently validated and merged as recorded in the final validation section below.
 
 
 ## P77 final validation and merge-status correction — 2026-12-30
@@ -1831,4 +1831,20 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - A runner signature and conformance report do not prove actual host integrity/isolation, source authenticity, complete source coverage, patient identity or clinical correctness. Migrations 0024–0026 remain undeployed. No live clinical endpoint, patient data access, chart write or autonomous clinical decision is enabled.
 
 **Validation**
-- Pending fresh PostgreSQL repository integration and lint/typecheck/unit/build CI on the P78 pull-request head. P78 is not complete until both required CI checks pass.
+- PR #82 head `5aae493715d364128c436be4139ed23b63112c90` passed PostgreSQL repository integration and lint/typecheck/unit tests/production build in CI run 52762342430.
+- PR #82 merged to `main` at `7be18b6b32a12e928c1fdf3a937ff9d6cf6ae107`. Post-merge `main` CI run 52773165315 passed both required jobs. P78 is complete and CI-validated; migrations 0024–0026 remain undeployed.
+
+
+## Repository cleanup — 2026-12-30
+
+**Changes**
+- Extract canonical source-receipt and import-event SHA-256 fingerprint generation into `source-receipt-fingerprints.ts`, shared by the PostgreSQL adapter, P78 evaluator and tests. The canonical envelope algorithm is unchanged to preserve fingerprint compatibility.
+- Remove the duplicate fingerprint implementation/export from the PostgreSQL adapter and update all consumers to import the domain utility directly.
+- Replace stale P77/P78 pending-validation statements with their final CI and merge outcomes.
+
+**Validation**
+- PR #83 head `92f3d7e67936bfa52f006c9523821e6e8bb32171` passed lint, typecheck, unit tests and production build, plus PostgreSQL repository integration, in CI run 52774206462.
+- PR #83 remains open for review/merge; the cleanup is CI-validated on its current implementation head.
+
+**Branch maintenance**
+- The repository inventory contains four merged feature branches awaiting deletion: `feat/authorized-claim-proof-read-service`, `feat/governance-audit-ledger-verification`, `feat/p74-durable-institution-connection-authorization` and `feat/versioned-governance-register-store`. `main` is retained. Branch deletion must be completed through a GitHub control with delete-branch permission; the available repository connection in this session does not expose that operation.

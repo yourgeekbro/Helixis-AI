@@ -1,5 +1,5 @@
 const test=require("node:test");const assert=require("node:assert/strict");
-const {sourceReceiptFingerprint,importEventFingerprint}=require("../.test-dist/lib/domain/integration/postgres-source-receipt-import-event-repository.js");
+const {sourceReceiptFingerprint,importEventFingerprint}=require("../.test-dist/lib/domain/integration/source-receipt-fingerprints.js");
 const receipt=()=>({schemaVersion:"1.0",receiptId:"r1",importId:"i1",tenantId:"t1",integrationRegistrationId:"reg1",
 connectionAuthorizationId:"auth1",publisherRef:"pub",integrationRef:"int",connectorVersion:"1.0.0",
 artifactDigest:"sha256:"+"a".repeat(64),sourceSystemRef:"src",sourceInstanceRef:"instance",sourceRecordRef:"record",
