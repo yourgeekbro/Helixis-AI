@@ -18,7 +18,7 @@ type ManagedRole = { roleId: string; name: string; permissions: string[]; system
 type AccessEvent = {
   eventId: string; eventType: string; actorIssuer: string; actorSubject: string;
   targetMembershipId: string | null; targetInvitationId: string | null;
-  targetFacilityId: string | null; eventData: Record<string, unknown>; occurredAt: string;
+  targetFacilityId: string | null; targetRoleId: string | null; eventData: Record<string, unknown>; occurredAt: string;
 };
 type Props = {
   tenantId: string; organizationName: string; organizationType: string;
@@ -639,7 +639,7 @@ export function OrganizationAdminConsole(props: Props) {
               <div className="org-event-mark" />
               <div className="org-event-main"><strong>{item.eventType.replaceAll("_", " ")}</strong>
                 <small>Actor: {identityLabel(item.actorIssuer, item.actorSubject)}</small>
-                <small>{item.targetMembershipId ? "Membership " + item.targetMembershipId : item.targetInvitationId ? "Invitation " + item.targetInvitationId : item.targetFacilityId ? "Facility " + item.targetFacilityId : "No target recorded"}</small>
+                <small>{item.targetMembershipId ? "Membership " + item.targetMembershipId : item.targetInvitationId ? "Invitation " + item.targetInvitationId : item.targetFacilityId ? "Facility " + item.targetFacilityId : item.targetRoleId ? "Role " + item.targetRoleId : "No target recorded"}</small>
                 {eventDetail(item) && <small>{eventDetail(item)}</small>}
               </div>
               <time dateTime={item.occurredAt}>{dateLabel(item.occurredAt)}</time>
