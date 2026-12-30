@@ -54,3 +54,8 @@ CREATE INDEX IF NOT EXISTS helixis_org_access_events_role_history_idx
 -- to the specific mutable columns; system-managed roles cannot be changed.
 -- GRANT UPDATE (name,permissions,status) ON helixis_organization_roles TO helixis_auth_runtime;
 -- No DELETE grant: role retirement is an audited status transition.
+
+-- Dedicated runtime role additions (apply only after institution-approved role provisioning):
+-- GRANT UPDATE (name,permissions,status) ON helixis_organization_roles TO helixis_auth_runtime;
+-- GRANT DELETE ON helixis_membership_roles TO helixis_auth_runtime;
+-- Existing SELECT/INSERT grants on role tables remain tenant-RLS constrained.
