@@ -1801,3 +1801,34 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 **P77 CI follow-up — 2026-12-30**
 - The migration syntax correction passed the earlier setup stage, and the PostgreSQL suite now reaches the P77 behavioral assertions. One negative idempotency test constructed a modified replay without recomputing its fingerprint, so the repository correctly rejected it at fingerprint validation before reaching the intended idempotency-conflict check.
 - Corrected the fixture to recompute the modified event fingerprint and assert the specific `SOURCE_IMPORT_IDEMPOTENCY_CONFLICT` path. P77 remains pending until both required CI checks pass on the latest PR head.
+
+
+## P77 final validation and merge-status correction — 2026-12-30
+
+- The corrected P77 implementation head `71a50809e7d4e74905660cb7b65362bd80058106` passed PostgreSQL repository integration and lint/typecheck/unit/build in CI run 52757060589.
+- Post-merge main commit `da31453cb185b5ad30f815bc539636158c3a56d9` passed the same required checks in CI run 52757439458.
+- PR #81 is merged. P77 is complete and CI-validated. Migration 0026 remains CI-tested only and is not deployed; this does not enable a live connection or production activation.
+
+## P78 — final release-readiness evaluator and operator evidence package — 2026-12-30
+
+**Goal**
+- Compose the P73–P77 control-plane evidence into a deterministic, read-only final release-readiness decision and a sanitized operator evidence package.
+
+**Changes**
+- Add `evaluateIntegrationReleaseReadiness` to recheck a PRODUCTION registration in REGISTERED state, the current exact publisher certification, and the current P74 institutional authorization.
+- Require a passed P75 preflight result and a passed P76 trusted operational result, including exact registration/facility/artifact/authorization/execution/receipt binding, transactional trust-and-nonce mode, durable nonce consumption and a verified runner attestation.
+- Require P77 receipt and import-event history to be read through the trusted tenant-scoped repository path; recompute receipt/event fingerprints, validate the exact tenant/registration/authorization/artifact scope, verify the predecessor chain and require RECEIPT_RECORDED → TRANSPORT_VALIDATION_PASSED → IMPORT_COMMITTED.
+- Require explicit, current institution-owned release approval bound to the same registration, organization, facilities, artifact, manifest, authorization and capability set.
+- Require eight current operational-control attestations with unique control IDs, SHA-256 evidence digests, named verifiers, validity windows and designated INSTITUTION or PLATFORM authority.
+- Generate an allow-listed operator evidence package with per-gate outcomes, evidence references/digests, source-import history summary, issue codes, safety limitations and a deterministic SHA-256 package digest. Raw authorization objects, credential locators/values, source-record identifiers, payload bytes and clinical content are not serialized.
+- Add synthetic unit tests for positive readiness, deterministic package integrity, data minimization, stale/invalid/scope-mismatched evidence, certification/authorization expiry, P76 nonce requirements, P77 fingerprint/chain validation, institution approval and operational-control failures.
+- Add `docs/release-readiness-evaluator.md` and update the P73–P78 onboarding sequence.
+
+**Safety and limitations**
+- P78 is a read-only domain evaluator. It does not mutate P73/P74 lifecycle state, persist approvals, retrieve credentials, contact endpoints, execute connector code, deploy infrastructure, ingest patient data or write to charts.
+- `productionActivationAllowed` is always false. The P73 database trigger remains authoritative and continues to block production activation; this P78 result cannot override it. Any later activation path requires a separately reviewed database/authorization change and institutional DBA deployment.
+- Readiness means READY_FOR_CONTROLLED_REVIEW only when every supplied trusted evidence gate passes. The evaluator does not independently authenticate the people or external evidence behind references; those must be resolved by trusted server-side adapters.
+- A runner signature and conformance report do not prove actual host integrity/isolation, source authenticity, complete source coverage, patient identity or clinical correctness. Migrations 0024–0026 remain undeployed. No live clinical endpoint, patient data access, chart write or autonomous clinical decision is enabled.
+
+**Validation**
+- Pending fresh PostgreSQL repository integration and lint/typecheck/unit/build CI on the P78 pull-request head. P78 is not complete until both required CI checks pass.
