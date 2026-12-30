@@ -64,3 +64,10 @@ This is a repository/runtime foundation, not an enabled identity or product depl
 - Institutional privacy/security review, operational logging/alerting, backup/restore, retention and deployment verification remain required.
 
 The next milestone should add controlled organization administration and lifecycle operations, including auditable membership suspension/offboarding and protected invitation workflows, only after the institution's authorization and identity-provider policies are decided.
+
+
+## P57 — Access lifecycle extension
+
+P57 adds migration 0010 and controlled organization administration APIs. Membership suspension/revocation is performed with session invalidation and append-only access-event recording in a single transaction. Pending invitations issued by an offboarded person are revoked. Invitation acceptance/revocation is serialized on the invitation row. Protected endpoints require a verified session, current tenant membership, the appropriate organization permission and an exact same-origin check for mutations.
+
+See docs/organization-access-lifecycle.md for endpoint contracts, audit event types, safeguards, grants and current deployment limitations. Migration 0010 and its grants are CI-tested only, not applied to a deployed database.

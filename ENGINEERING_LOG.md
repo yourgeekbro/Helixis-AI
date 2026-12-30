@@ -1204,3 +1204,51 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - Added docs/postgres-tenant-authorization.md and updated the unified identity access foundation documentation.
 - P56 implementation complete and CI-validated in [run #52612442310](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52612442310): lint, TypeScript typecheck, all unit tests, production build and PostgreSQL repository integration all passed. The integration suite used a non-owner, non-superuser, NOBYPASSRLS runtime role with the documented grants. The migration and grants have not been applied to a deployed database. Organization admin APIs/UI, invitation email delivery/revocation, membership suspension/offboarding and membership audit events remain unimplemented.
 - No production identity provider, clinical API, patient data, live EHR/HIS connection, chart write or autonomous clinical decision capability is enabled.
+
+
+## P57 — Organization access lifecycle and administration APIs — 2026-12-30
+- Added migration 0010 for tenant-RLS access lifecycle events with forced row-level security, immutable update/delete trigger and SELECT/INSERT-only audit grants.
+- Extended the PostgreSQL authorization repository with membership listing, invitation revocation, membership suspension/revocation and access-event listing.
+- Invitation creation and acceptance now append lifecycle audit events. Invitation acceptance remains one-time and email-bound.
+- Membership suspension/revocation re-resolves the actor's current membership and organization.members.manage permission inside the database transaction, blocks self-change and owner changes, changes the membership state, revokes active web sessions and revokes invitations issued by the offboarded identity in the same transaction.
+- Added protected API handlers for invitation creation (returns a bearer token once; mail delivery is not configured), invitation acceptance, invitation revocation, membership listing and membership status changes, plus organization access-event reads.
+- Mutating routes require exact Origin match to configured application origin, same-site fetch, JSON schema/size checks where applicable, server-resolved session, tenant membership and permission revalidation.
+- Added PostgreSQL integration assertions for organization-admin delegation, pending invitation invalidation on offboarding, one-time revocation, session revocation, owner/self protection, permission denial, access event history and restricted column/table privileges.
+- Added docs/organization-access-lifecycle.md and updated the identity and PostgreSQL authorization design records.
+- P57 implementation committed to feat/organization-access-lifecycle and CI-validated in [run #52615507267](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52615507267): lint, TypeScript typecheck, all unit tests, production build and PostgreSQL repository integration all passed. The integration suite provisioned a non-owner, NOSUPERUSER, NOBYPASSRLS runtime role with only the documented column/table grants and verified session revocation, audit append-only behavior, invitation invalidation and tenant isolation. Migration 0010 and grants are not applied to deployed infrastructure.
+- No institutional IdP activation, patient-data route, live EHR/HIS access, chart write, clinical recommendation or autonomous clinical decision capability is enabled.
+
+
+#### P57 CI corrections — 2026-12-30
+- Initial run [#52614804267](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52614804267) passed lint, typecheck, unit tests and production build; PostgreSQL integration rejected an organization-row SELECT FOR UPDATE because the runtime role correctly has no UPDATE privilege on organizations. Removed that unnecessary organization lock while retaining row locks on actor/target memberships and invitations, which use the approved narrow update grants.
+- Follow-up [#52615129279](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52615129279) passed the quality job, then PostgreSQL integration exposed a test-only hash helper error: the synthetic-session fixture passed its value where the hash algorithm was required. Corrected it to use createHash("sha256").update(value).digest("hex").
+- Final run [#52615507267](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52615507267) passed both jobs in full. No production authorization policy or schema was weakened to accommodate the test correction.
+- PR [#61](https://github.com/yourgeekbro/Helixis-AI/pull/61) remains open and unmerged for review.
+
+
+## P58 — Organization Administrator Console — 2026-12-30
+- Replaced the placeholder organization workspace with a server-rendered access gate and a client-side management console at /organizations/{tenantId}. The page resolves the verified session, current tenant membership, active organization and effective permission set before providing organization data.
+- Added a server-side organization overview query for organization metadata and facility metadata. Only active facilities present in the current person's own facility grant are passed to the browser as invitation choices.
+- Extended the bounded membership listing with a server-computed isOwner marker derived from the organization owner identity and/or owner system role. The console marks the current membership using the server-resolved membership ID and does not offer self-removal or owner-removal controls; P57 API checks remain authoritative.
+- Added bounded invitation listing. The query derives EXPIRED status for past-due pending invitations and returns only normalized email, status, role IDs, facility IDs and dates; it never returns token digests or bearer tokens.
+- Added People & invitations interface with fixed system-managed role templates, facility-scope selection, member status/role/facility display, invitation status/revocation, and explicit one-time bearer token display/copy after creation. Invite creation UI is shown only when both organization.members.manage and organization.roles.manage are present.
+- Added Access history interface gated by organization.audit.read. It displays the P57 database append-only access event stream without describing it as a cryptographically anchored ledger.
+- All browser mutations use the existing P57 same-origin routes; all list requests call server authorization APIs. No browser-supplied role claims or facility scope are trusted.
+- Added PostgreSQL integration assertions for organization/facility overview metadata, invitation listing without token digest disclosure, revoked invitation status and owner detection. Added docs/organization-admin-console.md and updated the identity/access architecture notes.
+- Added feat/organization-access-lifecycle to the CI pull_request base-branch filter so the stacked P58 pull request receives both quality and PostgreSQL jobs.
+- P58 implementation complete and CI-validated in [run #52680348492](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52680348492): lint, TypeScript typecheck, all unit tests, production build and PostgreSQL repository integration passed.
+- Invitation email delivery, recipient-facing acceptance UI, organization creation/approval, facility creation/reassignment, owner transfer, custom roles and membership reactivation remain unimplemented.
+- No live patient data, EHR/HIS connection, clinical endpoint, chart write, clinical recommendation or autonomous clinical decision capability is enabled.
+
+
+#### P58 CI correction — PostgreSQL owner marker query — 2026-12-30
+- Initial P58 run [#52680129621](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52680129621) passed lint, TypeScript typecheck, unit tests and production build. PostgreSQL integration failed in the newly extended membership listing because the owner-detection EXISTS clause used an incorrect SQL alias in its WHERE predicate.
+- Corrected all four owner-membership alias references in both bounded membership-list query variants to match the declared JOIN alias. No privileges, authorization checks or RLS policies were changed.
+- PostgreSQL and full CI rerun required.
+
+
+#### P58 CI correction and final validation — 2026-12-30
+- Initial run [#52680129621](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52680129621) passed lint, typecheck, unit tests and production build; PostgreSQL integration exposed an owner-marker query alias mismatch in the new membership listing.
+- Corrected the owner membership EXISTS predicate in both bounded query variants to use the same declared owner-membership alias. No RLS policy, database privilege or authorization boundary was weakened.
+- Final run [#52680348492](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52680348492) passed both required jobs. Quality passed lint, TypeScript typecheck, unit tests and production build. PostgreSQL integration passed the complete tenant authorization, lifecycle and P58 organization overview/invitation/owner-marker assertions.
+- PR [#62](https://github.com/yourgeekbro/Helixis-AI/pull/62) remains open and unmerged, stacked on P57 PR #61.
