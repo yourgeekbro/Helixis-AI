@@ -56,9 +56,15 @@ ALTER TABLE helixis_organization_access_events
 ALTER TABLE helixis_organization_access_events
   ADD CONSTRAINT helixis_org_access_event_target_check CHECK (
     (
-      event_type IN ('INVITATION_CREATED','INVITATION_ACCEPTED','INVITATION_REVOKED')
+      event_type IN ('INVITATION_CREATED','INVITATION_REVOKED')
       AND target_invitation_id IS NOT NULL
       AND target_membership_id IS NULL
+      AND target_facility_id IS NULL
+    )
+    OR
+    (
+      event_type = 'INVITATION_ACCEPTED'
+      AND target_invitation_id IS NOT NULL
       AND target_facility_id IS NULL
     )
     OR
