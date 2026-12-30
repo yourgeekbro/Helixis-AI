@@ -443,13 +443,40 @@ async function verifyDatabaseSchema(client, migrations) {
   }
 
   const privilegeResult = await client.query(
-    "SELECT rolname, has_database_privilege(oid,current_database(),'CREATE') AS database_create " +
-    "FROM pg_roles WHERE rolname = ANY($1::text[])",
+    "SELECT r.rolname, " +
+    "has_database_privilege(r.oid,current_database(),'CREATE') AS database_create, " +
+    "EXISTS (SELECT 1 FROM pg_namespace n " +
+    "WHERE n.nspname NOT LIKE 'pg_%' AND n.nspname <> 'information_schema' " +
+    "AND has_schema_privilege(r.oid,n.oid,'CREATE')) AS schema_create " +
+    "FROM pg_roles r WHERE r.rolname = ANY($1::text[])",
     [executorRoles],
   );
-  if (privilegeResult.rows.some((row) => row.database_create)) {
+  if (privilegeResult.rows.some((row) => row.database_create || row.schema_create)) {
     fail("MIGRATION_SCHEMA_CHECK_FAILED",
-      "A platform executor role retains database CREATE privilege.");
+      "A platform executor role retains database or schema CREATE privilege.");
+  }
+
+  const membershipResult = await client.query(
+    "SELECT granted.rolname AS granted_role, member.rolname AS member_role " +
+    "FROM pg_auth_members am " +
+    "JOIN pg_roles granted ON granted.oid=am.roleid " +
+    "JOIN pg_roles member ON member.oid=am.member " +
+    "WHERE granted.rolname = ANY($1::text[]) OR member.rolname = ANY($1::text[])",
+    [executorRoles],
+  );
+  if (membershipResult.rows.length) {
+    fail("MIGRATION_SCHEMA_CHECK_FAILED",
+      "Platform executor roles retain unexpected memberships.");
+  }
+
+  const oidcConstraint = await client.query(
+    "SELECT 1 FROM pg_constraint " +
+    "WHERE conrelid='public.helixis_oidc_authorization_transactions'::regclass " +
+    "AND conname='helixis_oidc_transaction_representation_check' AND convalidated",
+  );
+  if (!oidcConstraint.rows.length) {
+    fail("MIGRATION_SCHEMA_CHECK_FAILED",
+      "The OIDC transaction mutually exclusive storage-format constraint is missing or unvalidated.");
   }
 
   return {
@@ -459,6 +486,8 @@ async function verifyDatabaseSchema(client, migrations) {
       columns: requiredColumns.length,
       triggers: requiredTriggers.length,
       hardenedExecutorRoles: executorRoles.length,
+      executorRolePrivilegesAndMemberships: true,
+      oidcStorageFormatConstraint: true,
       sourceReceiptAuthorizationBinding: true,
       productionActivationBlock: true,
       migrationLedger: status.appliedCount,
