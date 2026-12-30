@@ -242,7 +242,7 @@ export class PostgresOrganizationAccessRepository implements
         permissions: string[];
       }>(
         "SELECT role_id,status,system_managed,system_role,permissions FROM helixis_organization_roles " +
-        "WHERE tenant_id=$1 AND role_id=ANY($2::text[])",
+        "WHERE tenant_id=$1 AND role_id=ANY($2::text[]) FOR SHARE",
         [invitation.tenantId, invitation.roleIds],
       );
       if (!invitation.roleIds.length || roles.rows.length !== invitation.roleIds.length ||
@@ -327,7 +327,7 @@ export class PostgresOrganizationAccessRepository implements
         const roles = await tx.query<{ role_id: string; status: string; system_managed: boolean; system_role: string | null }>(
           "SELECT r.role_id,r.status,r.system_managed,r.system_role FROM helixis_invitation_roles ir " +
           "JOIN helixis_organization_roles r ON r.tenant_id=ir.tenant_id AND r.role_id=ir.role_id " +
-          "WHERE ir.tenant_id=$1 AND ir.invitation_id=$2",
+          "WHERE ir.tenant_id=$1 AND ir.invitation_id=$2 FOR SHARE OF r",
           [input.tenantId, invitation.invitation_id],
         );
         if (!roles.rows.length || roles.rows.some((role) =>
@@ -791,7 +791,7 @@ export class PostgresOrganizationAccessRepository implements
       if(input.targetMembershipId===input.actorMembershipId)return "SELF_CHANGE_DENIED";
       const target=await tx.query<{issuer:string;subject:string;status:string;is_owner:boolean}>("SELECT m.issuer,m.subject,m.status,((m.issuer=$3 AND m.subject=$4) OR EXISTS(SELECT 1 FROM helixis_membership_roles mr JOIN helixis_organization_roles r ON r.tenant_id=mr.tenant_id AND r.role_id=mr.role_id WHERE mr.tenant_id=m.tenant_id AND mr.membership_id=m.membership_id AND r.system_role='ORGANIZATION_OWNER')) AS is_owner FROM helixis_organization_memberships m WHERE m.tenant_id=$1 AND m.membership_id=$2 FOR UPDATE OF m",[input.tenantId,input.targetMembershipId,owner.owner_issuer,owner.owner_subject]);
       if(!target.rows[0])return "NOT_FOUND";if(target.rows[0].status!=="ACTIVE")return "NOT_FOUND";if(target.rows[0].is_owner)return "OWNER_CHANGE_DENIED";
-      const roles=await tx.query<{role_id:string;status:string;system_role:string|null;system_managed:boolean;permissions:string[]}>("SELECT role_id,status,system_role,system_managed,permissions FROM helixis_organization_roles WHERE tenant_id=$1 AND role_id=ANY($2::text[])",[input.tenantId,input.roleIds]);
+      const roles=await tx.query<{role_id:string;status:string;system_role:string|null;system_managed:boolean;permissions:string[]}>("SELECT role_id,status,system_role,system_managed,permissions FROM helixis_organization_roles WHERE tenant_id=$1 AND role_id=ANY($2::text[]) FOR SHARE",[input.tenantId,input.roleIds]);
       if(roles.rows.length!==input.roleIds.length||roles.rows.some(r=>r.status!=="ACTIVE"||r.system_role==="ORGANIZATION_OWNER"||!validateRolePermissions(r.permissions)||(!r.system_managed&&!canDelegatePermissions(actor.permissions,r.permissions))))return "DELEGATION_DENIED";
       const current=await tx.query<{role_id:string}>("SELECT role_id FROM helixis_membership_roles WHERE tenant_id=$1 AND membership_id=$2 ORDER BY role_id",[input.tenantId,input.targetMembershipId]);
       const before=current.rows.map(x=>x.role_id).sort(),after=[...input.roleIds].sort();
