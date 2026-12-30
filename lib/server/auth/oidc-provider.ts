@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { request as httpsRequest } from "node:https";
-import { resolvePublicOidcHost } from "./oidc-http-network-policy";
+import { remainingOidcRequestTimeoutMs, resolvePublicOidcHost } from "./oidc-http-network-policy";
 import * as oidc from "openid-client";
 import type { VerifiedIdentity } from "./contracts";
 import type {
@@ -33,8 +33,11 @@ const boundedOidcFetch: OidcCustomFetch = async (input, options) => {
     throw new Error("OIDC_ENDPOINT_MUST_USE_HTTPS");
   }
 
+  const deadlineAt = Date.now() + OIDC_HTTP_TIMEOUT_MS;
   const hostname = target.hostname.replace(/^\[|\]$/g, "");
-  const addresses = await resolvePublicOidcHost(hostname);
+  const dnsBudgetMs = Math.min(3000, remainingOidcRequestTimeoutMs(deadlineAt));
+  const addresses = await resolvePublicOidcHost(hostname, undefined, dnsBudgetMs);
+  const remainingRequestMs = remainingOidcRequestTimeoutMs(deadlineAt);
   if (addresses.length === 0) throw new Error("OIDC_ENDPOINT_DNS_INVALID");
 
   const requestHeaders = new Headers(options.headers as HeadersInit);
@@ -120,11 +123,17 @@ const boundedOidcFetch: OidcCustomFetch = async (input, options) => {
     signal?.addEventListener("abort", onAbort, { once: true });
 
     request.on("error", (error) => finishError(error));
-    request.setTimeout(OIDC_HTTP_TIMEOUT_MS, () => {
+    const deadlineTimer = setTimeout(() => {
+      request.destroy(new Error("OIDC_REQUEST_TIMEOUT"));
+    }, remainingRequestMs);
+    request.setTimeout(remainingRequestMs, () => {
       request.destroy(new Error("OIDC_REQUEST_TIMEOUT"));
     });
 
-    request.on("close", () => signal?.removeEventListener("abort", onAbort));
+    request.on("close", () => {
+      clearTimeout(deadlineTimer);
+      signal?.removeEventListener("abort", onAbort);
+    });
     if (requestBody !== undefined) request.write(requestBody);
     request.end();
   });

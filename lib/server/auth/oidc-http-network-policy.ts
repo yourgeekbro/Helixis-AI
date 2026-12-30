@@ -134,6 +134,15 @@ export function validateOidcResolvedAddresses(
   return addresses.map((entry) => ({ address: entry.address, family: entry.family }));
 }
 
+export function remainingOidcRequestTimeoutMs(deadlineAt: number, now = Date.now()): number {
+  if (!Number.isFinite(deadlineAt) || !Number.isFinite(now)) {
+    throw new Error("OIDC_REQUEST_DEADLINE_INVALID");
+  }
+  const remaining = Math.floor(deadlineAt - now);
+  if (remaining <= 0) throw new Error("OIDC_REQUEST_TIMEOUT");
+  return remaining;
+}
+
 export async function resolvePublicOidcHost(
   hostname: string,
   lookup: typeof dnsLookup = dnsLookup,

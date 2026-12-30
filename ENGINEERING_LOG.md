@@ -2095,4 +2095,26 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - No live identity provider, institutional database, clinical data or paid service is used. DBM-007 remains pending; institutional database deployment remains blocked.
 
 **Validation**
-- Pending GitHub Actions on the final PR head. Tests use injected DNS behavior and synthetic public addresses only.
+- Final P85 head passed lint, typecheck, unit tests, production build, PostgreSQL repository integration and ordered migration-chain validation in [CI run #52822120179](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52822120179). Tests use injected DNS behavior and synthetic public addresses only.
+
+
+## P86 — absolute OIDC request deadline — 2026-12-31
+
+**Goal**
+- Make the configured eight-second OIDC HTTP timeout a true end-to-end deadline covering DNS resolution, HTTPS connection, response headers and the complete response body.
+
+**Changes**
+- Start one absolute deadline before DNS lookup.
+- Limit DNS to three seconds and to the remaining overall request budget.
+- Apply the remaining absolute budget to the HTTPS request and destroy the request when the deadline expires, including during a slow-drip response.
+- Retain the socket inactivity timeout as an additional guard.
+- Add deterministic tests for remaining-budget calculation and expired/invalid deadlines.
+- Document the distinction between an absolute deadline and a socket inactivity timeout.
+
+**Security and operational boundary**
+- DNS/IP validation, pinned-address TLS and redirect/response-size protections remain unchanged.
+- Timeout failures do not trigger an unchecked fallback or alternate transport.
+- No live identity provider, institutional database, clinical data or paid service is used. DBM-007 remains pending.
+
+**Validation**
+- Pending GitHub Actions on the final PR head.

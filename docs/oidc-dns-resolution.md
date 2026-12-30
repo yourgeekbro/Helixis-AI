@@ -5,3 +5,10 @@ The P84 OIDC HTTPS transport validates every DNS answer and pins a validated add
 A DNS timeout fails closed with `OIDC_DNS_RESOLUTION_TIMEOUT`; it never falls back to an unchecked resolver or an unpinned fetch. Literal IP endpoints continue through the same public-unicast validation without a DNS lookup.
 
 This is application-level protection only. Institutional deployments must still apply outbound firewall/egress restrictions and monitor DNS infrastructure. Tests use an injected resolver and synthetic addresses; they do not contact a live identity provider or institutional network.
+
+
+## P86 — absolute OIDC request deadline
+
+P86 makes the existing eight-second OIDC HTTP limit an end-to-end wall-clock deadline. The deadline starts before DNS resolution; DNS receives at most three seconds and never more than the remaining request budget. HTTPS connection, response headers and the complete response body share the time left after DNS. Expiry destroys the active request and fails closed with `OIDC_REQUEST_TIMEOUT`.
+
+The socket inactivity timeout remains as an additional guard. This prevents slow DNS plus a fresh eight-second socket timeout, or a slow-drip response, from extending the total application wait beyond the configured deadline.
