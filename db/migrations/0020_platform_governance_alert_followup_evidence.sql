@@ -74,6 +74,8 @@ GRANT SELECT ON public.helixis_platform_operators,public.helixis_platform_govern
   TO helixis_platform_governance_executor;
 GRANT INSERT ON public.helixis_platform_governance_alert_followups
   TO helixis_platform_governance_executor;
+GRANT SELECT (followup_id) ON public.helixis_platform_governance_alert_followups
+  TO helixis_platform_governance_executor;
 GRANT EXECUTE ON FUNCTION public.helixis_reject_platform_governance_alert_followup_mutation()
   TO helixis_platform_governance_executor;
 GRANT CREATE ON SCHEMA public TO helixis_platform_governance_executor;
