@@ -774,7 +774,7 @@ export class PostgresOrganizationAccessRepository implements
       const role=await tx.query<{system_managed:boolean;status:string}>("SELECT system_managed,status FROM helixis_organization_roles WHERE tenant_id=$1 AND role_id=$2 FOR UPDATE",[input.tenantId,input.roleId]);
       if(!role.rows[0]||role.rows[0].status!=="ACTIVE")return "NOT_FOUND";
       if(role.rows[0].system_managed)return "SYSTEM_ROLE_PROTECTED";
-      const used=await tx.query<{used:boolean}>("SELECT EXISTS(SELECT 1 FROM helixis_membership_roles WHERE tenant_id=$1 AND role_id=$2) OR EXISTS(SELECT 1 FROM helixis_invitation_roles ir JOIN helixis_organization_invitations i ON i.tenant_id=ir.tenant_id AND i.invitation_id=ir.invitation_id WHERE ir.tenant_id=$1 AND ir.role_id=$2 AND i.status='PENDING') AS used",[input.tenantId,input.roleId]);
+      const used=await tx.query<{used:boolean}>("SELECT EXISTS(SELECT 1 FROM helixis_membership_roles mr JOIN helixis_organization_memberships m ON m.tenant_id=mr.tenant_id AND m.membership_id=mr.membership_id WHERE mr.tenant_id=$1 AND mr.role_id=$2 AND m.status='ACTIVE') OR EXISTS(SELECT 1 FROM helixis_invitation_roles ir JOIN helixis_organization_invitations i ON i.tenant_id=ir.tenant_id AND i.invitation_id=ir.invitation_id WHERE ir.tenant_id=$1 AND ir.role_id=$2 AND i.status='PENDING') AS used",[input.tenantId,input.roleId]);
       if(used.rows[0]?.used)return "ROLE_IN_USE";
       await tx.query("UPDATE helixis_organization_roles SET status='RETIRED' WHERE tenant_id=$1 AND role_id=$2",[input.tenantId,input.roleId]);
       await this.appendAccessEvent(tx,{tenantId:input.tenantId,eventType:"ROLE_RETIRED",actorMembershipId:input.actorMembershipId,actorIssuer:input.actorIssuer,actorSubject:input.actorSubject,targetRoleId:input.roleId});
