@@ -60,6 +60,25 @@ test("PostgreSQL tenant authorization enforces RLS, granular roles, facility sco
     await admin.query(fs.readFileSync("db/migrations/0021_platform_governance_alert_independent_verification.sql", "utf8"));
     await admin.query(fs.readFileSync("db/migrations/0022_platform_governance_alert_controlled_resolution.sql", "utf8"));
     await admin.query(fs.readFileSync("db/migrations/0023_platform_governance_alert_lifecycle_projection.sql", "utf8"));
+    // This focused fixture intentionally applies the tenant-access migrations only.
+    // Keep its role permission constraint aligned with P81's expanded server contract;
+    // the full ordered-migration integration test validates migration 0031 itself.
+    await admin.query(`
+      ALTER TABLE helixis_organization_roles
+        DROP CONSTRAINT helixis_organization_roles_permissions_check;
+      ALTER TABLE helixis_organization_roles
+        ADD CONSTRAINT helixis_organization_roles_permissions_check CHECK (
+          cardinality(permissions) <= 22 AND permissions <@ ARRAY[
+            'platform.operations.manage','organization.profile.manage','organization.members.manage',
+            'organization.facilities.manage','organization.roles.manage','organization.identity_providers.manage',
+            'organization.audit.read','billing.manage','integration.registry.read','integration.registry.manage',
+            'integration.connection.authorize','integration.credentials.rotate','integration.sync.read',
+            'integration.audit.read','integration.metadata.read','developer.sandbox.manage',
+            'clinical.patient_context.read','clinical.encounter.prepare','clinical.evidence.read',
+            'clinical.evidence.review','clinical.audit.read'
+          ]::TEXT[]
+        );
+    `);
     await admin.query("CREATE ROLE " + role + " LOGIN PASSWORD '" + password +
       "' NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS");
     await admin.query("GRANT USAGE ON SCHEMA public TO " + role);

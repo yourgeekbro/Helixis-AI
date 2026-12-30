@@ -55,6 +55,12 @@ test("disabled providers fail closed",async()=>{
  assert.deepEqual(result,{ok:false,reason:"PROVIDER_DISABLED"});
 });
 
+test("pending approval providers are valid registry records but unavailable for sign-in",async()=>{
+ const registry=new StaticOidcProviderRegistry([makeProvider({status:"PENDING_APPROVAL"})]);
+ const result=await resolveOidcProvider(registry,{tenantId:"tenant-a",providerId:"hospital-a-entra"});
+ assert.deepEqual(result,{ok:false,reason:"PROVIDER_DISABLED"});
+});
+
 test("rejects malformed provider scope before looking it up",async()=>{
  const registry=new StaticOidcProviderRegistry([makeProvider()]);
  const result=await resolveOidcProvider(registry,{tenantId:"tenant-a",providerId:"../issuer"});

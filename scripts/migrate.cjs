@@ -326,6 +326,7 @@ async function verifyDatabaseSchema(client, migrations) {
     "helixis_web_sessions",
     "helixis_organizations",
     "helixis_oidc_provider_registrations",
+    "helixis_oidc_provider_registration_events",
     "helixis_platform_governance_alert_resolutions",
     "helixis_integration_registrations",
     "helixis_institution_connection_authorizations",
@@ -360,6 +361,18 @@ async function verifyDatabaseSchema(client, migrations) {
     ["helixis_oidc_provider_registrations", "client_authentication"],
     ["helixis_oidc_provider_registrations", "client_secret_reference"],
     ["helixis_oidc_provider_registrations", "status"],
+    ["helixis_oidc_provider_registrations", "version"],
+    ["helixis_oidc_provider_registration_events", "event_id"],
+    ["helixis_oidc_provider_registration_events", "tenant_id"],
+    ["helixis_oidc_provider_registration_events", "provider_id"],
+    ["helixis_oidc_provider_registration_events", "provider_version"],
+    ["helixis_oidc_provider_registration_events", "event_type"],
+    ["helixis_oidc_provider_registration_events", "actor_membership_id"],
+    ["helixis_oidc_provider_registration_events", "actor_issuer"],
+    ["helixis_oidc_provider_registration_events", "actor_subject"],
+    ["helixis_oidc_provider_registration_events", "occurred_at"],
+    ["helixis_oidc_provider_registration_events", "rationale"],
+    ["helixis_oidc_provider_registration_events", "configuration_snapshot"],
     ["helixis_source_receipts", "artifact_digest"],
     ["helixis_source_receipts", "connection_authorization_id"],
   ];
@@ -392,10 +405,25 @@ async function verifyDatabaseSchema(client, migrations) {
       "OIDC provider registry must enforce row-level security.");
   }
 
+  const oidcProviderAdminRls = await client.query(
+    "SELECT c.relname,c.relrowsecurity,c.relforcerowsecurity " +
+    "FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace " +
+    "WHERE n.nspname='public' AND c.relname = ANY($1::text[])",
+    [["helixis_oidc_provider_registrations","helixis_oidc_provider_registration_events"]],
+  );
+  if (oidcProviderAdminRls.rows.length !== 2 || oidcProviderAdminRls.rows.some((row) =>
+    !row.relrowsecurity || !row.relforcerowsecurity)) {
+    fail("MIGRATION_SCHEMA_CHECK_FAILED",
+      "OIDC provider registry and its administration event ledger must enforce row-level security.");
+  }
+
   const requiredTriggers = [
     ["helixis_integration_lifecycle_events", "helixis_integration_lifecycle_validate"],
     ["helixis_institution_connection_authorization_events", "helixis_institution_connection_authorization_event_validate"],
     ["helixis_source_receipts", "helixis_source_receipt_validate"],
+    ["helixis_oidc_provider_registrations", "helixis_oidc_provider_admin_validate"],
+    ["helixis_oidc_provider_registrations", "helixis_oidc_provider_admin_audit"],
+    ["helixis_oidc_provider_registration_events", "helixis_oidc_provider_admin_events_immutable"],
   ];
   const triggerResult = await client.query(
     "SELECT c.relname AS table_name, t.tgname AS trigger_name, t.tgenabled " +
@@ -510,6 +538,7 @@ async function verifyDatabaseSchema(client, migrations) {
       executorRolePrivilegesAndMemberships: true,
       oidcStorageFormatConstraint: true,
       oidcProviderRegistryRls: true,
+      oidcProviderAdminAudit: true,
       sourceReceiptAuthorizationBinding: true,
       productionActivationBlock: true,
       migrationLedger: status.appliedCount,

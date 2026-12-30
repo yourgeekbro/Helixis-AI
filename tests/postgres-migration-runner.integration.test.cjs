@@ -7,6 +7,7 @@ const { execFileSync } = require("node:child_process");
 const { Client } = require("pg");
 const { PostgresOidcProviderRegistry } = require("../.test-dist/lib/server/auth/postgres-oidc-provider-registry.js");
 const { resolveOidcProvider } = require("../.test-dist/lib/server/auth/oidc-provider-registry.js");
+const { PostgresOidcProviderAdministrationRepository } = require("../.test-dist/lib/server/auth/postgres-oidc-provider-admin-repository.js");
 const {
   acquireMigrationLock,
   applyMigrations,
@@ -119,7 +120,7 @@ test("migration runner validates, serializes and applies the complete PostgreSQL
       );
       assert.equal(ledger.rows.length, migrations.length);
       assert.equal(ledger.rows[0].migration_id, "0001_review_decisions.sql");
-      assert.equal(ledger.rows.at(-1).migration_id, "0030_oidc_provider_registry.sql");
+      assert.equal(ledger.rows.at(-1).migration_id, "0031_oidc_provider_admin_lifecycle.sql");
       assert.equal(new Set(ledger.rows.map((row) => row.migration_id)).size, migrations.length);
       assert.equal(new Set(ledger.rows.map((row) => row.sequence)).size, migrations.length);
 
@@ -130,13 +131,14 @@ test("migration runner validates, serializes and applies the complete PostgreSQL
 
       const verification = await verifyDatabaseSchema(client, migrations);
       assert.deepEqual(verification.verifiedChecks, {
-        relations: 10,
-        columns: 16,
-        triggers: 3,
+        relations: 11,
+        columns: 28,
+        triggers: 6,
         hardenedExecutorRoles: 3,
         executorRolePrivilegesAndMemberships: true,
         oidcStorageFormatConstraint: true,
         oidcProviderRegistryRls: true,
+        oidcProviderAdminAudit: true,
         sourceReceiptAuthorizationBinding: true,
         productionActivationBlock: true,
         migrationLedger: migrations.length,
@@ -166,30 +168,39 @@ test("migration runner validates, serializes and applies the complete PostgreSQL
           "redirect_uri", "scopes", "allowed_signing_algorithms",
           "max_authentication_age_seconds", "client_authentication", "client_secret_reference",
         ];
-        const enabledValues = [
-          "tenant-p80-a", "hospital-a-entra", "Synthetic Hospital A", "ENABLED",
-          "https://issuer.example.test/tenant-a", "helixis-client-a",
-          "https://helixis.example.test/api/auth/oidc/callback/tenant-p80-a/hospital-a-entra",
-          ["openid", "profile", "email"], ["RS256"], 600, "client_secret_basic",
-          "env:HELIXIS_OIDC_PROVIDER_SECRET_HOSPITAL_A",
-        ];
-        await client.query(
-          "INSERT INTO helixis_oidc_provider_registrations (" + columns.join(",") + ") " +
-          "VALUES (" + enabledValues.map((_, index) => "$" + (index + 1)).join(",") + ")",
-          enabledValues,
-        );
-
-        await client.query(
-          "INSERT INTO helixis_oidc_provider_registrations (" + columns.join(",") + ") " +
-          "VALUES ($1,$2,$3,'DISABLED',$4,$5,$6,$7,$8,$9,$10,$11)",
-          [
-            "tenant-p80-b", "hospital-a-entra", "Synthetic Hospital B",
-            "https://issuer.example.test/tenant-b", "helixis-client-b",
-            "https://helixis.example.test/api/auth/oidc/callback/tenant-p80-b/hospital-a-entra",
-            ["openid", "profile"], ["RS256"], 600, "client_secret_basic",
-            "env:HELIXIS_OIDC_PROVIDER_SECRET_HOSPITAL_B",
-          ],
-        );
+        // P80 lookup fixtures predate the P81 application-admin lifecycle. Seed
+        // these synthetic historical rows through the privileged test connection only.
+        await client.query("ALTER TABLE helixis_oidc_provider_registrations DISABLE TRIGGER helixis_oidc_provider_admin_validate");
+        await client.query("ALTER TABLE helixis_oidc_provider_registrations DISABLE TRIGGER helixis_oidc_provider_admin_audit");
+        try {
+          const enabledValues = [
+            "tenant-p80-a", "hospital-a-entra", "Synthetic Hospital A", "ENABLED",
+            "https://issuer.example.test/tenant-a", "helixis-client-a",
+            "https://helixis.example.test/api/auth/oidc/callback/tenant-p80-a/hospital-a-entra",
+            ["openid", "profile", "email"], ["RS256"], 600, "client_secret_basic",
+            "env:HELIXIS_OIDC_PROVIDER_SECRET_HOSPITAL_A",
+          ];
+          await client.query(
+            "INSERT INTO helixis_oidc_provider_registrations (" + columns.join(",") + ") " +
+            "VALUES (" + enabledValues.map((_, index) => "$" + (index + 1)).join(",") + ")",
+            enabledValues,
+          );
+  
+          await client.query(
+            "INSERT INTO helixis_oidc_provider_registrations (" + columns.join(",") + ") " +
+            "VALUES ($1,$2,$3,'DISABLED',$4,$5,$6,$7,$8,$9,$10,$11)",
+            [
+              "tenant-p80-b", "hospital-a-entra", "Synthetic Hospital B",
+              "https://issuer.example.test/tenant-b", "helixis-client-b",
+              "https://helixis.example.test/api/auth/oidc/callback/tenant-p80-b/hospital-a-entra",
+              ["openid", "profile"], ["RS256"], 600, "client_secret_basic",
+              "env:HELIXIS_OIDC_PROVIDER_SECRET_HOSPITAL_B",
+            ],
+          );
+        } finally {
+          await client.query("ALTER TABLE helixis_oidc_provider_registrations ENABLE TRIGGER helixis_oidc_provider_admin_validate");
+          await client.query("ALTER TABLE helixis_oidc_provider_registrations ENABLE TRIGGER helixis_oidc_provider_admin_audit");
+        }
 
         providerRoleClient = new Client({ connectionString: connectionUrl(successDatabase) });
         await providerRoleClient.connect();
@@ -263,6 +274,201 @@ test("migration runner validates, serializes and applies the complete PostgreSQL
         if (providerRoleClient) await providerRoleClient.end();
         await client.query("DROP OWNED BY " + providerRole).catch(() => {});
         await client.query("DROP ROLE IF EXISTS " + providerRole).catch(() => {});
+      }
+
+      // P81: exercise tenant-authorized, two-person provider administration
+      // using a real non-superuser session so the trigger sees the true actor.
+      const adminRole = "helixis_oidc_admin_test_" + process.pid;
+      const adminPassword = require("node:crypto").randomBytes(24).toString("hex");
+      let adminRoleClient;
+      try {
+        await client.query("CREATE ROLE " + adminRole +
+          " LOGIN PASSWORD '" + adminPassword +
+          "' NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS");
+        await client.query("GRANT USAGE ON SCHEMA public TO " + adminRole);
+        await client.query("GRANT SELECT ON helixis_organizations,helixis_organization_memberships," +
+          "helixis_organization_roles,helixis_membership_roles TO " + adminRole);
+        await client.query("GRANT UPDATE (status) ON helixis_organization_memberships TO " + adminRole);
+        await client.query("GRANT SELECT,INSERT ON helixis_oidc_provider_registrations TO " + adminRole);
+        await client.query("GRANT UPDATE (display_name,issuer_url,client_id,redirect_uri,scopes," +
+          "allowed_signing_algorithms,max_authentication_age_seconds,client_authentication," +
+          "client_secret_reference,status,version,updated_at) " +
+          "ON helixis_oidc_provider_registrations TO " + adminRole);
+        await client.query("GRANT SELECT ON helixis_oidc_provider_registration_events TO " + adminRole);
+
+        const adminTenant = "tenant-p81-admin";
+        const adminIssuer = "https://identity.example.test";
+        const secondIssuer = "https://identity.example.test";
+        const adminNow = new Date().toISOString();
+        await client.query(
+          "INSERT INTO helixis_organizations " +
+          "(tenant_id,name,organization_type,status,owner_issuer,owner_subject,created_at,updated_at) " +
+          "VALUES ($1,'P81 Synthetic Active Organization','HOSPITAL','ACTIVE',$2,'owner-p81',$3,$3)",
+          [adminTenant, adminIssuer, adminNow],
+        );
+        await client.query(
+          "INSERT INTO helixis_organization_roles " +
+          "(tenant_id,role_id,name,permissions,system_managed,status) " +
+          "VALUES ($1,'identity-admin','Identity Provider Administrator'," +
+          "ARRAY['organization.identity_providers.manage']::TEXT[],FALSE,'ACTIVE')",
+          [adminTenant],
+        );
+        for (const [membershipId, subject] of [
+          ["p81-requester", "requester-subject"], ["p81-approver", "approver-subject"],
+        ]) {
+          await client.query(
+            "INSERT INTO helixis_organization_memberships " +
+            "(tenant_id,membership_id,issuer,subject,status,created_at,updated_at) " +
+            "VALUES ($1,$2,$3,$4,'ACTIVE',$5,$5)",
+            [adminTenant, membershipId, subject === "requester-subject" ? adminIssuer : secondIssuer,
+              subject, adminNow],
+          );
+          await client.query(
+            "INSERT INTO helixis_membership_roles (tenant_id,membership_id,role_id) VALUES ($1,$2,'identity-admin')",
+            [adminTenant, membershipId],
+          );
+        }
+
+        const adminUrl = new URL(connectionUrl(successDatabase));
+        adminUrl.username = adminRole;
+        adminUrl.password = adminPassword;
+        adminRoleClient = new Client({ connectionString: adminUrl.toString() });
+        await adminRoleClient.connect();
+        const adminDatabase = {
+          async query(sql, parameters = []) {
+            const result = await adminRoleClient.query(sql, parameters);
+            return { rows: result.rows };
+          },
+          async transaction(work) {
+            await adminRoleClient.query("BEGIN");
+            try {
+              const value = await work({
+                async query(sql, parameters = []) {
+                  const result = await adminRoleClient.query(sql, parameters);
+                  return { rows: result.rows };
+                },
+              });
+              await adminRoleClient.query("COMMIT");
+              return value;
+            } catch (error) {
+              await adminRoleClient.query("ROLLBACK");
+              throw error;
+            }
+          },
+        };
+        const adminRepository = new PostgresOidcProviderAdministrationRepository(adminDatabase);
+        await client.query(
+          "INSERT INTO helixis_organization_memberships " +
+          "(tenant_id,membership_id,issuer,subject,status,created_at,updated_at) " +
+          "VALUES ($1,'p81-unprivileged',$2,'unprivileged-subject','ACTIVE',$3,$3)",
+          [adminTenant, adminIssuer, adminNow],
+        );
+        const mfaAuthenticatedAt = new Date().toISOString();
+        const requester = {
+          tenantId: adminTenant, issuer: adminIssuer, subject: "requester-subject",
+          mfaAuthenticatedAt, mfaMethod: "WEBAUTHN",
+        };
+        const approver = {
+          tenantId: adminTenant, issuer: secondIssuer, subject: "approver-subject",
+          mfaAuthenticatedAt, mfaMethod: "PASSKEY",
+        };
+        const provider = {
+          providerId: "hospital-p81",
+          displayName: "Synthetic P81 Provider",
+          configuration: {
+            issuerUrl: "https://identity.example.test/p81",
+            clientId: "helixis-p81-test",
+            redirectUri: "https://helixis.example.test/api/auth/oidc/callback/tenant-p81-admin/hospital-p81",
+            scopes: ["openid", "profile"], allowedSigningAlgorithms: ["RS256"],
+            maxAuthenticationAgeSeconds: 600,
+          },
+          clientAuthentication: "client_secret_basic",
+          clientSecretReference: "env:HELIXIS_OIDC_PROVIDER_SECRET_P81",
+        };
+        const rationale = "Synthetic PostgreSQL integration lifecycle validation.";
+        const denied = await adminRepository.register({
+          actor: { ...requester, subject: "unprivileged-subject" }, provider, rationale,
+        });
+        assert.deepEqual(denied, { ok: false, reason: "PERMISSION_DENIED" });
+
+        const created = await adminRepository.register({ actor: requester, provider, rationale });
+        assert.equal(created.ok, true);
+        assert.equal(created.value.provider.status, "DISABLED");
+        assert.equal(created.value.provider.version, 1);
+
+        const requested = await adminRepository.requestEnable({
+          actor: requester, providerId: provider.providerId, expectedVersion: 1, rationale,
+        });
+        assert.equal(requested.ok, true);
+        assert.equal(requested.value.provider.status, "PENDING_APPROVAL");
+        assert.equal(requested.value.provider.version, 2);
+
+        const selfApproval = await adminRepository.approveEnable({
+          actor: requester, providerId: provider.providerId, expectedVersion: 2, rationale,
+        });
+        assert.deepEqual(selfApproval, { ok: false, reason: "SELF_APPROVAL_DENIED" });
+
+        const enabled = await adminRepository.approveEnable({
+          actor: approver, providerId: provider.providerId, expectedVersion: 2, rationale,
+        });
+        assert.equal(enabled.ok, true);
+        assert.equal(enabled.value.provider.status, "ENABLED");
+        assert.equal(enabled.value.provider.version, 3);
+
+        const disabled = await adminRepository.disable({
+          actor: requester, providerId: provider.providerId, expectedVersion: 3, rationale,
+        });
+        assert.equal(disabled.ok, true);
+        assert.equal(disabled.value.provider.status, "DISABLED");
+        assert.equal(disabled.value.provider.version, 4);
+
+        const rotated = await adminRepository.updateConfiguration({
+          actor: requester, providerId: provider.providerId, expectedVersion: 4, rationale,
+          provider: { ...provider, clientSecretReference: "env:HELIXIS_OIDC_PROVIDER_SECRET_P81_ROTATED" },
+        });
+        assert.equal(rotated.ok, true);
+        assert.equal(rotated.value.provider.status, "DISABLED");
+        assert.equal(rotated.value.provider.version, 5);
+        assert.equal(rotated.value.provider.hasClientSecretReference, true);
+
+        const providers = await adminRepository.listProviders(requester);
+        assert.equal(providers.ok, true);
+        assert.equal(providers.value[0].hasClientSecretReference, true);
+        assert.equal("clientSecretReference" in providers.value[0], false);
+
+        const audit = await adminRepository.listEvents(requester, provider.providerId);
+        assert.equal(audit.ok, true);
+        assert.deepEqual(audit.value.map((event) => event.eventType), [
+          "SECRET_REFERENCE_ROTATED", "DISABLED", "ENABLED", "ENABLE_REQUESTED", "REGISTERED",
+        ]);
+        assert.ok(audit.value.every((event) => event.actorIssuer && event.actorSubject && event.rationale));
+
+        // SQL-level writes cannot bypass the actor context even with table grants.
+        await adminRoleClient.query("BEGIN");
+        await adminRoleClient.query(
+          "SELECT set_config('helixis.tenant_id',$1,true)", [adminTenant],
+        );
+        await assert.rejects(
+          () => adminRoleClient.query(
+            "UPDATE helixis_oidc_provider_registrations SET version=version+1,status='PENDING_APPROVAL' " +
+            "WHERE tenant_id=$1 AND provider_id=$2",
+            [adminTenant, provider.providerId],
+          ),
+          /actor context is required/i,
+        );
+        await adminRoleClient.query("ROLLBACK");
+        await assert.rejects(
+          () => adminRoleClient.query(
+            "UPDATE helixis_oidc_provider_registration_events SET rationale='tampered' " +
+            "WHERE tenant_id=$1 AND provider_id=$2",
+            [adminTenant, provider.providerId],
+          ),
+          (error) => error.code === "42501",
+        );
+      } finally {
+        if (adminRoleClient) await adminRoleClient.end();
+        await client.query("DROP OWNED BY " + adminRole).catch(() => {});
+        await client.query("DROP ROLE IF EXISTS " + adminRole).catch(() => {});
       }
 
       const verifyOutput = execFileSync(

@@ -3,7 +3,7 @@ import {
   type OidcClientConfiguration,
 } from "./oidc-contracts";
 
-export type OidcProviderStatus = "ENABLED" | "DISABLED";
+export type OidcProviderStatus = "ENABLED" | "DISABLED" | "PENDING_APPROVAL";
 export type OidcClientAuthenticationMethod =
   | "client_secret_basic"
   | "client_secret_post"
@@ -101,7 +101,7 @@ export function validateInstitutionOidcProvider(
   ) {
     issues.push("DISPLAY_NAME_INVALID");
   }
-  if (value.status !== "ENABLED" && value.status !== "DISABLED") {
+  if (value.status !== "ENABLED" && value.status !== "DISABLED" && value.status !== "PENDING_APPROVAL") {
     issues.push("PROVIDER_STATUS_INVALID");
   }
   if (
