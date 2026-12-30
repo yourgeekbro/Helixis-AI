@@ -67,6 +67,8 @@ function eventFingerprint(input: Record<string, unknown>): string {
 
 /** Platform-scoped trust repository. It is intentionally not tenant clinical storage. */
 export class PostgresSandboxRunnerTrustRepository implements SandboxAttestationNonceStore {
+  readonly verificationMode = "TRANSACTIONAL_TRUST_AND_NONCE" as const;
+
   constructor(private readonly database: SandboxTrustTransactionalDatabase) {}
 
   async registerKey(input: RegisterSandboxRunnerKeyInput): Promise<SandboxKeyMutationResult> {
