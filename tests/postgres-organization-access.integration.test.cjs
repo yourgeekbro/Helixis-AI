@@ -139,6 +139,22 @@ test("PostgreSQL tenant authorization enforces RLS, granular roles, facility sco
       "INSERT INTO helixis_platform_operator_change_approvals(request_id,reviewer_issuer,reviewer_subject,decision,rationale) VALUES ($1,$2,$3,'APPROVE','Independent review')",
       ["00000000-0000-4000-8000-000000000016", owner.issuer, "independent-reviewer"],
     );
+    await assert.rejects(() => admin.query(
+      "UPDATE helixis_platform_operator_change_requests SET status='APPROVED',resolved_at=clock_timestamp() WHERE request_id=$1",
+      ["00000000-0000-4000-8000-000000000016"],
+    ), /Two distinct active platform operator approvals are required/i);
+    await admin.query(
+      "INSERT INTO helixis_platform_operators(issuer,subject,status) VALUES ($1,$2,'ACTIVE') ON CONFLICT DO NOTHING",
+      [owner.issuer, "independent-reviewer-2"],
+    );
+    await admin.query(
+      "INSERT INTO helixis_platform_operator_change_approvals(request_id,reviewer_issuer,reviewer_subject,decision,rationale) VALUES ($1,$2,$3,'APPROVE','Second independent review')",
+      ["00000000-0000-4000-8000-000000000016", owner.issuer, "independent-reviewer-2"],
+    );
+    await admin.query(
+      "UPDATE helixis_platform_operator_change_requests SET status='APPROVED',resolved_at=clock_timestamp() WHERE request_id=$1",
+      ["00000000-0000-4000-8000-000000000016"],
+    );
 
     const pending = await repository.findMembership({
       issuer: owner.issuer, subject: owner.subject, tenantId: "tenant-one",
