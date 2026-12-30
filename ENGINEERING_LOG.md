@@ -1618,3 +1618,11 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - CI run 52739430332 passed the quality job but PostgreSQL integration stopped before P71 assertions: the test attempted to inspect the new resolution function's privileges before applying migration 0022.
 - Added migration 0022 to the PostgreSQL integration setup and added the resolution table to teardown ordering. The failure was test setup ordering; it did not exercise or invalidate the P71 SQL behavior.
 - A fresh run is required. P71 remains incomplete until PostgreSQL integration and lint/typecheck/unit/build both pass.
+
+
+### P71 CI failure diagnosis and SQL correction — 2026-12-30
+
+- CI run 52739662891: lint/typecheck/unit/build passed; PostgreSQL integration failed while applying migration 0022.
+- Root cause 1: the P71 verification-after-resolution trigger function used mismatched dollar-quote delimiters. Corrected the function body to use matching `$$` delimiters.
+- Root cause 2: the resolver locks the P69 follow-up row with `SELECT ... FOR UPDATE`, so PostgreSQL requires column-scoped UPDATE privilege on `followups.followup_id`, not on the P70 verification table. Corrected the grant to the P69 follow-up key; immutable-history trigger remains active and no application-runtime grant is added.
+- Correction committed as `1ea1581db9cc56b7ee98642236c4d891244df3e4`. A fresh full CI run is required; P71 remains incomplete until both required jobs pass.
