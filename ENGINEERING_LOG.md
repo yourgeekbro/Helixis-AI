@@ -1503,3 +1503,9 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - The first P68 integration run reached the acknowledgement assertion but found no PENDING alert. The P67 alert outbox is intentionally populated only by the explicit operations refresh function; it is not auto-populated by recertification writes.
 - Updated the synthetic PostgreSQL test to explicitly invoke `helixis_refresh_platform_governance_alerts()` after creating the overdue synthetic recertification, assert that at least one alert was emitted, and then acknowledge the generated PENDING alert.
 - This preserves the production boundary: no scheduler or automatic dispatcher is introduced. P68 remains incomplete until PostgreSQL integration and the full CI gate pass.
+
+
+### P68 follow-up: PostgreSQL alert count assertion
+- CI run 52732492659 passed six of seven PostgreSQL integration tests. The remaining failure was a legacy P67 assertion requiring at least three newly inserted alerts in one refresh.
+- The outbox uses stable dedupe keys and the refresh function returns only rows newly inserted during that invocation. The test independently verifies that RECERTIFICATION_OVERDUE, RECOVERY_REQUEST_EXPIRING and RECOVERY_REQUEST_EXPIRED records exist, so the hard-coded emitted-count threshold was redundant and brittle.
+- Relaxed the count assertion to require at least one new alert while retaining the per-type assertions and second-refresh idempotency check. P68 remains unverified pending a complete passing CI run.
