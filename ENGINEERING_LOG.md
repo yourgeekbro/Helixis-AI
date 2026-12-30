@@ -2137,4 +2137,4 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - No real IdP, DNS server, institutional network, clinical data, database migration or paid service is used. DBM-007 remains pending.
 
 **Validation**
-- Pending GitHub Actions on the P87 pull request.
+- P87 pull request [#98](https://github.com/yourgeekbro/Helixis-AI/pull/98) was merged at `f325a54c38176feaeccdc22394ae9cae75bb5140`. Final merge-commit CI run [#52825427481](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52825427481) passed lint, typecheck, unit tests, production build, PostgreSQL repository integration and ordered migration-chain validation. Tests used synthetic DNS answers, in-memory HTTPS doubles and disposable CI PostgreSQL only; no institutional database or live IdP was used.
