@@ -31,6 +31,14 @@ type Provider = {
   hasClientSecretReference: boolean;
   updatedAt: string;
 };
+type ProviderMetadataValidation = {
+  providerId: string;
+  providerVersion: number;
+  checkedAt: string;
+  ok: boolean;
+  issues: string[];
+  warnings: string[];
+};
 type ProviderEvent = {
   eventId: string;
   providerId: string;
@@ -100,6 +108,7 @@ function errorText(code: string): string {
     SELF_APPROVAL_DENIED: "The person who requested enablement cannot approve it. A different authorized administrator must approve.",
     INVALID_TRANSITION: "That action is not available for the provider's current status.",
     NO_CHANGE: "No configuration changes were detected.",
+    PROVIDER_VALIDATION_UNAVAILABLE: "The provider metadata check could not complete. Verify the stored provider configuration, server-side secret reference and outbound HTTPS access.",
     PROVIDER_ID_INVALID: "Use a lowercase provider ID with letters, numbers and hyphens.",
     SECRET_REFERENCE_REQUIRED: "Enter an environment-secret reference for confidential client authentication.",
     SECRET_REFERENCE_INVALID: "Use a reference such as env:HELIXIS_OIDC_PROVIDER_SECRET_HOSPITAL_ENTRA. Do not enter a secret value.",
@@ -111,6 +120,23 @@ function errorText(code: string): string {
   };
   return labels[code] ?? "The request could not be completed. Refresh the provider list and try again.";
 }
+
+function validationIssueText(code: string): string {
+  const labels: Record<string, string> = {
+    DISCOVERY_UNAVAILABLE: "The issuer discovery document could not be loaded. Check the issuer URL, DNS, TLS and outbound access.",
+    ISSUER_MISMATCH: "The discovery document issuer does not exactly match the registered issuer URL.",
+    AUTHORIZATION_ENDPOINT_INVALID: "The authorization endpoint is missing or is not a safe HTTPS URL.",
+    TOKEN_ENDPOINT_INVALID: "The token endpoint is missing or is not a safe HTTPS URL.",
+    JWKS_URI_INVALID: "The signing-key endpoint is missing or is not a safe HTTPS URL.",
+    AUTHORIZATION_CODE_FLOW_UNSUPPORTED: "The provider does not advertise the Authorization Code response type.",
+    AUTHORIZATION_CODE_GRANT_UNSUPPORTED: "The provider explicitly does not advertise the Authorization Code grant.",
+    PKCE_S256_UNSUPPORTED: "The provider advertises PKCE methods but does not include S256.",
+    ID_TOKEN_SIGNING_ALGORITHM_UNSUPPORTED: "The provider does not advertise an ID-token signing algorithm allowed by Helixis.",
+    TOKEN_ENDPOINT_AUTH_METHOD_UNSUPPORTED: "The provider does not advertise the configured token-endpoint client-authentication method.",
+  };
+  return labels[code] ?? "The provider metadata check reported " + code + ".";
+}
+
 function dateLabel(value: string): string {
   const parsed = Date.parse(value);
   return Number.isFinite(parsed) ? new Date(parsed).toLocaleString() : "Not recorded";
@@ -183,6 +209,7 @@ export function OidcProviderAdminPanel({ tenantId }: { tenantId: string }) {
   const [historyError, setHistoryError] = useState("");
   const [historyLoading, setHistoryLoading] = useState(false);
   const [recentMfaRequired, setRecentMfaRequired] = useState(false);
+  const [providerValidations, setProviderValidations] = useState<Record<string, ProviderMetadataValidation>>({});
 
   useEffect(() => {
     setAppOrigin(window.location.origin);
@@ -355,6 +382,35 @@ export function OidcProviderAdminPanel({ tenantId }: { tenantId: string }) {
     }
   }
 
+
+  async function validateProvider(provider: Provider) {
+    setActionError("");
+    setNotice("");
+    setBusyId("validate:" + provider.providerId);
+    try {
+      const response = await fetch(
+        basePath + "/" + encodeURIComponent(provider.providerId) + "/validate",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ expectedVersion: provider.version }),
+        },
+      );
+      const body = await readApi<{ data: ProviderMetadataValidation }>(response);
+      setProviderValidations((current) => ({ ...current, [provider.providerId]: body.data }));
+      setNotice(body.data.ok
+        ? "OIDC discovery metadata checks passed for provider version " + body.data.providerVersion + ". Client credentials and a complete user sign-in were not tested."
+        : "OIDC metadata validation found " + body.data.issues.length + " issue(s). The provider status was not changed.");
+      setRecentMfaRequired(false);
+    } catch (error) {
+      const code = error instanceof Error ? error.message : "PROVIDER_VALIDATION_UNAVAILABLE";
+      handleMfaError(code);
+      setActionError(errorText(code));
+    } finally {
+      setBusyId("");
+    }
+  }
+
   async function loadHistory(providerId: string) {
     setSelectedHistoryId(providerId);
     setHistory([]);
@@ -396,13 +452,13 @@ export function OidcProviderAdminPanel({ tenantId }: { tenantId: string }) {
 
     <div className="oidc-admin-explainer">
       <strong>Before you begin</strong>
-      <span>Register the Helixis callback URL with your identity provider, configure its issuer and client ID, and add the matching secret reference to the server environment. This screen never accepts a client-secret value and does not run a live identity-provider connection test.</span>
+      <span>Register the exact Helixis callback URL with your identity provider, configure its issuer and client ID, and add the matching secret reference to the server environment. Use Check OIDC metadata to inspect discovery compatibility before requesting enablement. This check does not exchange tokens or prove that the client credential works.</span>
     </div>
 
     {recentMfaRequired && <section className="oidc-mfa-notice" role="alert">
       <div>
         <strong>Fresh multi-factor authentication required</strong>
-        <p>Provider changes and audit history require an MFA assertion from your identity provider within the last ten minutes. Open an enabled provider in a new tab, complete sign-in, then return here and refresh. The session must contain an MFA method accepted by the server.</p>
+        <p>Provider changes, metadata checks and audit history require an MFA assertion from your identity provider within the last ten minutes. Open an enabled provider in a new tab, complete sign-in, then return here and refresh. The session must contain an MFA method accepted by the server.</p>
       </div>
       <div className="oidc-mfa-links">
         <Link href="/sign-in" target="_blank" rel="noopener noreferrer">Use the configured sign-in provider</Link>
@@ -541,6 +597,7 @@ export function OidcProviderAdminPanel({ tenantId }: { tenantId: string }) {
             </div>
             <div className="oidc-provider-actions">
               <button type="button" className="org-secondary-button" onClick={() => beginEdit(provider)} disabled={!!busyId}>Edit</button>
+              <button type="button" className="org-secondary-button" onClick={() => void validateProvider(provider)} disabled={!!busyId}>{busyId === "validate:" + provider.providerId ? "Checking…" : "Check OIDC metadata"}</button>
               {provider.status === "DISABLED" && <button type="button" className="org-primary-button" disabled={!!busyId} onClick={() => void runProviderAction(provider, "request-enable")}>Request enablement</button>}
               {provider.status === "PENDING_APPROVAL" && <button type="button" className="org-primary-button" disabled={!!busyId} onClick={() => void runProviderAction(provider, "approve-enable")}>Approve enablement</button>}
               {provider.status !== "DISABLED" && <button type="button" className="org-danger-link" disabled={!!busyId} onClick={() => void runProviderAction(provider, "disable")}>Disable provider</button>}
@@ -553,6 +610,16 @@ export function OidcProviderAdminPanel({ tenantId }: { tenantId: string }) {
                   ? "This provider can be used for organization sign-in. It does not grant membership or clinical access."
                   : "Disabled providers cannot be used for sign-in. Configuration changes require a new approval cycle."}
             </div>
+            {providerValidations[provider.providerId] && <div className="oidc-provider-footnote" role="status">
+              <strong>{providerValidations[provider.providerId].providerVersion === provider.version
+                ? providerValidations[provider.providerId].ok ? "OIDC metadata compatible" : "OIDC metadata needs attention"
+                : "Previous metadata check · v" + providerValidations[provider.providerId].providerVersion + " (current v" + provider.version + ")"}</strong>
+              <small>Checked {dateLabel(providerValidations[provider.providerId].checkedAt)}. This is a discovery-only check; it does not test the client secret, token exchange or an end-user sign-in.</small>
+              {providerValidations[provider.providerId].issues.map((issue) => <small key={issue}>Issue: {validationIssueText(issue)}</small>)}
+              {providerValidations[provider.providerId].warnings.map((warning) => <small key={warning}>Review: {warning === "PKCE_S256_NOT_ADVERTISED"
+                ? "The discovery document omits its PKCE S256 capability field. Helixis still sends S256; confirm this capability with the provider administrator."
+                : warning}</small>)}
+            </div>}
           </article>)}
         </div> : <div className="org-empty-state">No OIDC providers have been registered for this organization. Add one to begin the controlled onboarding process.</div>}
     </section>
