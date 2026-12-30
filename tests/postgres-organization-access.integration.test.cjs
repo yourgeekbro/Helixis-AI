@@ -447,7 +447,7 @@ test("PostgreSQL tenant authorization enforces RLS, granular roles, facility sco
     // P70: only a different active operator may independently assess reported remediation.
     const verificationId = await admin.query(
       "SELECT public.helixis_record_platform_governance_alert_verification($1,$2,$3,$4,$5,$6,$7) AS verification_id",
-      [followupId.rows[0].followup_id,"VERIFIED",owner.issuer,owner.subject,
+      [followupId.rows[0].followup_id,"VERIFIED",owner.issuer,"independent-reviewer-2",
         "Synthetic independent review; referenced evidence inspected under the test contract.",
         "vault://governance/verification/p70-001","f".repeat(64)],
     );
@@ -457,7 +457,7 @@ test("PostgreSQL tenant authorization enforces RLS, granular roles, facility sco
       [verificationId.rows[0].verification_id],
     );
     assert.equal(verification.rows[0].verification_result,"VERIFIED");
-    assert.equal(verification.rows[0].verifier_subject,owner.subject);
+    assert.equal(verification.rows[0].verifier_subject,"independent-reviewer-2");
     assert.equal(verification.rows[0].evidence_reference,"vault://governance/verification/p70-001");
     assert.equal(verification.rows[0].evidence_sha256,"f".repeat(64));
     await assert.rejects(
