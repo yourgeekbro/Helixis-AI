@@ -883,3 +883,29 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - P13 typed evidence repository adapter and unit tests are committed on the P12 branch after the successful P12 run #57.
 - Added a dedicated stacked validation PR so GitHub Actions evaluates the complete tree containing P12 and P13 together.
 - P13 is not considered validated until both the quality/build job and PostgreSQL integration job complete successfully on that validation PR.
+
+
+### 2026-12-29 — P14 claim-proof persistence foundation
+
+**Changes**
+- Added `db/migrations/0003_claim_proofs.sql` for tenant/opaque-subject scoped immutable claim-proof snapshots and relational assertion references.
+- Added `PostgresClaimProofRepository`, which verifies claim/proof identity, exact cited-reference correspondence, and same-tenant/subject assertion existence before atomically appending a proof snapshot and its evidence links.
+- Added focused adapter tests and `docs/claim-proof-persistence.md`.
+- Preserves all five proof outcomes; persistence does not modify evidence or convert a human review decision into proof.
+
+**Limitations**
+- Driver-neutral adapter and migration only; no deployed database service, API, auth middleware, migration runner, encryption/key management, retention, backup/recovery, or monitoring.
+- No raw source text, live patient data, EHR/HIS connector, chart write, or autonomous clinical decision.
+
+**Validation**
+- P14 is not yet CI-validated. Run lint, typecheck, unit tests, production build, and PostgreSQL integration tests before treating the slice as validated.
+- PostgreSQL integration test files share the same ephemeral CI database; the `test:postgres` script runs them with concurrency 1 to prevent migrations and teardown from racing across test processes.
+
+
+
+### 2026-12-29 — P14 CI run #63 failure triage
+
+- Lint and TypeScript typecheck passed.
+- Unit tests exposed a test-fixture accounting bug: the missing-evidence case counted the required transaction-local tenant-context SELECT as an insert.
+- Corrected the test to increment its insert counter only for SQL containing `INSERT INTO`; repository behavior was unchanged.
+- PostgreSQL integration job was still running when this failure was triaged. P14 remains unvalidated until both required jobs pass on the corrected head.
