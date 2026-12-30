@@ -198,6 +198,6 @@ The repository now includes:
 - a disposable PostgreSQL CI assertion that runs the actual verifier CLI after clean-chain application and rejects an incomplete ledger;
 - an institution-led migration backup/restore/recovery runbook covering backup/PITR evidence, isolated restore, target preflight, lock/duration review, apply/verify, post-migration checks, failure handling and abort conditions.
 
-PR #89 final head `e0ffc213d10ca46d2268afb87f448eec12b0be29` passed PostgreSQL repository integration and lint/typecheck/unit tests/production build in CI run 52789392681.
+PR #89 final head `d35362b520284a569aa20c4e6cba1df27d0cf646` passed PostgreSQL repository integration and lint/typecheck/unit tests/production build in CI run 52789712336.
 
 **DBM-007 remains open for institution-specific operational rehearsal.** No institutional backup/PITR operation, restore, representative dataset lock/duration assessment or recovery drill was performed. Passing disposable CI verifies the tool and transaction-level rollback path, not the institution's recovery capability. Institutional deployment remains blocked until the designated DBA, security and clinical governance owners approve and complete the external rehearsal.
