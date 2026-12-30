@@ -131,6 +131,8 @@ test("migration runner validates, serializes and applies the complete PostgreSQL
         columns: 8,
         triggers: 3,
         hardenedExecutorRoles: 3,
+        executorRolePrivilegesAndMemberships: true,
+        oidcStorageFormatConstraint: true,
         sourceReceiptAuthorizationBinding: true,
         productionActivationBlock: true,
         migrationLedger: migrations.length,
