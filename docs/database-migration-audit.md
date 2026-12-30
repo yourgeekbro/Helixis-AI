@@ -169,3 +169,13 @@ Until the blocker/high findings are corrected and the complete chain is validate
 - require the institution's DBA, security owner, and clinical governance owners to approve the target environment, backup/recovery plan, role grants, and change window.
 
 **Audit conclusion:** migration work may proceed in code and disposable CI databases. Institutional database deployment remains blocked.
+
+## Remediation addendum — DBM-001, DBM-003 and DBM-004 — 2026-12-30
+
+The following source-level remediations are implemented on a follow-up branch and are subject to PostgreSQL 16 pull-request CI:
+
+- **DBM-001:** PR #86 merged. Migration 0027 introduces mutually exclusive P17/P55 OIDC transaction row formats and preserves legacy encrypted rows. The ordered compatibility path and both adapter tests passed CI.
+- **DBM-003:** migration 0028 explicitly resets all elevated PostgreSQL role attributes for the three platform executor roles, clears role settings, removes role memberships in both directions, and verifies that broad database/schema creation privileges are absent. A dedicated adversarial integration test starts from intentionally unsafe role configurations.
+- **DBM-004:** migration 0029 replaces the P77 receipt validation trigger to compare the exact P74 artifact digest, require a current eligible P73 registration and current P74 authorization, and take the same advisory locks used by P73 registration and P74 authorization lifecycle events. Tests cover digest mismatch, suspended/revoked/retired registrations and revocation-versus-receipt concurrency.
+
+The remaining DBM-002, DBM-005, DBM-006 and DBM-007 work is still required: canonical checksummed migration runner and manifest, complete ordered-chain validation, unique future migration identity validation, and transaction/recovery rehearsal. **Institutional database deployment remains blocked.** CI results will be added after the final pull-request head completes both required jobs.
