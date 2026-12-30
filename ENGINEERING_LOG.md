@@ -1415,3 +1415,21 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - Corrective commit: `10ca2f6e85d18714bc97055e8dc18dc409e75956`.
 - The PostgreSQL test did not proceed past migration setup, so no P64 behavior assertions are validated by this run. Other PostgreSQL errors in service logs are from intentionally failing assertions in unrelated integration suites and are not the root failure.
 - Fresh CI is required. P64 remains unvalidated; PR #68 remains open and unmerged. No runtime grants, operator allowlist changes, clinical endpoint, patient data, or deployment is enabled.
+
+
+### P64 validation confirmed — 2026-12-30
+
+- Fresh workflow run [#52698838977](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52698838977) completed successfully on commit `10ca2f6e85d18714bc97055e8dc18dc409e75956`.
+- Both required jobs passed: lint/typecheck/build and PostgreSQL repository integration. P64's migration setup and governance assertions are now validated in CI.
+- PR #68 remains open and unmerged; no merge authorization was given.
+
+## P65 — DBA-controlled platform operator provisioning and revocation — 2026-12-30
+
+- Added migration `0016_platform_operator_dba_provisioning.sql` with a dedicated non-login executor role and a narrowly scoped security-definer application function for approved ENROLL, SUSPEND and REACTIVATE requests.
+- The function locks the request and serializes all allowlist mutations, revalidates two distinct currently active reviewers at application time, enforces target-state preconditions, and preserves at least two active platform operators.
+- Allowlist mutation, immutable provisioning-event insertion and request transition to APPLIED are atomic. Replay and duplicate-enrollment attempts are rejected.
+- Provisioning audit records capture the database session role, executor role, target/action, timestamp and a constrained change-ticket reference. Human attribution remains dependent on institution-controlled database authentication/audit logs.
+- No application runtime EXECUTE privilege, direct allowlist DML grant, or DBA-group membership is created. Institutional DBAs must explicitly grant EXECUTE to an approved DBA group after review; the migration remains CI-only and is not deployed.
+- Expanded PostgreSQL integration coverage for runtime privilege denial, ENROLL/SUSPEND/REACTIVATE, replay, duplicate target and immutable audit events.
+- Validation: workflow run [#52700091552](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52700091552) passed both required jobs on implementation commit `19ddab737d962fc88f7019af8fca936a9ef0dbe6`: PostgreSQL repository integration and lint/typecheck/unit tests/production build. P65 implementation is CI-validated.
+- No live clinical endpoint, patient data, EHR/HIS integration, chart-write capability or autonomous clinical decision capability is introduced.
