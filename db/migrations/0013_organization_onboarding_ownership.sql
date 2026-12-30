@@ -18,6 +18,23 @@ CREATE TABLE IF NOT EXISTS helixis_platform_operators (
   PRIMARY KEY (issuer,subject)
 );
 
+
+-- A small platform-only queue mirrors pending organization metadata because tenant
+-- RLS intentionally prevents a global platform query against helixis_organizations.
+CREATE TABLE IF NOT EXISTS helixis_platform_organization_review_queue (
+  tenant_id TEXT PRIMARY KEY REFERENCES helixis_organizations(tenant_id),
+  name TEXT NOT NULL,
+  organization_type TEXT NOT NULL,
+  owner_issuer TEXT NOT NULL,
+  owner_subject TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL
+);
+INSERT INTO helixis_platform_organization_review_queue(tenant_id,name,organization_type,owner_issuer,owner_subject,created_at)
+SELECT tenant_id,name,organization_type,owner_issuer,owner_subject,created_at
+FROM helixis_organizations WHERE status='PENDING_REVIEW'
+ON CONFLICT (tenant_id) DO NOTHING;
+REVOKE ALL ON TABLE helixis_platform_organization_review_queue FROM PUBLIC;
+
 CREATE TABLE IF NOT EXISTS helixis_platform_organization_review_events (
   event_id UUID PRIMARY KEY,
   tenant_id TEXT NOT NULL REFERENCES helixis_organizations(tenant_id),
@@ -51,6 +68,7 @@ REVOKE ALL ON FUNCTION helixis_reject_platform_review_event_mutation() FROM PUBL
 -- VALUES ('https://institution-approved-idp.example','platform-operator-subject','ACTIVE');
 -- Runtime access is intentionally narrow and global-platform scoped:
 -- GRANT SELECT ON helixis_platform_operators TO helixis_auth_runtime;
+-- GRANT SELECT,INSERT,DELETE ON helixis_platform_organization_review_queue TO helixis_auth_runtime;
 -- GRANT SELECT,INSERT ON helixis_platform_organization_review_events TO helixis_auth_runtime;
 -- GRANT UPDATE (status,review_decision,review_reason,reviewed_at,reviewed_by_issuer,reviewed_by_subject)
 --   ON helixis_organizations TO helixis_auth_runtime;
