@@ -79,6 +79,21 @@ DROP TRIGGER IF EXISTS helixis_platform_operator_change_lifecycle ON helixis_pla
 CREATE TRIGGER helixis_platform_operator_change_lifecycle
   BEFORE UPDATE OR DELETE ON helixis_platform_operator_change_requests
   FOR EACH ROW EXECUTE FUNCTION helixis_record_platform_operator_change_request();
+CREATE OR REPLACE FUNCTION helixis_record_platform_operator_change_submission()
+RETURNS trigger LANGUAGE plpgsql AS $
+BEGIN
+  INSERT INTO helixis_platform_operator_change_events
+    (event_id,request_id,event_type,actor_issuer,actor_subject,rationale)
+  VALUES (gen_random_uuid(),NEW.request_id,'REQUESTED',
+    NEW.requested_by_issuer,NEW.requested_by_subject,NEW.rationale);
+  RETURN NEW;
+END;
+$;
+DROP TRIGGER IF EXISTS helixis_platform_operator_change_submission_event
+  ON helixis_platform_operator_change_requests;
+CREATE TRIGGER helixis_platform_operator_change_submission_event
+  AFTER INSERT ON helixis_platform_operator_change_requests
+  FOR EACH ROW EXECUTE FUNCTION helixis_record_platform_operator_change_submission();
 CREATE OR REPLACE FUNCTION helixis_validate_platform_operator_change_approval()
 RETURNS trigger LANGUAGE plpgsql AS $$
 DECLARE request_row helixis_platform_operator_change_requests%ROWTYPE;
@@ -122,6 +137,7 @@ CREATE TRIGGER helixis_platform_operator_change_approval_event
 REVOKE ALL ON TABLE helixis_platform_operator_change_events FROM PUBLIC;
 REVOKE ALL ON FUNCTION helixis_reject_platform_operator_governance_mutation() FROM PUBLIC;
 REVOKE ALL ON FUNCTION helixis_record_platform_operator_change_request() FROM PUBLIC;
+REVOKE ALL ON FUNCTION helixis_record_platform_operator_change_submission() FROM PUBLIC;
 REVOKE ALL ON FUNCTION helixis_validate_platform_operator_change_approval() FROM PUBLIC;
 REVOKE ALL ON FUNCTION helixis_record_platform_operator_change_approval() FROM PUBLIC;
 -- No runtime grants or operator allowlist mutations are introduced.
