@@ -14,6 +14,170 @@ const discoveredClients = new Map<string, Promise<DiscoveredClient>>();
 const sha256 = (value: string) => createHash("sha256").update(value, "utf8").digest("hex");
 const canonicalTime = (value: string) => new Date(Date.parse(value)).toISOString();
 
+const MAX_OIDC_RESPONSE_BYTES = 1024 * 1024;
+const OIDC_HTTP_TIMEOUT_MS = 8000;
+
+/**
+ * Bound identity-provider HTTP responses, reject redirects, and require HTTPS.
+ * Deployment egress policy must additionally restrict reachable networks.
+ */
+const boundedOidcFetch: typeof oidc.customFetch = async (input, options) => {
+  const target = input instanceof Request
+    ? new URL(input.url)
+    : input instanceof URL ? input : new URL(String(input));
+  if (target.protocol !== "https:" || target.username || target.password) {
+    throw new Error("OIDC_ENDPOINT_MUST_USE_HTTPS");
+  }
+
+  const response = await fetch(input, {
+    ...options,
+    redirect: "error",
+    cache: "no-store",
+    signal: options?.signal ?? AbortSignal.timeout(OIDC_HTTP_TIMEOUT_MS),
+  });
+  const declaredLength = Number(response.headers.get("content-length") ?? "0");
+  if (Number.isFinite(declaredLength) && declaredLength > MAX_OIDC_RESPONSE_BYTES) {
+    await response.body?.cancel();
+    throw new Error("OIDC_RESPONSE_TOO_LARGE");
+  }
+  if (!response.body) return response;
+
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const part = await reader.read();
+      if (part.done) break;
+      total += part.value.byteLength;
+      if (total > MAX_OIDC_RESPONSE_BYTES) {
+        await reader.cancel();
+        throw new Error("OIDC_RESPONSE_TOO_LARGE");
+      }
+      chunks.push(part.value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  const headers = new Headers(response.headers);
+  headers.delete("content-length");
+  headers.delete("content-encoding");
+  return new Response(bytes, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
+};
+
+export interface OidcProviderMetadataValidation {
+  ok: boolean;
+  issues: string[];
+  warnings: string[];
+}
+
+function metadataStringList(value: unknown): string[] | null {
+  if (!Array.isArray(value)) return null;
+  return value.filter((item): item is string => typeof item === "string");
+}
+
+function validMetadataEndpoint(value: unknown): boolean {
+  if (typeof value !== "string") return false;
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" && !url.username && !url.password && !url.hash;
+  } catch {
+    return false;
+  }
+}
+
+/** Pure compatibility checks for the discovered OIDC server metadata. */
+export function assessOidcServerMetadata(
+  metadata: Record<string, unknown>,
+  configuration: Pick<OidcRuntimeConfiguration, "issuerUrl" | "clientAuthentication" | "allowedSigningAlgorithms">,
+): OidcProviderMetadataValidation {
+  const issues: string[] = [];
+  const warnings: string[] = [];
+
+  if (metadata.issuer !== configuration.issuerUrl) issues.push("ISSUER_MISMATCH");
+  if (!validMetadataEndpoint(metadata.authorization_endpoint)) issues.push("AUTHORIZATION_ENDPOINT_INVALID");
+  if (!validMetadataEndpoint(metadata.token_endpoint)) issues.push("TOKEN_ENDPOINT_INVALID");
+  if (!validMetadataEndpoint(metadata.jwks_uri)) issues.push("JWKS_URI_INVALID");
+
+  const responseTypes = metadataStringList(metadata.response_types_supported);
+  if (!responseTypes?.includes("code")) issues.push("AUTHORIZATION_CODE_FLOW_UNSUPPORTED");
+
+  if (metadata.grant_types_supported !== undefined) {
+    const grantTypes = metadataStringList(metadata.grant_types_supported);
+    if (!grantTypes?.includes("authorization_code")) issues.push("AUTHORIZATION_CODE_GRANT_UNSUPPORTED");
+  }
+
+  if (metadata.code_challenge_methods_supported === undefined) {
+    // OIDC discovery makes this field optional; some providers omit it.
+    // Helixis still always sends PKCE S256 and the operator must confirm support.
+    warnings.push("PKCE_S256_NOT_ADVERTISED");
+  } else {
+    const challengeMethods = metadataStringList(metadata.code_challenge_methods_supported);
+    if (!challengeMethods?.includes("S256")) issues.push("PKCE_S256_UNSUPPORTED");
+  }
+
+  const signingAlgorithms = metadataStringList(metadata.id_token_signing_alg_values_supported);
+  if (!signingAlgorithms ||
+      !configuration.allowedSigningAlgorithms.some((algorithm) => signingAlgorithms.includes(algorithm))) {
+    issues.push("ID_TOKEN_SIGNING_ALGORITHM_UNSUPPORTED");
+  }
+
+  const advertisedAuthMethods = metadata.token_endpoint_auth_methods_supported === undefined
+    ? ["client_secret_basic"]
+    : metadataStringList(metadata.token_endpoint_auth_methods_supported);
+  if (!advertisedAuthMethods?.includes(configuration.clientAuthentication)) {
+    issues.push("TOKEN_ENDPOINT_AUTH_METHOD_UNSUPPORTED");
+  }
+
+  return { ok: issues.length === 0, issues: [...new Set(issues)], warnings: [...new Set(warnings)] };
+}
+
+async function discoverClient(config: OidcRuntimeConfiguration): Promise<DiscoveredClient> {
+  const clientMetadata = config.clientSecret ? { client_secret: config.clientSecret } : undefined;
+  let auth: oidc.ClientAuth;
+  if (config.clientAuthentication === "client_secret_basic") {
+    if (!config.clientSecret) throw new Error("OIDC_CLIENT_SECRET_REQUIRED");
+    auth = oidc.ClientSecretBasic(config.clientSecret);
+  } else if (config.clientAuthentication === "client_secret_post") {
+    if (!config.clientSecret) throw new Error("OIDC_CLIENT_SECRET_REQUIRED");
+    auth = oidc.ClientSecretPost(config.clientSecret);
+  } else {
+    auth = oidc.None();
+  }
+  return oidc.discovery(
+    new URL(config.issuerUrl),
+    config.clientId,
+    clientMetadata,
+    auth,
+    { timeout: OIDC_HTTP_TIMEOUT_MS / 1000, customFetch: boundedOidcFetch },
+  );
+}
+
+export async function validateOidcProviderMetadata(
+  config: OidcRuntimeConfiguration,
+): Promise<OidcProviderMetadataValidation> {
+  try {
+    const client = await discoverClient(config);
+    return assessOidcServerMetadata(
+      client.serverMetadata() as unknown as Record<string, unknown>,
+      config,
+    );
+  } catch {
+    return { ok: false, issues: ["DISCOVERY_UNAVAILABLE"], warnings: [] };
+  }
+}
+
 function clientCacheKey(config: OidcRuntimeConfiguration): string {
   return sha256([config.issuerUrl, config.clientId, config.clientAuthentication, config.clientSecret ?? ""].join("\0"));
 }
@@ -22,19 +186,12 @@ async function getDiscoveredClient(config: OidcRuntimeConfiguration): Promise<Di
   const cached = discoveredClients.get(key);
   if (cached) return cached;
   const pending = (async () => {
-    const metadata = config.clientSecret ? { client_secret: config.clientSecret } : undefined;
-    let auth: oidc.ClientAuth;
-    if (config.clientAuthentication === "client_secret_basic") {
-      if (!config.clientSecret) throw new Error("OIDC_CLIENT_SECRET_REQUIRED");
-      auth = oidc.ClientSecretBasic(config.clientSecret);
-    } else if (config.clientAuthentication === "client_secret_post") {
-      if (!config.clientSecret) throw new Error("OIDC_CLIENT_SECRET_REQUIRED");
-      auth = oidc.ClientSecretPost(config.clientSecret);
-    } else {
-      auth = oidc.None();
-    }
-    const client = await oidc.discovery(new URL(config.issuerUrl), config.clientId, metadata, auth);
-    if (client.serverMetadata().issuer !== config.issuerUrl) throw new Error("OIDC_ISSUER_MISMATCH");
+    const client = await discoverClient(config);
+    const validation = assessOidcServerMetadata(
+      client.serverMetadata() as unknown as Record<string, unknown>,
+      config,
+    );
+    if (!validation.ok) throw new Error("OIDC_PROVIDER_METADATA_INVALID:" + validation.issues.join(","));
     return client;
   })();
   discoveredClients.set(key, pending);

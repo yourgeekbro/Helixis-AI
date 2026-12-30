@@ -2036,3 +2036,24 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 
 **Validation**
 - Implementation head `ead598c46579660eb91d024b189506f0d8caf832` passed lint, typecheck, unit tests, production build, PostgreSQL repository integration and the complete ordered migration-chain validation in [CI run #52814457122](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52814457122). CI uses synthetic identities and disposable PostgreSQL only; it does not validate institutional recovery or authorize institutional database deployment.
+
+
+## P83 — OIDC federation metadata validation — 2026-12-30
+
+**Changes**
+- Add a tenant/provider-bound, MFA-protected metadata preflight for registered OIDC providers, including DISABLED and PENDING_APPROVAL records.
+- Validate the exact discovery issuer, HTTPS authorization/token/JWKS endpoints, Authorization Code response/grant support, configured ID-token signing algorithm overlap and configured token-endpoint client-authentication method.
+- Report omitted PKCE capability metadata as a warning for interoperability; reject an explicit metadata list that does not include S256. The sign-in runtime continues to send PKCE S256.
+- Reuse the configured openid-client discovery path with an eight-second outbound request timeout, redirect rejection, HTTPS-only endpoint requests and a one-megabyte response limit.
+- Add an organization-console Check OIDC metadata action with provider-version binding and visible issue/warning details.
+- Keep validation read-only: it does not update status, write credentials, exchange tokens, verify client-secret acceptance, complete a user sign-in or alter two-person enablement.
+- Add deterministic metadata-compatibility tests and provider-validation documentation.
+
+**Security and operational boundary**
+- Validation requires the existing personal session, active tenant membership, organization.identity_providers.manage and recent MFA. It loads only the exact tenant/provider registration from the server-side registry; no browser-supplied issuer or discovery URL is accepted.
+- Client-secret values remain server-only. The metadata check is not proof of successful sign-in and does not grant tenant membership, facility scope, roles or clinical access.
+- The check follows issuer metadata endpoints; institution deployment egress controls must constrain reachable networks. No live provider credentials, institutional database, clinical data or paid service are used.
+- DBM-007 institution-led backup/PITR and recovery rehearsal remains pending; institutional database deployment remains blocked.
+
+**Validation**
+- Pending CI for this P83 implementation.
