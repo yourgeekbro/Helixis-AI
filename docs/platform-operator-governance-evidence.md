@@ -39,3 +39,5 @@ Migration `0015_platform_operator_workflow_controls.sql` hardens the P62 governa
 - APPLIED records an externally completed operation; it does not mutate the operator allowlist.
 
 The workflow remains a database-enforced governance foundation. It adds no application grants or authenticated platform APIs. Institutional approval, a privileged global database role, operational alerting and DBA-run provisioning remain prerequisites before live use.
+
+P64 implementation note: request-submission audit events are written by a dedicated AFTER INSERT trigger, separate from the request lifecycle UPDATE/DELETE guard. This ensures the referenced request row exists before its immutable REQUESTED event is inserted.
