@@ -132,8 +132,8 @@ test("PostgreSQL tenant authorization enforces RLS, granular roles, facility sco
     }, organizationAdmin, repository);
     const customRoleResult = await repository.createCustomRole({
       tenantId: "tenant-one", actorMembershipId: ownerMembershipId, actorIssuer: owner.issuer, actorSubject: owner.subject,
-      roleId: "custom-encounter-reviewer", name: "Encounter reviewer",
-      permissions: ["clinical.patient_context.read", "clinical.encounter.prepare", "clinical.evidence.read"],
+      roleId: "custom-encounter-reviewer", name: "Access auditor",
+      permissions: ["organization.audit.read"],
     });
     assert.equal(customRoleResult, "CREATED");
     assert.equal(await repository.createCustomRole({
