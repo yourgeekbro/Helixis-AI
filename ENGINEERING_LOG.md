@@ -1534,3 +1534,5 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 
 **Next**
 - P70 should extend governance alert lifecycle controls only after P69 passes CI; preserve the separation between reported follow-up and independently verified closure.
+
+- **P69 CI failure diagnosis and correction (2026-12-30):** The PostgreSQL integration test applied migrations only through 0019, so the P69 function/table were absent when the new assertions ran. Added migration 0020 to the integration setup and added the follow-up table to teardown ordering. This was a test harness omission, not a reason to weaken the SQL assertions. Fresh CI is required before P69 is complete.
