@@ -1,6 +1,13 @@
 import { NextRequest,NextResponse } from "next/server";
 import { resolveOrganizationApiContext,jsonApiError } from "../../../../../lib/server/auth/organization-api-context";
 export const runtime="nodejs";export const dynamic="force-dynamic";
+export async function GET(request:NextRequest,{params}:{params:Promise<{tenantId:string}>}){
+ const {tenantId}=await params;const resolved=await resolveOrganizationApiContext(request,tenantId,false);if(!resolved.ok)return resolved.response;
+ try{const transfers=await resolved.context.repository.listPendingOwnershipTransfers({
+  tenantId,membershipId:resolved.context.access.membership.membershipId});
+  return NextResponse.json({transfers},{headers:{"Cache-Control":"no-store","Referrer-Policy":"no-referrer"}});
+ }catch{return jsonApiError("OWNERSHIP_TRANSFER_LIST_UNAVAILABLE",503);}
+}
 export async function POST(request:NextRequest,{params}:{params:Promise<{tenantId:string}>}){
  const {tenantId}=await params;const resolved=await resolveOrganizationApiContext(request,tenantId,true);if(!resolved.ok)return resolved.response;
  if(!(request.headers.get("content-type")??"").toLowerCase().startsWith("application/json"))return jsonApiError("JSON_REQUIRED",415);
