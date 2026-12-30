@@ -74,5 +74,6 @@ export default async function OrganizationPage({
     canManageMembers={access.context.permissions.has("organization.members.manage")}
     canManageRoles={access.context.permissions.has("organization.roles.manage")}
     canReadAudit={access.context.permissions.has("organization.audit.read")}
+    canManageIdentityProviders={access.context.permissions.has("organization.identity_providers.manage")}
   />;
 }

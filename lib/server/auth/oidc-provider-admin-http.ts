@@ -7,7 +7,10 @@ import type { OidcProviderAdminActor } from "./postgres-oidc-provider-admin-repo
 
 export const OIDC_PROVIDER_ADMIN_PERMISSION = "organization.identity_providers.manage" as const;
 
-export async function authorizeOidcProviderAdmin(tenantId: string): Promise<
+export async function authorizeOidcProviderAdmin(
+  tenantId: string,
+  requireRecentMfa = true,
+): Promise<
   { ok: true; actor: OidcProviderAdminActor } |
   { ok: false; response: NextResponse }
 > {
@@ -27,7 +30,7 @@ export async function authorizeOidcProviderAdmin(tenantId: string): Promise<
       ) };
     }
     const stepUp = authorizeSessionPermission(result.session, OIDC_PROVIDER_ADMIN_PERMISSION, Date.now());
-    if (!stepUp.allowed) {
+    if (requireRecentMfa && !stepUp.allowed) {
       return { ok: false, response: NextResponse.json(
         { error: "RECENT_MFA_REQUIRED" }, { status: 428, headers: { "Cache-Control": "no-store" } },
       ) };
@@ -38,8 +41,12 @@ export async function authorizeOidcProviderAdmin(tenantId: string): Promise<
         tenantId,
         issuer: result.session.principal.issuer,
         subject: result.session.principal.subject,
-        mfaAuthenticatedAt: result.session.mfaAuthenticatedAt!,
-        mfaMethod: result.session.mfaMethod!,
+        ...(result.session.mfaAuthenticatedAt && result.session.mfaMethod
+          ? {
+              mfaAuthenticatedAt: result.session.mfaAuthenticatedAt,
+              mfaMethod: result.session.mfaMethod,
+            }
+          : {}),
       },
     };
   } catch {

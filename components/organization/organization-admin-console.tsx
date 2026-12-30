@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { OidcProviderAdminPanel } from "./oidc-provider-admin-panel";
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 
 type FacilityOption = { facilityId: string; name: string };
@@ -27,9 +28,10 @@ type Props = {
   facilityOptions: FacilityOption[];
   manageableFacilities: ManagedFacility[];
   canManageFacilities: boolean; canManageMembers: boolean; canManageRoles: boolean; canReadAudit: boolean;
+  canManageIdentityProviders: boolean;
 };
 
-const PERMISSION_OPTIONS = ["organization.profile.manage","organization.members.manage","organization.facilities.manage","organization.roles.manage","organization.audit.read","billing.manage","integration.registry.read","integration.registry.manage","integration.connection.authorize","integration.credentials.rotate","integration.sync.read","integration.audit.read","integration.metadata.read","developer.sandbox.manage","clinical.patient_context.read","clinical.encounter.prepare","clinical.evidence.read","clinical.evidence.review","clinical.audit.read"] as const;
+const PERMISSION_OPTIONS = ["organization.profile.manage","organization.members.manage","organization.facilities.manage","organization.roles.manage","organization.identity_providers.manage","organization.audit.read","billing.manage","integration.registry.read","integration.registry.manage","integration.connection.authorize","integration.credentials.rotate","integration.sync.read","integration.audit.read","integration.metadata.read","developer.sandbox.manage","clinical.patient_context.read","clinical.encounter.prepare","clinical.evidence.read","clinical.evidence.review","clinical.audit.read"] as const;
 const ROLE_OPTIONS = [
   { id: "organization-admin", label: "Organization administrator" },
   { id: "integration-admin", label: "Integration administrator" },
@@ -99,7 +101,7 @@ async function readJson<T>(response: Response): Promise<T> {
 export function OrganizationAdminConsole(props: Props) {
   const {
     tenantId, organizationName, organizationType, currentUserName, currentMembershipId,
-    canManageMembers, canManageRoles, canReadAudit, canManageFacilities,
+    canManageMembers, canManageRoles, canReadAudit, canManageFacilities, canManageIdentityProviders,
   } = props;
   const [facilityOptions, setFacilityOptions] = useState<FacilityOption[]>(props.facilityOptions);
   const [managedFacilities, setManagedFacilities] = useState<ManagedFacility[]>(props.manageableFacilities);
@@ -116,8 +118,9 @@ export function OrganizationAdminConsole(props: Props) {
   const [editingRolePermissions, setEditingRolePermissions] = useState<string[]>([]);
   const [editingRoleMemberId, setEditingRoleMemberId] = useState("");
   const [editRoleIds, setEditRoleIds] = useState<string[]>([]);
-  const [activeTab, setActiveTab] = useState<"members" | "facilities" | "roles" | "audit">(
-    canManageMembers ? "members" : canManageFacilities ? "facilities" : "audit",
+  const [activeTab, setActiveTab] = useState<"members" | "facilities" | "roles" | "audit" | "identity">(
+    canManageMembers ? "members" : canManageFacilities ? "facilities" :
+      canManageRoles ? "roles" : canManageIdentityProviders ? "identity" : "audit",
   );
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
@@ -490,13 +493,14 @@ export function OrganizationAdminConsole(props: Props) {
         {canManageMembers && <button type="button" className={activeTab === "members" ? "is-active" : ""} onClick={() => setActiveTab("members")}>People & invitations</button>}
         {canManageFacilities && <button type="button" className={activeTab === "facilities" ? "is-active" : ""} onClick={() => setActiveTab("facilities")}>Facilities</button>}
         {canManageRoles && <button type="button" className={activeTab === "roles" ? "is-active" : ""} onClick={() => setActiveTab("roles")}>Roles & permissions</button>}
+        {canManageIdentityProviders && <button type="button" className={activeTab === "identity" ? "is-active" : ""} onClick={() => setActiveTab("identity")}>Identity providers</button>}
         {canReadAudit && <button type="button" className={activeTab === "audit" ? "is-active" : ""} onClick={() => setActiveTab("audit")}>Access history</button>}
       </nav>
 
       {loadError && <div className="org-alert org-alert-error" role="alert">{loadError}</div>}
       {actionError && <div className="org-alert org-alert-error" role="alert">{actionError}</div>}
       {notice && <div className="org-alert org-alert-success" role="status">{notice}</div>}
-      {!canManageMembers && !canManageFacilities && !canReadAudit && <div className="org-alert">Your current organization membership does not include organization member-management, facility-management or access-audit permissions.</div>}
+      {!canManageMembers && !canManageFacilities && !canManageRoles && !canManageIdentityProviders && !canReadAudit && <div className="org-alert">Your current organization membership does not include organization administration permissions.</div>}
 
       {loading ? <div className="org-loading"><span className="org-spinner" /> Loading organization access records…</div> : <>
         {activeTab === "members" && canManageMembers && <>
@@ -701,6 +705,7 @@ export function OrganizationAdminConsole(props: Props) {
           </div> : <div className="org-empty-state">No access lifecycle events have been recorded.</div>}
           <p className="org-audit-note">This view displays the database append-only access event stream. It is not represented as a cryptographically signed or externally anchored ledger.</p>
         </section>}
+        {activeTab === "identity" && canManageIdentityProviders && <OidcProviderAdminPanel tenantId={tenantId} />}
       </>}
     </section>
     <footer className="org-console-footer">

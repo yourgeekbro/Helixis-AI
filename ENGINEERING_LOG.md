@@ -2015,3 +2015,24 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 
 **Validation**
 - Final P81 head `0761408a20e1b6f13821717f0e1a6c90725b56f9` passed lint, typecheck, unit tests, production build, PostgreSQL repository integration and the complete ordered migration-chain validation in [CI run #52810800272](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52810800272). Tests use synthetic identities and disposable PostgreSQL only; this is not institutional backup/PITR or recovery evidence. Do not apply migration 0031 to an institutional database before the institution-approved migration plan and DBM-007 operational evidence.
+
+
+## P82 — OIDC provider administration interface and onboarding — 2026-12-30
+
+**Changes**
+- Add an organization-console identity-provider section gated by the server-resolved `organization.identity_providers.manage` permission.
+- Add controlled OIDC provider registration with a tenant/provider-bound callback URI, issuer/client configuration, scopes, signing algorithm, authentication-age settings and client-authentication selection.
+- Accept only approved environment-secret references; never accept or display client-secret values. Leave an existing write-only reference unchanged when an administrator edits other configuration fields, and clear it when switching to public-client authentication.
+- Add provider inventory, configuration editing, lifecycle status, enablement request, independent approval, immediate disable and provider audit-history views.
+- Add an MFA recovery path that opens the configured sign-in or an enabled tenant provider in a separate tab. Read-only inventory remains available to authorized tenant administrators so they can identify an IdP for step-up; audit and mutations continue to require recent MFA.
+- Add unit tests for callback construction, scope parsing, secret-reference validation and authentication-age bounds; extend PostgreSQL lifecycle tests for read-only inventory and secret-reference preservation.
+- Document the organization UI, onboarding sequence and limitations. The UI does not perform live IdP discovery/connectivity tests or create IdP applications/secrets.
+
+**Security and operational boundary**
+- Provider administration is visible only with the existing active tenant membership and granular provider-management permission. Personal sign-in alone grants no tenant, facility or clinical access.
+- All mutations and provider audit reads remain protected by recent MFA at the API/repository/database layers. The two-person enablement rule remains enforced server-side and in PostgreSQL.
+- Secret values remain outside the database and browser. The interface stores and shows only whether a secret reference exists.
+- No live IdP, institutional database, clinical data or paid service is used. Migration 0031 has not been applied to an institution. DBM-007 backup/PITR and recovery rehearsal remains pending.
+
+**Validation**
+- Implementation head `ead598c46579660eb91d024b189506f0d8caf832` passed lint, typecheck, unit tests, production build, PostgreSQL repository integration and the complete ordered migration-chain validation in [CI run #52814457122](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52814457122). CI uses synthetic identities and disposable PostgreSQL only; it does not validate institutional recovery or authorize institutional database deployment.

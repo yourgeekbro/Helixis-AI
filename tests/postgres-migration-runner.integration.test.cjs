@@ -396,6 +396,13 @@ test("migration runner validates, serializes and applies the complete PostgreSQL
         assert.equal(created.value.provider.status, "DISABLED");
         assert.equal(created.value.provider.version, 1);
 
+        const inventoryWithoutStepUp = await adminRepository.listProviders({
+          tenantId: adminTenant, issuer: adminIssuer, subject: "requester-subject",
+        });
+        assert.equal(inventoryWithoutStepUp.ok, true);
+        assert.equal(inventoryWithoutStepUp.value.length, 1);
+        assert.equal(inventoryWithoutStepUp.value[0].providerId, provider.providerId);
+
         const requested = await adminRepository.requestEnable({
           actor: requester, providerId: provider.providerId, expectedVersion: 1, rationale,
         });
@@ -431,6 +438,22 @@ test("migration runner validates, serializes and applies the complete PostgreSQL
         assert.equal(rotated.value.provider.version, 5);
         assert.equal(rotated.value.provider.hasClientSecretReference, true);
 
+        // An ordinary config edit omits the write-only secret reference. The server
+        // must preserve the existing reference rather than clearing or disclosing it.
+        const providerWithoutReference = {
+          providerId: provider.providerId,
+          displayName: provider.displayName,
+          configuration: provider.configuration,
+          clientAuthentication: provider.clientAuthentication,
+        };
+        const metadataEdit = await adminRepository.updateConfiguration({
+          actor: requester, providerId: provider.providerId, expectedVersion: 5, rationale,
+          provider: { ...providerWithoutReference, displayName: "Synthetic P81 Provider Updated" },
+        });
+        assert.equal(metadataEdit.ok, true);
+        assert.equal(metadataEdit.value.provider.version, 6);
+        assert.equal(metadataEdit.value.provider.hasClientSecretReference, true);
+
         const providers = await adminRepository.listProviders(requester);
         assert.equal(providers.ok, true);
         assert.equal(providers.value[0].hasClientSecretReference, true);
@@ -439,7 +462,8 @@ test("migration runner validates, serializes and applies the complete PostgreSQL
         const audit = await adminRepository.listEvents(requester, provider.providerId);
         assert.equal(audit.ok, true);
         assert.deepEqual(audit.value.map((event) => event.eventType), [
-          "SECRET_REFERENCE_ROTATED", "DISABLED", "ENABLED", "ENABLE_REQUESTED", "REGISTERED",
+          "CONFIGURATION_UPDATED", "SECRET_REFERENCE_ROTATED", "DISABLED",
+          "ENABLED", "ENABLE_REQUESTED", "REGISTERED",
         ]);
         assert.ok(audit.value.every((event) => event.actorIssuer && event.actorSubject && event.rationale));
 

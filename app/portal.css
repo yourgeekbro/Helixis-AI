@@ -144,3 +144,52 @@
 .platform-review-card dd{margin:6px 0 0;overflow-wrap:anywhere;font-size:13px}
 .platform-review-card textarea{width:100%;resize:vertical;border:1px solid var(--line,#d8dee5);border-radius:9px;padding:12px;font:inherit}
 @media(max-width:700px){.platform-review-shell{padding:28px 16px 48px}.platform-review-header{align-items:flex-start;flex-direction:column}.platform-review-card dl{grid-template-columns:1fr}}
+
+
+/* P82 OIDC provider onboarding and lifecycle console */
+.oidc-admin{display:grid;gap:15px}
+.oidc-admin-heading-actions{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.oidc-admin-explainer{display:grid;gap:5px;padding:15px 18px;border:1px solid #dce8e9;border-radius:10px;background:#f8fbfb;color:#607780;font-size:11px;line-height:1.6}
+.oidc-admin-explainer strong{font-size:11px;color:#355864}
+.oidc-mfa-notice{display:grid;grid-template-columns:minmax(0,1fr) minmax(210px,280px);gap:18px;padding:17px 19px;border:1px solid #efdbb8;border-radius:10px;background:#fffaf1}
+.oidc-mfa-notice strong{font-size:12px;color:#79592b}
+.oidc-mfa-notice p{margin:6px 0 0;color:#806e4e;font-size:10px;line-height:1.65}
+.oidc-mfa-links{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:8px}
+.oidc-mfa-links a{color:#286e75;font-size:10px;font-weight:800;text-decoration:underline;text-underline-offset:2px}
+.oidc-provider-form-panel{margin-top:0}
+.oidc-provider-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 16px}
+.oidc-provider-form .org-field{min-width:0}
+.oidc-provider-form .org-field input,.oidc-provider-form .org-field select,.oidc-provider-form .org-field textarea{width:100%;min-width:0;box-sizing:border-box}
+.oidc-provider-form .org-field textarea{min-height:78px;resize:vertical;border:1px solid #dce6e8;border-radius:8px;background:#fff;color:#2b4c58;padding:10px 12px;font:500 12px/1.5 Manrope,sans-serif;outline:none}
+.oidc-provider-form .org-field textarea:focus{border-color:#62aaa3;box-shadow:0 0 0 3px #1a8e8317}
+.oidc-callback-field,.oidc-secret-field,.oidc-rationale-field{grid-column:1/-1}
+.oidc-provider-form .org-field input[readonly]{background:#f7f9f9;color:#5d737c;font-size:10px}
+.oidc-provider-form .org-invite-submit{grid-column:1/-1;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.oidc-provider-form .org-invite-submit>span{flex:1 1 220px}
+.oidc-provider-list,.oidc-history-panel{margin-top:0}
+.oidc-provider-rows{display:flex;flex-direction:column}
+.oidc-provider-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(150px,190px);gap:12px 18px;padding:18px 22px;border-top:1px solid #edf1f2}
+.oidc-provider-main{display:flex;flex-direction:column;gap:6px;min-width:0}
+.oidc-provider-main>small{font-size:9px;color:#87979e;overflow-wrap:anywhere;line-height:1.5}
+.oidc-provider-title{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.oidc-provider-title>strong{font-size:12px;color:#2e4d58}
+.oidc-provider-meta{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:3px}
+.oidc-provider-meta span{font-size:8px;color:#617982;border:1px solid #e3eaeb;background:#fbfcfc;border-radius:5px;padding:4px 6px}
+.oidc-provider-actions{display:flex;align-items:flex-end;flex-direction:column;gap:7px}
+.oidc-provider-actions button{max-width:100%;white-space:nowrap}
+.oidc-provider-footnote{grid-column:1/-1;padding-top:8px;border-top:1px solid #eef2f2;color:#84949a;font-size:9px;line-height:1.5}
+.oidc-history-panel .org-panel-heading{padding:19px 22px 0}
+.oidc-history-panel .org-event-row{align-items:flex-start}
+.oidc-history-panel .org-event-main{min-width:0}
+.oidc-history-panel .org-event-main small{overflow-wrap:anywhere}
+@media(max-width:760px){
+  .oidc-provider-form{grid-template-columns:1fr}
+  .oidc-callback-field,.oidc-secret-field,.oidc-rationale-field{grid-column:auto}
+  .oidc-provider-form .org-invite-submit{align-items:stretch;flex-direction:column}
+  .oidc-provider-form .org-invite-submit>*{width:100%}
+  .oidc-provider-row{grid-template-columns:1fr}
+  .oidc-provider-actions{align-items:flex-start;flex-direction:row;flex-wrap:wrap}
+  .oidc-mfa-notice{grid-template-columns:1fr}
+  .oidc-admin-heading-actions{width:100%}
+  .oidc-admin-heading-actions button{flex:1}
+}
