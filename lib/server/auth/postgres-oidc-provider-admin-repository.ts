@@ -17,8 +17,8 @@ export interface OidcProviderAdminActor {
   tenantId: string;
   issuer: string;
   subject: string;
-  mfaAuthenticatedAt: string;
-  mfaMethod: "TOTP" | "WEBAUTHN" | "PASSKEY";
+  mfaAuthenticatedAt?: string;
+  mfaMethod?: "TOTP" | "WEBAUTHN" | "PASSKEY";
 }
 export interface OidcProviderAdminView {
   tenantId: string;
@@ -75,15 +75,21 @@ function validRationale(value: unknown): value is string {
   return typeof value === "string" && value === value.trim() &&
     value.length >= 10 && value.length <= 2000;
 }
-function validScope(value: OidcProviderAdminActor): boolean {
-  if (!value || typeof value.tenantId !== "string" || !tenantIdPattern.test(value.tenantId) ||
-      typeof value.issuer !== "string" || !value.issuer.trim() || value.issuer.length > 512 ||
-      typeof value.subject !== "string" || !value.subject.trim() || value.subject.length > 512 ||
+function validRecentMfa(value: OidcProviderAdminActor): boolean {
+  if (!value.mfaAuthenticatedAt || !value.mfaMethod ||
       !["TOTP","WEBAUTHN","PASSKEY"].includes(value.mfaMethod)) return false;
   const authenticatedAt = Date.parse(value.mfaAuthenticatedAt);
   const now = Date.now();
   return Number.isFinite(authenticatedAt) && authenticatedAt <= now &&
     now - authenticatedAt <= 10 * 60 * 1000;
+}
+function validScope(value: OidcProviderAdminActor, requireRecentMfa = true): boolean {
+  if (!value || typeof value.tenantId !== "string" || !tenantIdPattern.test(value.tenantId) ||
+      typeof value.issuer !== "string" || !value.issuer.trim() || value.issuer.length > 512 ||
+      typeof value.subject !== "string" || !value.subject.trim() || value.subject.length > 512) return false;
+  // Read-only inventory may be viewed with an active session and tenant permission.
+  // Fresh MFA is enforced for history and all writes.
+  return requireRecentMfa ? validRecentMfa(value) : true;
 }
 function providerIssues(tenantId: string, value: OidcProviderAdminConfiguration): string[] {
   if (!value || typeof value !== "object" || !providerIdPattern.test(value.providerId ?? "")) {
@@ -140,8 +146,9 @@ export class PostgresOidcProviderAdministrationRepository {
     actor: OidcProviderAdminActor,
     rationale: string,
     work: (tx: AuthSqlTransaction, membershipId: string) => Promise<T>,
+    requireRecentMfa = true,
   ): Promise<AdminResult<T>> {
-    if (!validScope(actor) || !validRationale(rationale)) return { ok: false, reason: "INPUT_INVALID" };
+    if (!validScope(actor, requireRecentMfa) || !validRationale(rationale)) return { ok: false, reason: "INPUT_INVALID" };
     return this.database.transaction(async (tx) => {
       await tx.query("SELECT set_config('helixis.tenant_id',$1,true)", [actor.tenantId]);
       await tx.query("SELECT set_config('helixis.oidc_provider_tenant_id',$1,true)", [actor.tenantId]);
@@ -171,7 +178,7 @@ export class PostgresOidcProviderAdministrationRepository {
         "set_config('helixis.oidc_provider_admin_mfa_authenticated_at',$5,true)," +
         "set_config('helixis.oidc_provider_admin_mfa_method',$6,true)",
         [member.membership_id, actor.issuer, actor.subject, rationale,
-          actor.mfaAuthenticatedAt, actor.mfaMethod],
+          actor.mfaAuthenticatedAt ?? "", actor.mfaMethod ?? ""],
       );
       return { ok: true, value: await work(tx, member.membership_id) } as const;
     });
@@ -194,7 +201,7 @@ export class PostgresOidcProviderAdministrationRepository {
         [actor.tenantId],
       );
       return rows.rows.map(mapProvider);
-    });
+    }, false);
     return result;
   }
 
@@ -241,21 +248,34 @@ export class PostgresOidcProviderAdministrationRepository {
   }): Promise<AdminResult<{ status: "UPDATED" | "NO_CHANGE"; provider?: OidcProviderAdminView }>> {
     if (!providerIdPattern.test(input.providerId) || input.provider.providerId !== input.providerId ||
         !Number.isSafeInteger(input.expectedVersion) || input.expectedVersion < 1 ||
-        providerIssues(input.actor.tenantId, input.provider).length || !validRationale(input.rationale)) {
+        !validRationale(input.rationale)) {
       return { ok: false, reason: "INPUT_INVALID" };
     }
     return this.withAdmin(input.actor, input.rationale, async (tx) => {
       const current = await this.readProvider(tx,input.actor.tenantId,input.providerId);
       if (!current) return { status: "NOT_FOUND" as const };
       if (Number(current.version) !== input.expectedVersion) return { status: "VERSION_CONFLICT" as const };
-      const p=input.provider;
+      const p = input.provider;
+      // Secret-reference values are intentionally never returned by the API.
+      // Omission during an ordinary edit means "keep the current reference".
+      // Switching to public-client authentication clears the prior reference.
+      const secretReference = p.clientAuthentication === "none"
+        ? undefined
+        : p.clientSecretReference ?? current.client_secret_reference ?? undefined;
+      const effectiveProvider: OidcProviderAdminConfiguration = {
+        ...p,
+        ...(secretReference ? { clientSecretReference: secretReference } : {}),
+      };
+      if (providerIssues(input.actor.tenantId, effectiveProvider).length) {
+        return { status: "INVALID_CONFIGURATION" as const };
+      }
       const same = current.display_name===p.displayName && current.issuer_url===p.configuration.issuerUrl &&
         current.client_id===p.configuration.clientId && current.redirect_uri===p.configuration.redirectUri &&
         JSON.stringify(current.scopes)===JSON.stringify(p.configuration.scopes) &&
         JSON.stringify(current.allowed_signing_algorithms)===JSON.stringify(p.configuration.allowedSigningAlgorithms) &&
         current.max_authentication_age_seconds===p.configuration.maxAuthenticationAgeSeconds &&
         current.client_authentication===p.clientAuthentication &&
-        current.client_secret_reference===(p.clientSecretReference ?? null);
+        current.client_secret_reference===(secretReference ?? null);
       if (same) return { status: "NO_CHANGE" as const };
       const updated=await tx.query<ProviderRow>(
         "UPDATE helixis_oidc_provider_registrations SET display_name=$3,issuer_url=$4,client_id=$5," +
@@ -266,7 +286,7 @@ export class PostgresOidcProviderAdministrationRepository {
         [input.actor.tenantId,input.providerId,p.displayName,p.configuration.issuerUrl,
           p.configuration.clientId,p.configuration.redirectUri,p.configuration.scopes,
           p.configuration.allowedSigningAlgorithms,p.configuration.maxAuthenticationAgeSeconds,
-          p.clientAuthentication,p.clientSecretReference ?? null,input.expectedVersion],
+          p.clientAuthentication,secretReference ?? null,input.expectedVersion],
       );
       if (!updated.rows[0]) return { status: "VERSION_CONFLICT" as const };
       return { status: "UPDATED" as const, provider: mapProvider(updated.rows[0]) };
@@ -274,6 +294,7 @@ export class PostgresOidcProviderAdministrationRepository {
       if (!result.ok) return result;
       if (result.value.status === "NOT_FOUND") return { ok: false, reason: "NOT_FOUND" } as const;
       if (result.value.status === "VERSION_CONFLICT") return { ok: false, reason: "VERSION_CONFLICT" } as const;
+      if (result.value.status === "INVALID_CONFIGURATION") return { ok: false, reason: "INPUT_INVALID" } as const;
       if (result.value.status === "NO_CHANGE") return { ok: false, reason: "NO_CHANGE" } as const;
       return { ok: true, value: result.value } as const;
     });

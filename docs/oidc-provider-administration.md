@@ -8,7 +8,7 @@ The permission is included in the built-in organization owner and organization a
 
 ## API
 
-All routes are server-side, JSON-only and return `Cache-Control: no-store`. They require the existing Helixis session cookie and recent MFA.
+All routes are server-side, JSON-only and return `Cache-Control: no-store`. They require the existing Helixis session cookie, an active tenant membership and the dedicated provider-management permission. The read-only provider inventory does not require step-up MFA so an administrator can identify an enabled IdP for reauthentication; provider audit history and all mutations require recent MFA.
 
 - `GET /api/organizations/{tenantId}/identity-providers` — list the tenant's providers. Does not reveal secret reference values.
 - `GET /api/organizations/{tenantId}/identity-providers?historyFor={providerId}` — read up to 200 audit events for a provider.

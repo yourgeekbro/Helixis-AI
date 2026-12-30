@@ -10,9 +10,12 @@ function repository() {
 }
 export async function GET(request: NextRequest, context: RouteContext) {
   const { tenantId } = await context.params;
-  const authorization = await authorizeOidcProviderAdmin(tenantId);
-  if (!authorization.ok) return authorization.response;
   const providerId = request.nextUrl.searchParams.get("historyFor");
+  // Provider inventory is read-only and may be viewed before step-up so an
+  // administrator can identify an enabled IdP to use for fresh MFA.
+  // Audit history and all mutations continue to require recent MFA.
+  const authorization = await authorizeOidcProviderAdmin(tenantId, !!providerId);
+  if (!authorization.ok) return authorization.response;
   const repo = repository();
   const result = providerId
     ? await repo.listEvents(authorization.actor, providerId)
