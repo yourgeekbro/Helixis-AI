@@ -158,6 +158,17 @@ test("PostgreSQL tenant authorization enforces RLS, granular roles, facility sco
     }, repository);
     assert.equal(customAccepted.status, "ACCEPTED");
     assert.deepEqual(customAccepted.membership.roleIds, ["custom-encounter-reviewer"]);
+    assert.equal(await repository.retireCustomRole({
+      tenantId: "tenant-one", actorMembershipId: ownerMembershipId,
+      actorIssuer: owner.issuer, actorSubject: owner.subject, roleId: "custom-encounter-reviewer",
+    }), "ROLE_IN_USE");
+    assert.equal(await repository.updateCustomRole({
+      tenantId: "tenant-one", actorMembershipId: ownerMembershipId,
+      actorIssuer: owner.issuer, actorSubject: owner.subject,
+      roleId: "custom-encounter-reviewer", name: "Access auditor v2",
+      permissions: ["organization.audit.read"],
+    }), "UPDATED");
+
     assert.equal(await repository.changeMembershipRoles({
       tenantId: "tenant-one", actorMembershipId: ownerMembershipId,
       actorIssuer: owner.issuer, actorSubject: owner.subject,
