@@ -7,7 +7,6 @@ const { createHash } = require("node:crypto");
 const { Client } = require("pg");
 
 const REPOSITORY_ROOT = path.resolve(__dirname, "..");
-const DEFAULT_MIGRATIONS_ROOT = path.join(REPOSITORY_ROOT, "db", "migrations");
 const LEDGER_TABLE = "public.helixis_schema_migrations";
 const ADVISORY_LOCK_NAME = "helixis:database-migration-runner:v1";
 
@@ -117,7 +116,7 @@ function loadMigrationManifest(repositoryRoot = REPOSITORY_ROOT) {
     if (!content.trim()) {
       fail("MIGRATION_FILE_EMPTY", "Migration file is empty: " + entry.filename);
     }
-    if (/(?:^|\n)\s*(?:BEGIN|COMMIT|ROLLBACK|SAVEPOINT|RELEASE)\s*;/im.test(content)) {
+    if (/(?:^|\n)\s*(?:BEGIN|START\s+TRANSACTION|COMMIT|ROLLBACK|SAVEPOINT|RELEASE|PREPARE\s+TRANSACTION)\s*;/im.test(content)) {
       fail("MIGRATION_TRANSACTION_CONTROL",
         "Migration " + entry.filename + " contains transaction control; the runner owns transaction boundaries.");
     }
