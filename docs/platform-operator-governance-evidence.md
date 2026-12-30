@@ -107,7 +107,7 @@ Migration `0020_platform_governance_alert_followup_evidence.sql` adds a separate
 - UPDATE and DELETE are rejected. The dedicated NOLOGIN governance executor owns the SECURITY DEFINER function; PUBLIC and application runtime receive no EXECUTE or table access.
 - A follow-up is an operator report, not independent verification, proof of remediation, proof of delivery or a clinical safety determination. Evidence bytes remain outside PostgreSQL in an institution-approved store.
 
-The PostgreSQL integration test covers successful recording, attribution, evidence metadata, immutable history, incomplete evidence rejection and inactive-operator rejection. CI validation is pending. The migration is not deployed and no scheduler, notification delivery, production grant, clinical endpoint or patient-data access is enabled.
+The PostgreSQL integration test covers successful recording, attribution, evidence metadata, immutable history, incomplete evidence rejection and inactive-operator rejection. CI passed in run 52735088749 (PostgreSQL integration and lint/typecheck/unit/build). PR #73 was merged to main at commit `e6e3328bcfd0e9e09a93e07caf163fee3ed69ef9`. The migration is not deployed and no scheduler, notification delivery, production grant, clinical endpoint or patient-data access is enabled.
 
 
 ## P70 — independent governance-alert remediation verification
