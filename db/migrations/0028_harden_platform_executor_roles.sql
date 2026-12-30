@@ -95,7 +95,6 @@ BEGIN
     END IF;
 
     IF has_database_privilege(executor_oid, current_database(), 'CREATE')
-       OR has_database_privilege(executor_oid, current_database(), 'TEMP')
        OR EXISTS (
          SELECT 1
            FROM pg_namespace n
