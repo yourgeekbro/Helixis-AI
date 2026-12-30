@@ -1886,4 +1886,5 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - No live, staging or production database was accessed and no migration was deployed. OIDC/clinical production activation remains subject to the broader DBM-002–DBM-007 blockers and institutional approval.
 
 **Validation**
-- Pending pull-request CI.
+- PR #86 implementation head `b7695c6fb43f92d196301ad18f43d2a66cbcf918` passed PostgreSQL repository integration and lint/typecheck/unit tests/production build in CI run 52782670697.
+- The engineering-log-only follow-up head is rechecked separately. Migration 0027 is CI-tested only and has not been deployed.
