@@ -2058,3 +2058,25 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 **Validation**
 - Final implementation head `f2f58045b3ef87dcdfd8510a0d3c98223f9cf9aa` passed lint, typecheck, all unit tests, production build, PostgreSQL repository integration and the clean ordered migration-chain validation in [CI run #52817684493](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52817684493).
 - CI used disposable PostgreSQL and synthetic test data only. No institutional database was accessed and no migration was deployed.
+
+
+## P84 — OIDC outbound network destination hardening — 2026-12-30
+
+**Changes**
+- Replace the global-fetch OIDC transport with a bounded Node HTTPS transport for discovery, token and JWKS requests.
+- Resolve every OIDC request host, require every returned address to be public unicast, and pin the selected resolved IP into the HTTPS connection while retaining the hostname for TLS certificate/SNI validation.
+- Reject loopback, private, link-local, carrier-grade NAT, documentation, benchmarking, multicast, reserved, unique-local, transition and other non-global IPv4/IPv6 ranges, including IPv4-mapped IPv6 addresses.
+- Reject HTTP redirects, non-HTTPS targets, URL credentials/fragments, unsupported request bodies and compressed response negotiation.
+- Preserve the eight-second request timeout and one-megabyte response cap across the complete response body, not only the declared content length.
+- Add deterministic unit coverage for public/private IPv4 and IPv6, mixed DNS answers, invalid addresses and empty resolutions.
+- Document application-level protections and the continuing need for institution-managed outbound network restrictions.
+
+**Security and operational boundary**
+- The transport is shared by metadata discovery and the existing OIDC runtime; an issuer or endpoint cannot cause the server to connect to a resolved private/loopback address through this adapter.
+- DNS resolution is pinned to the selected checked IP for the TLS connection; the DNS hostname remains the TLS server name.
+- This does not replace deployment firewall/egress controls, protect other unrelated application HTTP clients, or authorize any provider. OIDC identity still does not grant membership, facility scope, roles or clinical access.
+- No live IdP credentials, institutional database, clinical data or paid service are used. DBM-007 remains pending.
+
+**Validation**
+- Implementation head `827aaf34c5fdd375ccb6432ac09804fed40dc689` passed lint, typecheck, unit tests, production build, PostgreSQL repository integration and clean ordered migration-chain validation in [CI run #52819373116](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52819373116).
+- CI used disposable PostgreSQL and synthetic test data only. No institutional database was accessed and no migration was deployed.

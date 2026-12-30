@@ -1,4 +1,6 @@
 import { createHash } from "node:crypto";
+import { request as httpsRequest } from "node:https";
+import { resolvePublicOidcHost } from "./oidc-http-network-policy";
 import * as oidc from "openid-client";
 import type { VerifiedIdentity } from "./contracts";
 import type {
@@ -18,65 +20,113 @@ const MAX_OIDC_RESPONSE_BYTES = 1024 * 1024;
 const OIDC_HTTP_TIMEOUT_MS = 8000;
 
 /**
- * Bound identity-provider HTTP responses, reject redirects, and require HTTPS.
- * Deployment egress policy must additionally restrict reachable networks.
+ * Bounded HTTPS transport for all OIDC discovery, token and JWKS requests.
+ * DNS answers are checked and pinned into the TLS connection to prevent
+ * private-network access and DNS-rebinding between validation and connect.
  */
 type DiscoveryOptions = NonNullable<Parameters<typeof oidc.discovery>[4]>;
 type OidcCustomFetch = NonNullable<DiscoveryOptions[typeof oidc.customFetch]>;
+
 const boundedOidcFetch: OidcCustomFetch = async (input, options) => {
   const target = new URL(input);
-  if (target.protocol !== "https:" || target.username || target.password) {
+  if (target.protocol !== "https:" || target.username || target.password || target.hash) {
     throw new Error("OIDC_ENDPOINT_MUST_USE_HTTPS");
   }
 
-  const body = options.body instanceof Uint8Array
-    ? Uint8Array.from(options.body).buffer
-    : options.body as BodyInit | null | undefined;
-  const response = await fetch(input, {
-    ...options,
-    body,
-    redirect: "error",
-    cache: "no-store",
-    signal: options.signal ?? AbortSignal.timeout(OIDC_HTTP_TIMEOUT_MS),
-  });
-  const declaredLength = Number(response.headers.get("content-length") ?? "0");
-  if (Number.isFinite(declaredLength) && declaredLength > MAX_OIDC_RESPONSE_BYTES) {
-    await response.body?.cancel();
-    throw new Error("OIDC_RESPONSE_TOO_LARGE");
-  }
-  if (!response.body) return response;
+  const hostname = target.hostname.replace(/^\[|\]$/g, "");
+  const addresses = await resolvePublicOidcHost(hostname);
+  if (addresses.length === 0) throw new Error("OIDC_ENDPOINT_DNS_INVALID");
 
-  const reader = response.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let total = 0;
-  try {
-    while (true) {
-      const part = await reader.read();
-      if (part.done) break;
-      total += part.value.byteLength;
-      if (total > MAX_OIDC_RESPONSE_BYTES) {
-        await reader.cancel();
-        throw new Error("OIDC_RESPONSE_TOO_LARGE");
+  const requestHeaders = new Headers(options.headers as HeadersInit);
+  requestHeaders.set("accept-encoding", "identity");
+
+  const body: unknown = options.body;
+  let requestBody: Buffer | string | undefined;
+  if (typeof body === "string") requestBody = body;
+  else if (body instanceof Uint8Array) requestBody = Buffer.from(body);
+  else if (body instanceof URLSearchParams) requestBody = body.toString();
+  else if (body !== undefined && body !== null) throw new Error("OIDC_REQUEST_BODY_UNSUPPORTED");
+
+  return new Promise<Response>((resolve, reject) => {
+    let settled = false;
+    const finishError = (error: Error) => {
+      if (settled) return;
+      settled = true;
+      reject(error);
+    };
+
+    const selected = addresses[0];
+    const headers = Object.fromEntries(requestHeaders.entries());
+    const request = httpsRequest(target, {
+      method: options.method || "GET",
+      headers,
+      family: selected.family,
+      lookup: (_host, _lookupOptions, callback) => {
+        callback(null, selected.address, selected.family);
+      },
+      ...(hostname.includes(":") ? {} : { servername: hostname }),
+      maxHeaderSize: 16 * 1024,
+    }, (response) => {
+      const status = response.statusCode ?? 502;
+      if (status >= 300 && status < 400) {
+        response.resume();
+        finishError(new Error("OIDC_REDIRECT_DISALLOWED"));
+        return;
       }
-      chunks.push(part.value);
-    }
-  } finally {
-    reader.releaseLock();
-  }
 
-  const bytes = new Uint8Array(total);
-  let offset = 0;
-  for (const chunk of chunks) {
-    bytes.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-  const headers = new Headers(response.headers);
-  headers.delete("content-length");
-  headers.delete("content-encoding");
-  return new Response(bytes, {
-    status: response.status,
-    statusText: response.statusText,
-    headers,
+      const declaredLength = Number(response.headers["content-length"] ?? "0");
+      if (Number.isFinite(declaredLength) && declaredLength > MAX_OIDC_RESPONSE_BYTES) {
+        response.destroy();
+        finishError(new Error("OIDC_RESPONSE_TOO_LARGE"));
+        return;
+      }
+
+      const chunks: Buffer[] = [];
+      let total = 0;
+      response.on("data", (chunk: Buffer | Uint8Array | string) => {
+        if (settled) return;
+        const bytes = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+        total += bytes.byteLength;
+        if (total > MAX_OIDC_RESPONSE_BYTES) {
+          response.destroy();
+          finishError(new Error("OIDC_RESPONSE_TOO_LARGE"));
+          return;
+        }
+        chunks.push(bytes);
+      });
+      response.on("error", (error) => finishError(error));
+      response.on("end", () => {
+        if (settled) return;
+        settled = true;
+        const responseHeaders = new Headers();
+        for (const [name, value] of Object.entries(response.headers)) {
+          if (value !== undefined && name !== "transfer-encoding") {
+            responseHeaders.set(name, Array.isArray(value) ? value.join(", ") : String(value));
+          }
+        }
+        const bytes = total > 0 ? Buffer.concat(chunks, total) : null;
+        resolve(new Response(bytes, { status, headers: responseHeaders }));
+      });
+    });
+
+    const signal = options.signal;
+    const onAbort = () => request.destroy(
+      signal?.reason instanceof Error ? signal.reason : new Error("OIDC_REQUEST_ABORTED"),
+    );
+    if (signal?.aborted) {
+      onAbort();
+      return;
+    }
+    signal?.addEventListener("abort", onAbort, { once: true });
+
+    request.on("error", (error) => finishError(error));
+    request.setTimeout(OIDC_HTTP_TIMEOUT_MS, () => {
+      request.destroy(new Error("OIDC_REQUEST_TIMEOUT"));
+    });
+
+    request.on("close", () => signal?.removeEventListener("abort", onAbort));
+    if (requestBody !== undefined) request.write(requestBody);
+    request.end();
   });
 };
 
