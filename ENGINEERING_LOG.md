@@ -1350,3 +1350,23 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - Fresh CI run #52693181299 passed lint, typecheck, unit tests and production build, but PostgreSQL integration failed at the subsequent custom-role membership update assertion. The invitation acceptance API returns an `OrganizationMembership` directly (ACTIVE status and top-level `membershipId`), not a wrapper containing `membership`.
 - Updated the remaining test references to use `customAccepted.membershipId`. The test separately asserts the returned membership's ACTIVE status and role IDs, and the persisted invitation's ACCEPTED status. No production code changed.
 - Correction commit: `e8c2252413f2c80a6bb400843fe2689e9317eeef`. Await a fresh full CI run before treating P63 as validated.
+
+
+### 2026-12-30 — P63 PostgreSQL integration: isolate second-tenant fixture
+
+**Failure evidence**
+- CI run [#52693858634](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52693858634) passed lint, typecheck, unit tests, and production build; the PostgreSQL integration job failed in `tests/postgres-organization-access.integration.test.cjs` at the second-organization creation assertion.
+- PostgreSQL reported SQLSTATE `23505`: duplicate key on `helixis_organizations_pkey`. The same test had already created `tenant-two` earlier for the organization-rejection lifecycle case, then reused `tenant-two` later for a separate cross-tenant isolation case.
+
+**Correction**
+- Changed only the later cross-tenant isolation fixture from `tenant-two` to `tenant-three`, including its activation, membership lookup, and isolation assertions. The earlier rejected-organization scenario remains on `tenant-two`.
+- No production repository code or migration was changed; the collision was caused by a duplicated test fixture identifier, not PostgreSQL instability.
+
+**Validation / status**
+- Committed test correction; a fresh full CI run is required and pending.
+- P63 remains open and unmerged until the full PostgreSQL and lint/typecheck/build jobs pass.
+- All data in this test remains synthetic. No live clinical endpoint or institutional connection is enabled.
+
+**Next**
+1. Inspect the fresh PostgreSQL integration result.
+2. If green, record P63 validation and proceed to P64 controlled platform-operator administration and institutional evidence-review workflow design.
