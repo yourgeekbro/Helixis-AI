@@ -48,6 +48,7 @@ test("PostgreSQL tenant authorization enforces RLS, granular roles, facility sco
     await admin.query(fs.readFileSync("db/migrations/0009_tenant_authorization.sql", "utf8"));
     await admin.query(fs.readFileSync("db/migrations/0010_organization_access_lifecycle.sql", "utf8"));
     await admin.query(fs.readFileSync("db/migrations/0011_facility_scope_administration.sql", "utf8"));
+    await admin.query(fs.readFileSync("db/migrations/0012_granular_role_administration.sql", "utf8"));
     await admin.query("CREATE ROLE " + role + " LOGIN PASSWORD '" + password +
       "' NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS");
     await admin.query("GRANT USAGE ON SCHEMA public TO " + role);
@@ -60,6 +61,8 @@ test("PostgreSQL tenant authorization enforces RLS, granular roles, facility sco
     await admin.query("GRANT UPDATE (status,updated_at) ON helixis_organization_memberships TO " + role);
     await admin.query("GRANT UPDATE (status,updated_at) ON helixis_organization_facilities TO " + role);
     await admin.query("GRANT DELETE ON helixis_membership_facilities TO " + role);
+    await admin.query("GRANT UPDATE (name,permissions,status) ON helixis_organization_roles TO " + role);
+    await admin.query("GRANT DELETE ON helixis_membership_roles TO " + role);
     await admin.query("GRANT UPDATE (status) ON helixis_organization_invitations TO " + role);
     await admin.query("GRANT SELECT,INSERT ON helixis_organization_access_events TO " + role);
     await admin.query("GRANT SELECT,INSERT ON helixis_web_sessions TO " + role);
@@ -127,10 +130,59 @@ test("PostgreSQL tenant authorization enforces RLS, granular roles, facility sco
     const acceptedAdmin = await acceptOrganizationInvitation({
       tenantId: "tenant-one", token: adminInvite.token, acceptedAt: new Date().toISOString(),
     }, organizationAdmin, repository);
+    const customRoleResult = await repository.createCustomRole({
+      tenantId: "tenant-one", actorMembershipId: ownerMembershipId, actorIssuer: owner.issuer, actorSubject: owner.subject,
+      roleId: "custom-encounter-reviewer", name: "Access auditor",
+      permissions: ["organization.audit.read"],
+    });
+    assert.equal(customRoleResult, "CREATED");
+    assert.equal(await repository.createCustomRole({
+      tenantId: "tenant-one", actorMembershipId: ownerMembershipId, actorIssuer: owner.issuer, actorSubject: owner.subject,
+      roleId: "custom-platform-admin", name: "Platform admin", permissions: ["platform.operations.manage"],
+    }), "ROLE_INPUT_INVALID");
     const adminAccess = await resolveOrganizationAccess(
       organizationAdmin, "tenant-one", "facility-one", repository, repository,
     );
     assert.equal(adminAccess.ok, true);
+    const customInvite = await createOrganizationInvitation({
+      invitationId: "invite-custom-role", email: "custom-reviewer@example.test",
+      roleIds: ["custom-encounter-reviewer"], facilityIds: ["facility-one"],
+      expiresAt: new Date(Date.now() + 15 * 60 * 1000).toISOString(),
+    }, ownerWithFacilities.context, repository, new Date().toISOString());
+    const customAccepted = await acceptOrganizationInvitation({
+      tenantId: "tenant-one", token: customInvite.token, acceptedAt: new Date().toISOString(),
+    }, {
+      issuer: "https://identity.example.test", subject: "custom-reviewer",
+      displayName: "Synthetic Custom Reviewer", email: "custom-reviewer@example.test", emailVerified: true,
+      authenticatedAt: new Date(Date.now() - 30000).toISOString(), expiresAt: expires,
+    }, repository);
+    assert.equal(customAccepted.status, "ACCEPTED");
+    assert.deepEqual(customAccepted.membership.roleIds, ["custom-encounter-reviewer"]);
+    assert.equal(await repository.retireCustomRole({
+      tenantId: "tenant-one", actorMembershipId: ownerMembershipId,
+      actorIssuer: owner.issuer, actorSubject: owner.subject, roleId: "custom-encounter-reviewer",
+    }), "ROLE_IN_USE");
+    assert.equal(await repository.updateCustomRole({
+      tenantId: "tenant-one", actorMembershipId: ownerMembershipId,
+      actorIssuer: owner.issuer, actorSubject: owner.subject,
+      roleId: "custom-encounter-reviewer", name: "Access auditor v2",
+      permissions: ["organization.audit.read"],
+    }), "UPDATED");
+
+    assert.equal(await repository.changeMembershipRoles({
+      tenantId: "tenant-one", actorMembershipId: ownerMembershipId,
+      actorIssuer: owner.issuer, actorSubject: owner.subject,
+      targetMembershipId: customAccepted.membership.membershipId, roleIds: ["auditor"],
+    }), "UPDATED");
+    const roleAuditEvents = await repository.listAccessEvents({ tenantId: "tenant-one", limit: 100 });
+    assert.ok(roleAuditEvents.some((event) => event.eventType === "ROLE_CREATED" && event.targetRoleId === "custom-encounter-reviewer"));
+    assert.ok(roleAuditEvents.some((event) => event.eventType === "MEMBERSHIP_ROLES_CHANGED" &&
+      event.targetMembershipId === customAccepted.membership.membershipId));
+    assert.equal(await repository.retireCustomRole({
+      tenantId: "tenant-one", actorMembershipId: ownerMembershipId,
+      actorIssuer: owner.issuer, actorSubject: owner.subject, roleId: "custom-encounter-reviewer",
+    }), "RETIRED");
+
     const inviteCreatedByAdmin = await createOrganizationInvitation({
       invitationId: "invite-created-by-admin", email: "new-clinician@example.test",
       roleIds: ["clinician"], facilityIds: ["facility-one"],

@@ -105,7 +105,7 @@ export async function resolveOrganizationApiContext(
 
 export function hasOrganizationPermission(
   context: OrganizationApiContext,
-  permission: "organization.members.manage" | "organization.facilities.manage" | "organization.audit.read",
+  permission: "organization.members.manage" | "organization.facilities.manage" | "organization.roles.manage" | "organization.audit.read",
 ): boolean {
   return context.access.permissions.has(permission);
 }

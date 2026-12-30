@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { FacilityRecord, OrganizationMembership, OrganizationRole, OrganizationRecord } from "../../domain/identity/identity-model";
-import { SYSTEM_ROLE_PERMISSIONS, validateRolePermissions } from "../../domain/identity/identity-model";
+import { SYSTEM_ROLE_PERMISSIONS, validateRolePermissions, type Permission } from "../../domain/identity/identity-model";
+import { canDelegatePermissions, validateCustomRoleInput } from "../../domain/identity/custom-role-policy";
 import type { OrganizationCreationRepository, FacilityRepository } from "../../domain/identity/organization-lifecycle";
 import type { OrganizationMembershipRepository, OrganizationRoleRepository } from "./organization-access";
 import type { OrganizationInvitation, InvitationRepository } from "./invitations";
@@ -241,12 +242,12 @@ export class PostgresOrganizationAccessRepository implements
         permissions: string[];
       }>(
         "SELECT role_id,status,system_managed,system_role,permissions FROM helixis_organization_roles " +
-        "WHERE tenant_id=$1 AND role_id=ANY($2::text[])",
+        "WHERE tenant_id=$1 AND role_id=ANY($2::text[]) FOR SHARE",
         [invitation.tenantId, invitation.roleIds],
       );
       if (!invitation.roleIds.length || roles.rows.length !== invitation.roleIds.length ||
-          roles.rows.some((role) => role.status !== "ACTIVE" || !role.system_managed ||
-            role.system_role === "ORGANIZATION_OWNER" || !validateRolePermissions(role.permissions))) {
+          roles.rows.some((role) => role.status !== "ACTIVE" || role.system_role === "ORGANIZATION_OWNER" || !validateRolePermissions(role.permissions) ||
+            (!role.system_managed && !canDelegatePermissions(actorPermissions, role.permissions)))) {
         return "ROLE_ASSIGNMENT_DENIED";
       }
       if (invitation.facilityIds.length) {
@@ -326,11 +327,11 @@ export class PostgresOrganizationAccessRepository implements
         const roles = await tx.query<{ role_id: string; status: string; system_managed: boolean; system_role: string | null }>(
           "SELECT r.role_id,r.status,r.system_managed,r.system_role FROM helixis_invitation_roles ir " +
           "JOIN helixis_organization_roles r ON r.tenant_id=ir.tenant_id AND r.role_id=ir.role_id " +
-          "WHERE ir.tenant_id=$1 AND ir.invitation_id=$2",
+          "WHERE ir.tenant_id=$1 AND ir.invitation_id=$2 FOR SHARE OF r",
           [input.tenantId, invitation.invitation_id],
         );
         if (!roles.rows.length || roles.rows.some((role) =>
-          role.status !== "ACTIVE" || !role.system_managed || role.system_role === "ORGANIZATION_OWNER")) {
+          role.status !== "ACTIVE" || role.system_role === "ORGANIZATION_OWNER")) {
           return { status: "IDENTITY_MISMATCH" };
         }
         const facilities = await tx.query<{ facility_id: string; status: string }>(
@@ -399,24 +400,26 @@ export class PostgresOrganizationAccessRepository implements
       tenantId: string;
       eventType: "INVITATION_CREATED" | "INVITATION_ACCEPTED" | "INVITATION_REVOKED" |
         "MEMBERSHIP_SUSPENDED" | "MEMBERSHIP_REVOKED" | "FACILITY_CREATED" |
-        "FACILITY_SUSPENDED" | "FACILITY_REACTIVATED" | "MEMBERSHIP_FACILITIES_CHANGED";
+        "FACILITY_SUSPENDED" | "FACILITY_REACTIVATED" | "MEMBERSHIP_FACILITIES_CHANGED" |
+        "ROLE_CREATED" | "ROLE_UPDATED" | "ROLE_RETIRED" | "MEMBERSHIP_ROLES_CHANGED";
       actorMembershipId: string;
       actorIssuer: string;
       actorSubject: string;
       targetMembershipId?: string;
       targetInvitationId?: string;
       targetFacilityId?: string;
+      targetRoleId?: string;
       eventData?: Record<string, unknown>;
     },
   ): Promise<void> {
     await tx.query(
       "INSERT INTO helixis_organization_access_events " +
       "(tenant_id,event_id,event_type,actor_membership_id,actor_issuer,actor_subject," +
-      "target_membership_id,target_invitation_id,target_facility_id,occurred_at,event_data) " +
-      "VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,clock_timestamp(),$10::jsonb)",
+      "target_membership_id,target_invitation_id,target_facility_id,target_role_id,occurred_at,event_data) " +
+      "VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,clock_timestamp(),$11::jsonb)",
       [input.tenantId, randomUUID(), input.eventType, input.actorMembershipId,
         input.actorIssuer, input.actorSubject, input.targetMembershipId ?? null,
-        input.targetInvitationId ?? null, input.targetFacilityId ?? null,
+        input.targetInvitationId ?? null, input.targetFacilityId ?? null, input.targetRoleId ?? null,
         JSON.stringify(input.eventData ?? {})],
     );
   }
@@ -723,6 +726,84 @@ export class PostgresOrganizationAccessRepository implements
     });
   }
 
+
+  async listOrganizationRoles(tenantId: string): Promise<OrganizationRole[]> {
+    return this.inTenant(tenantId, async (tx) => {
+      const result = await tx.query<RoleRow>("SELECT role_id,tenant_id,name,permissions,system_role,system_managed,status FROM helixis_organization_roles WHERE tenant_id=$1 ORDER BY system_managed DESC,name,role_id", [tenantId]);
+      return result.rows.map((row) => ({ roleId:row.role_id,tenantId:row.tenant_id,name:row.name,
+        permissions:strings(row.permissions) as Permission[],...(row.system_role?{systemRole:row.system_role}:{}),
+        systemManaged:row.system_managed,status:row.status }));
+    });
+  }
+  async createCustomRole(input:{tenantId:string;actorMembershipId:string;actorIssuer:string;actorSubject:string;roleId:string;name:string;permissions:Permission[]}):Promise<string>{
+    if(!/^[a-z][a-z0-9-]{2,63}$/.test(input.roleId)||!validateCustomRoleInput({name:input.name,permissions:input.permissions}))return "ROLE_INPUT_INVALID";
+    return this.inTenant(input.tenantId,async(tx)=>{
+      const org=await tx.query<{status:string}>("SELECT status FROM helixis_organizations WHERE tenant_id=$1",[input.tenantId]);
+      if(org.rows[0]?.status!=="ACTIVE")return "ORGANIZATION_INACTIVE";
+      const actor=await this.resolveLifecycleActor(tx,input);if(!actor)return "ACTOR_MEMBERSHIP_INACTIVE";
+      if(!actor.permissions.has("organization.roles.manage"))return "PERMISSION_DENIED";
+      if(!canDelegatePermissions(actor.permissions,input.permissions))return "DELEGATION_DENIED";
+      const inserted=await tx.query<{role_id:string}>("INSERT INTO helixis_organization_roles (tenant_id,role_id,name,permissions,system_role,system_managed,status) VALUES ($1,$2,$3,$4,NULL,FALSE,'ACTIVE') ON CONFLICT DO NOTHING RETURNING role_id",[input.tenantId,input.roleId,input.name.trim(),input.permissions]);
+      if(!inserted.rows[0])return "ROLE_ID_CONFLICT";
+      await this.appendAccessEvent(tx,{tenantId:input.tenantId,eventType:"ROLE_CREATED",actorMembershipId:input.actorMembershipId,actorIssuer:input.actorIssuer,actorSubject:input.actorSubject,targetRoleId:input.roleId,eventData:{name:input.name.trim(),permissions:input.permissions}});
+      return "CREATED";
+    });
+  }
+  async updateCustomRole(input:{tenantId:string;actorMembershipId:string;actorIssuer:string;actorSubject:string;roleId:string;name:string;permissions:Permission[]}):Promise<string>{
+    if(!validateCustomRoleInput({name:input.name,permissions:input.permissions}))return "ROLE_INPUT_INVALID";
+    return this.inTenant(input.tenantId,async(tx)=>{
+      const org=await tx.query<{status:string}>("SELECT status FROM helixis_organizations WHERE tenant_id=$1",[input.tenantId]);
+      if(org.rows[0]?.status!=="ACTIVE")return "ORGANIZATION_INACTIVE";
+      const actor=await this.resolveLifecycleActor(tx,input);if(!actor)return "ACTOR_MEMBERSHIP_INACTIVE";
+      if(!actor.permissions.has("organization.roles.manage"))return "PERMISSION_DENIED";
+      if(!canDelegatePermissions(actor.permissions,input.permissions))return "DELEGATION_DENIED";
+      const role=await tx.query<{system_managed:boolean;status:string}>("SELECT system_managed,status FROM helixis_organization_roles WHERE tenant_id=$1 AND role_id=$2 FOR UPDATE",[input.tenantId,input.roleId]);
+      if(!role.rows[0]||role.rows[0].status!=="ACTIVE")return "NOT_FOUND";
+      if(role.rows[0].system_managed)return "SYSTEM_ROLE_PROTECTED";
+      await tx.query("UPDATE helixis_organization_roles SET name=$3,permissions=$4 WHERE tenant_id=$1 AND role_id=$2",[input.tenantId,input.roleId,input.name.trim(),input.permissions]);
+      await this.appendAccessEvent(tx,{tenantId:input.tenantId,eventType:"ROLE_UPDATED",actorMembershipId:input.actorMembershipId,actorIssuer:input.actorIssuer,actorSubject:input.actorSubject,targetRoleId:input.roleId,eventData:{name:input.name.trim(),permissions:input.permissions}});
+      return "UPDATED";
+    });
+  }
+  async retireCustomRole(input:{tenantId:string;actorMembershipId:string;actorIssuer:string;actorSubject:string;roleId:string}):Promise<string>{
+    return this.inTenant(input.tenantId,async(tx)=>{
+      const org=await tx.query<{status:string}>("SELECT status FROM helixis_organizations WHERE tenant_id=$1",[input.tenantId]);
+      if(org.rows[0]?.status!=="ACTIVE")return "ORGANIZATION_INACTIVE";
+      const actor=await this.resolveLifecycleActor(tx,input);if(!actor)return "ACTOR_MEMBERSHIP_INACTIVE";
+      if(!actor.permissions.has("organization.roles.manage"))return "PERMISSION_DENIED";
+      const role=await tx.query<{system_managed:boolean;status:string}>("SELECT system_managed,status FROM helixis_organization_roles WHERE tenant_id=$1 AND role_id=$2 FOR UPDATE",[input.tenantId,input.roleId]);
+      if(!role.rows[0]||role.rows[0].status!=="ACTIVE")return "NOT_FOUND";
+      if(role.rows[0].system_managed)return "SYSTEM_ROLE_PROTECTED";
+      const used=await tx.query<{used:boolean}>("SELECT EXISTS(SELECT 1 FROM helixis_membership_roles mr JOIN helixis_organization_memberships m ON m.tenant_id=mr.tenant_id AND m.membership_id=mr.membership_id WHERE mr.tenant_id=$1 AND mr.role_id=$2 AND m.status='ACTIVE') OR EXISTS(SELECT 1 FROM helixis_invitation_roles ir JOIN helixis_organization_invitations i ON i.tenant_id=ir.tenant_id AND i.invitation_id=ir.invitation_id WHERE ir.tenant_id=$1 AND ir.role_id=$2 AND i.status='PENDING') AS used",[input.tenantId,input.roleId]);
+      if(used.rows[0]?.used)return "ROLE_IN_USE";
+      await tx.query("UPDATE helixis_organization_roles SET status='RETIRED' WHERE tenant_id=$1 AND role_id=$2",[input.tenantId,input.roleId]);
+      await this.appendAccessEvent(tx,{tenantId:input.tenantId,eventType:"ROLE_RETIRED",actorMembershipId:input.actorMembershipId,actorIssuer:input.actorIssuer,actorSubject:input.actorSubject,targetRoleId:input.roleId});
+      return "RETIRED";
+    });
+  }
+  async changeMembershipRoles(input:{tenantId:string;actorMembershipId:string;actorIssuer:string;actorSubject:string;targetMembershipId:string;roleIds:string[]}):Promise<string>{
+    if(!Array.isArray(input.roleIds)||input.roleIds.length<1||input.roleIds.length>20||input.roleIds.some(id=>typeof id!=="string"||!/^[a-z][a-z0-9-]{2,63}$/.test(id))||new Set(input.roleIds).size!==input.roleIds.length)return "ROLE_ASSIGNMENT_DENIED";
+    return this.inTenant(input.tenantId,async(tx)=>{
+      const org=await tx.query<{status:string;owner_issuer:string;owner_subject:string}>("SELECT status,owner_issuer,owner_subject FROM helixis_organizations WHERE tenant_id=$1",[input.tenantId]);
+      const owner=org.rows[0];if(!owner||owner.status!=="ACTIVE")return "ORGANIZATION_INACTIVE";
+      const actor=await this.resolveLifecycleActor(tx,input);if(!actor)return "ACTOR_MEMBERSHIP_INACTIVE";
+      if(!actor.permissions.has("organization.roles.manage")||!actor.permissions.has("organization.members.manage"))return "PERMISSION_DENIED";
+      if(input.targetMembershipId===input.actorMembershipId)return "SELF_CHANGE_DENIED";
+      const target=await tx.query<{issuer:string;subject:string;status:string;is_owner:boolean}>("SELECT m.issuer,m.subject,m.status,((m.issuer=$3 AND m.subject=$4) OR EXISTS(SELECT 1 FROM helixis_membership_roles mr JOIN helixis_organization_roles r ON r.tenant_id=mr.tenant_id AND r.role_id=mr.role_id WHERE mr.tenant_id=m.tenant_id AND mr.membership_id=m.membership_id AND r.system_role='ORGANIZATION_OWNER')) AS is_owner FROM helixis_organization_memberships m WHERE m.tenant_id=$1 AND m.membership_id=$2 FOR UPDATE OF m",[input.tenantId,input.targetMembershipId,owner.owner_issuer,owner.owner_subject]);
+      if(!target.rows[0])return "NOT_FOUND";if(target.rows[0].status!=="ACTIVE")return "NOT_FOUND";if(target.rows[0].is_owner)return "OWNER_CHANGE_DENIED";
+      const roles=await tx.query<{role_id:string;status:string;system_role:string|null;system_managed:boolean;permissions:string[]}>("SELECT role_id,status,system_role,system_managed,permissions FROM helixis_organization_roles WHERE tenant_id=$1 AND role_id=ANY($2::text[]) FOR SHARE",[input.tenantId,input.roleIds]);
+      if(roles.rows.length!==input.roleIds.length||roles.rows.some(r=>r.status!=="ACTIVE"||r.system_role==="ORGANIZATION_OWNER"||!validateRolePermissions(r.permissions)||(!r.system_managed&&!canDelegatePermissions(actor.permissions,r.permissions))))return "DELEGATION_DENIED";
+      const current=await tx.query<{role_id:string}>("SELECT role_id FROM helixis_membership_roles WHERE tenant_id=$1 AND membership_id=$2 ORDER BY role_id",[input.tenantId,input.targetMembershipId]);
+      const before=current.rows.map(x=>x.role_id).sort(),after=[...input.roleIds].sort();
+      if(before.length===after.length&&before.every((id,i)=>id===after[i]))return "NO_CHANGE";
+      await tx.query("DELETE FROM helixis_membership_roles WHERE tenant_id=$1 AND membership_id=$2",[input.tenantId,input.targetMembershipId]);
+      await tx.query("INSERT INTO helixis_membership_roles (tenant_id,membership_id,role_id) SELECT $1,$2,requested.role_id FROM unnest($3::text[]) AS requested(role_id)",[input.tenantId,input.targetMembershipId,input.roleIds]);
+      await tx.query("UPDATE helixis_organization_memberships SET updated_at=clock_timestamp() WHERE tenant_id=$1 AND membership_id=$2",[input.tenantId,input.targetMembershipId]);
+      await this.appendAccessEvent(tx,{tenantId:input.tenantId,eventType:"MEMBERSHIP_ROLES_CHANGED",actorMembershipId:input.actorMembershipId,actorIssuer:input.actorIssuer,actorSubject:input.actorSubject,targetMembershipId:input.targetMembershipId,eventData:{previousRoleIds:before,nextRoleIds:after}});
+      return "UPDATED";
+    });
+  }
+
   async listMemberships(input: {
     tenantId: string; limit?: number; before?: { createdAt: string; membershipId: string };
   }): Promise<Array<{
@@ -847,7 +928,7 @@ export class PostgresOrganizationAccessRepository implements
   }): Promise<Array<{
     eventId: string; eventType: string; actorIssuer: string; actorSubject: string;
     targetMembershipId: string | null; targetInvitationId: string | null;
-    targetFacilityId: string | null; eventData: Record<string, unknown>; occurredAt: string;
+    targetFacilityId: string | null; targetRoleId: string | null; eventData: Record<string, unknown>; occurredAt: string;
   }>> {
     const limit = input.limit ?? 50;
     if (!Number.isInteger(limit) || limit < 1 || limit > 100) throw new Error("ACCESS_EVENT_LIMIT_INVALID");
@@ -860,9 +941,9 @@ export class PostgresOrganizationAccessRepository implements
         ? await tx.query<{
           event_id: string; event_type: string; actor_issuer: string; actor_subject: string;
           target_membership_id: string | null; target_invitation_id: string | null;
-          target_facility_id: string | null; event_data: Record<string, unknown>; occurred_at: string | Date;
+          target_facility_id: string | null; target_role_id: string | null; event_data: Record<string, unknown>; occurred_at: string | Date;
         }>(
-          "SELECT event_id,event_type,actor_issuer,actor_subject,target_membership_id,target_invitation_id,target_facility_id,event_data,occurred_at " +
+          "SELECT event_id,event_type,actor_issuer,actor_subject,target_membership_id,target_invitation_id,target_facility_id,target_role_id,event_data,occurred_at " +
           "FROM helixis_organization_access_events WHERE tenant_id=$1 " +
           "AND (occurred_at,event_id) < ($2::timestamptz,$3::uuid) " +
           "ORDER BY occurred_at DESC,event_id DESC LIMIT $4",
@@ -871,7 +952,7 @@ export class PostgresOrganizationAccessRepository implements
         : await tx.query<{
           event_id: string; event_type: string; actor_issuer: string; actor_subject: string;
           target_membership_id: string | null; target_invitation_id: string | null;
-          target_facility_id: string | null; event_data: Record<string, unknown>; occurred_at: string | Date;
+          target_facility_id: string | null; target_role_id: string | null; event_data: Record<string, unknown>; occurred_at: string | Date;
         }>(
           "SELECT event_id,event_type,actor_issuer,actor_subject,target_membership_id,target_invitation_id,target_facility_id,event_data,occurred_at " +
           "FROM helixis_organization_access_events WHERE tenant_id=$1 " +
@@ -882,7 +963,7 @@ export class PostgresOrganizationAccessRepository implements
         eventId: row.event_id, eventType: row.event_type,
         actorIssuer: row.actor_issuer, actorSubject: row.actor_subject,
         targetMembershipId: row.target_membership_id,
-        targetInvitationId: row.target_invitation_id, targetFacilityId: row.target_facility_id,
+        targetInvitationId: row.target_invitation_id, targetFacilityId: row.target_facility_id, targetRoleId: row.target_role_id,
         eventData: row.event_data ?? {}, occurredAt: toIso(row.occurred_at),
       }));
     });
