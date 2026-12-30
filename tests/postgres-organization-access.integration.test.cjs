@@ -18,7 +18,7 @@ test("PostgreSQL tenant authorization enforces RLS, granular roles, facility sco
   const password = randomBytes(24).toString("hex");
   let appPool;
   const tables = [
-    "helixis_platform_operator_change_approvals", "helixis_platform_operator_change_requests", "helixis_platform_organization_evidence_events", "helixis_platform_organization_evidence", "helixis_platform_organization_review_events", "helixis_platform_organization_review_queue", "helixis_platform_operators", "helixis_organization_ownership_transfers", "helixis_organization_access_events", "helixis_invitation_facilities", "helixis_invitation_roles",
+    "helixis_platform_operator_change_events", "helixis_platform_operator_change_approvals", "helixis_platform_operator_change_requests", "helixis_platform_organization_evidence_events", "helixis_platform_organization_evidence", "helixis_platform_organization_review_events", "helixis_platform_organization_review_queue", "helixis_platform_operators", "helixis_organization_ownership_transfers", "helixis_organization_access_events", "helixis_invitation_facilities", "helixis_invitation_roles",
     "helixis_organization_invitations", "helixis_membership_facilities",
     "helixis_membership_roles", "helixis_organization_memberships",
     "helixis_organization_roles", "helixis_organization_facilities", "helixis_organizations",
@@ -51,6 +51,7 @@ test("PostgreSQL tenant authorization enforces RLS, granular roles, facility sco
     await admin.query(fs.readFileSync("db/migrations/0012_granular_role_administration.sql", "utf8"));
     await admin.query(fs.readFileSync("db/migrations/0013_organization_onboarding_ownership.sql", "utf8"));
     await admin.query(fs.readFileSync("db/migrations/0014_platform_operator_governance_evidence.sql", "utf8"));
+    await admin.query(fs.readFileSync("db/migrations/0015_platform_operator_workflow_controls.sql", "utf8"));
     await admin.query("CREATE ROLE " + role + " LOGIN PASSWORD '" + password +
       "' NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS");
     await admin.query("GRANT USAGE ON SCHEMA public TO " + role);
@@ -155,6 +156,42 @@ test("PostgreSQL tenant authorization enforces RLS, granular roles, facility sco
       "UPDATE helixis_platform_operator_change_requests SET status='APPROVED',resolved_at=clock_timestamp() WHERE request_id=$1",
       ["00000000-0000-4000-8000-000000000016"],
     );
+    const governanceEvents = await admin.query(
+      "SELECT event_type,actor_subject FROM helixis_platform_operator_change_events WHERE request_id=$1 ORDER BY occurred_at,event_id",
+      ["00000000-0000-4000-8000-000000000016"],
+    );
+    assert.deepEqual(governanceEvents.rows.map((row) => row.event_type),
+      ["REQUESTED", "APPROVAL_RECORDED", "APPROVAL_RECORDED"]);
+    assert.deepEqual(governanceEvents.rows.slice(1).map((row) => row.actor_subject).sort(),
+      ["independent-reviewer", "independent-reviewer-2"]);
+    await assert.rejects(() => admin.query(
+      "UPDATE helixis_platform_operator_change_approvals SET rationale='tampered' WHERE request_id=$1",
+      ["00000000-0000-4000-8000-000000000016"],
+    ), /immutable/i);
+    await assert.rejects(() => admin.query(
+      "UPDATE helixis_platform_operator_change_requests SET target_subject='replacement' WHERE request_id=$1",
+      ["00000000-0000-4000-8000-000000000016"],
+    ), /details are immutable/i);
+    await assert.rejects(() => admin.query(
+      "UPDATE helixis_platform_operator_change_requests SET status='REJECTED',resolved_at=clock_timestamp() WHERE request_id=$1",
+      ["00000000-0000-4000-8000-000000000016"],
+    ), /Invalid platform operator change request transition/i);
+    await assert.rejects(() => admin.query(
+      "UPDATE helixis_platform_operator_change_events SET rationale='tampered' WHERE request_id=$1",
+      ["00000000-0000-4000-8000-000000000016"],
+    ), /immutable/i);
+    await assert.rejects(() => admin.query(
+      "INSERT INTO helixis_platform_operator_change_approvals(request_id,reviewer_issuer,reviewer_subject,decision,rationale) VALUES ($1,$2,$3,'APPROVE','Late approval')",
+      ["00000000-0000-4000-8000-000000000016", owner.issuer, "independent-reviewer"],
+    ), /not pending/i);
+    await admin.query(
+      "INSERT INTO helixis_platform_operator_change_requests(request_id,action,target_issuer,target_subject,requested_by_issuer,requested_by_subject,rationale,expires_at) VALUES ($1,'ENROLL','https://identity.example.test','expired-operator',$2,$3,'Expired synthetic request',clock_timestamp()-INTERVAL '1 second')",
+      ["00000000-0000-4000-8000-000000000017", owner.issuer, owner.subject],
+    );
+    await assert.rejects(() => admin.query(
+      "INSERT INTO helixis_platform_operator_change_approvals(request_id,reviewer_issuer,reviewer_subject,decision,rationale) VALUES ($1,$2,$3,'APPROVE','Expired request approval')",
+      ["00000000-0000-4000-8000-000000000017", owner.issuer, "independent-reviewer"],
+    ), /has expired/i);
 
     const pending = await repository.findMembership({
       issuer: owner.issuer, subject: owner.subject, tenantId: "tenant-one",
