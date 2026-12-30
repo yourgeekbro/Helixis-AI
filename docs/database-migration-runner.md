@@ -95,7 +95,7 @@ Without both confirmations, or when the server reports it is in recovery, the
 runner refuses to apply SQL. The target string must be copied from the actual
 plan output; do not guess it. The selected superuser identity must be explicitly provisioned and approved
 for database change execution. Do not reuse the web/auth/integration runtime
-identity. Status and plan are read-only commands and do
+identity. Status, plan and verify are read-only commands and do
 not require apply confirmation.
 
 The connection URL must belong to a separately approved migration identity
@@ -111,8 +111,10 @@ explicitly selected database. Verification checks that the ledger is a
 complete checksum-valid manifest prefix with no pending migrations; required
 OIDC, tenant, governance and source-import relations/columns exist; the
 P73/P74/P77 lifecycle and receipt triggers are enabled; platform executor
-roles retain the approved non-login, non-superuser, non-BYPASSRLS profile;
-the P77 trigger still checks authorization artifact and lifecycle binding;
+roles retain the approved non-login, non-superuser, non-BYPASSRLS profile
+with no schema/database CREATE rights or memberships; the OIDC row-format
+constraint is validated; the P77 trigger still checks authorization artifact
+and lifecycle binding;
 and the P73 production activation/resumption database block remains present.
 The verification command is read-only and reports a failed invariant instead
 of attempting to repair or modify it.
