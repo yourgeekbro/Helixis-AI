@@ -57,3 +57,24 @@ Migration `0016_platform_operator_dba_provisioning.sql` adds a single audited ap
 **DBA enablement (not executed by this migration):** after institutional approval, grant only `EXECUTE` on `public.helixis_apply_approved_platform_operator_change(uuid,text)` to the institution's dedicated DBA group. Do not grant this function to the web/auth runtime. The executor role's table privileges are internal to the security-definer function; do not grant membership in the executor role to login roles.
 
 The PostgreSQL integration suite exercises ENROLL, SUSPEND, REACTIVATE, replay rejection, duplicate enrollment rejection, immutable provisioning events and the absence of application-runtime privileges. All identities and targets are synthetic. Migration 0016 is CI-only until reviewed and deployed by an authorized institutional DBA. It does not enable clinical access, EHR/HIS integration, patient data, chart writes or autonomous clinical decisions.
+
+
+## P66 — operator recertification and independent emergency recovery
+
+Migration `0017_platform_operator_recertification_recovery.sql` adds two separate control paths.
+
+### Periodic recertification
+- DBA-created recertification cycles and assignments identify the operators due for review.
+- Each assigned operator must submit their own attestation, an opaque evidence reference and SHA-256 digest.
+- A different currently active platform operator must independently confirm or reject the attestation with a rationale. Assignment identity and submitted evidence are immutable; recertification events are append-only.
+- The status view derives `OVERDUE` from the due date without silently changing operator access. Overdue is a governance signal, not automatic suspension or proof that access is no longer authorized.
+
+### Emergency recovery
+- A separate institutional recovery-custodian allowlist is provisioned and suspended out of band by the institution's DBA. It is independent of the platform-operator allowlist, so recovery can proceed when all platform operators are unavailable.
+- Recovery requests are restricted to ENROLL or REACTIVATE, expire after 24 hours by default, and require a non-sensitive institutional evidence reference and SHA-256 digest. Two distinct active recovery custodians must approve; the requester cannot approve their own request.
+- A dedicated `NOLOGIN` recovery executor applies only an APPROVED, unexpired request, revalidates both custodians, serializes allowlist changes with the P65 advisory lock, and records immutable provisioning evidence with database session identity and DBA change reference.
+- The migration does not grant application access to recovery tables or the executor. An institution must separately designate custodians and explicitly grant function execution to its approved DBA group after review.
+
+The PostgreSQL integration suite tests self-attestation, independent review, overdue status without automatic suspension, immutable recertification history, requester/reviewer separation, two-custodian quorum, recovery with zero active platform operators, replay rejection, immutable provisioning evidence and application-runtime privilege denial.
+
+Evidence is metadata only; evidence bytes remain in an institution-approved external store. This is CI-only governance code, not a deployed emergency service. No automatic operator suspension, clinical access, live endpoint, patient data, EHR/HIS integration, chart write or autonomous clinical decision capability is enabled.
