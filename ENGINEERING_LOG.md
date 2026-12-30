@@ -1387,3 +1387,22 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - CI run #52696254963 passed lint, typecheck and build but failed PostgreSQL integration because the REQUESTED audit event had been placed in a trigger function attached only to UPDATE/DELETE.
 - Added a dedicated AFTER INSERT trigger and function to append the request-submission event after the request row exists. Approval event handling remains unchanged.
 - Fix commit: d7247b5. Fresh CI is required; P64 remains incomplete until both jobs pass.
+
+
+### 2026-12-30 — P64 PostgreSQL migration delimiter correction
+
+**Validation failure and root cause**
+- CI run [#52696876119](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52696876119) completed: lint/typecheck/build passed; PostgreSQL repository integration failed while applying migration 0015.
+- PostgreSQL reported a syntax error at the submission-trigger function because its PL/pgSQL body used a single-dollar delimiter (`AS $` / `$;`) rather than the paired dollar-quote delimiter (`AS $$` / `$$;`). The P64 test cases did not execute past migration setup.
+
+**Correction**
+- Corrected both delimiters in `db/migrations/0015_platform_operator_workflow_controls.sql`.
+- Commit: `a61993cf0a9996bf2f9c2d660a218707c880ae84`.
+
+**Validation status and limitations**
+- The SQL correction is committed; a fresh CI run is required. P64 remains unvalidated until the PostgreSQL integration job and lint/typecheck/build job both pass.
+- No operator allowlist mutation, runtime grants, clinical endpoint, patient data access, or production deployment is introduced.
+
+**Next**
+1. Verify the fresh CI run and inspect any further PostgreSQL failures before marking P64 validated.
+2. Keep PR #68 open and unmerged unless the user explicitly authorizes merging.
