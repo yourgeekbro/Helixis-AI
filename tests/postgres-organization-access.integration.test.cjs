@@ -169,6 +169,18 @@ test("PostgreSQL tenant authorization enforces RLS, granular roles, facility sco
     const tokenDigest = createHash("sha256").update(invitation.token, "utf8").digest("hex");
     assert.equal(storedInvitation.rows[0].token_digest, tokenDigest);
     assert.notEqual(storedInvitation.rows[0].token_digest, invitation.token);
+    const listedInvitations = await repository.listInvitations({ tenantId: "tenant-one", limit: 20 });
+    const listedPendingInvitation = listedInvitations.find((item) => item.invitationId === "invite-clinician-1");
+    assert.ok(listedPendingInvitation);
+    assert.equal(listedPendingInvitation.status, "PENDING");
+    assert.deepEqual(listedPendingInvitation.roleIds, ["clinician"]);
+    assert.deepEqual(listedPendingInvitation.facilityIds, ["facility-one"]);
+    assert.equal(listedPendingInvitation.normalizedEmail, "clinician@example.test");
+    assert.equal("tokenDigest" in listedPendingInvitation, false);
+    const overview = await repository.getOrganizationOverview("tenant-one");
+    assert.equal(overview.name, "Synthetic Hospital");
+    assert.equal(overview.status, "ACTIVE");
+    assert.deepEqual(overview.facilities.map((facility) => facility.facilityId).sort(), ["facility-one", "facility-two"]);
 
     const wrongEmail = {
       issuer: "https://identity.example.test", subject: "clinician-1",
@@ -287,6 +299,10 @@ test("PostgreSQL tenant authorization enforces RLS, granular roles, facility sco
       tenantId: "tenant-one", actorMembershipId: ownerMembershipId,
       actorIssuer: owner.issuer, actorSubject: owner.subject, invitationId: revokeInvite.invitation.invitationId,
     }), "ALREADY_USED");
+    const revokedInvitation = (await repository.listInvitations({
+      tenantId: "tenant-one", limit: 20,
+    })).find((item) => item.invitationId === "invite-revoke-1");
+    assert.equal(revokedInvitation.status, "REVOKED");
     await assert.rejects(
       () => acceptOrganizationInvitation({
         tenantId: "tenant-one", token: revokeInvite.token, acceptedAt: new Date().toISOString(),
@@ -371,7 +387,9 @@ test("PostgreSQL tenant authorization enforces RLS, granular roles, facility sco
     );
     assert.ok(revokedIntegratorSession.rows[0].revoked_at);
     const listedMembers = await repository.listMemberships({ tenantId: "tenant-one", limit: 100 });
-    assert.ok(listedMembers.some((member) => member.membershipId === ownerMembershipId && member.status === "ACTIVE"));
+    assert.ok(listedMembers.some((member) =>
+      member.membershipId === ownerMembershipId && member.status === "ACTIVE" && member.isOwner === true));
+    assert.equal(listedMembers.find((member) => member.membershipId === accepted.membershipId).isOwner, false);
     assert.ok(listedMembers.some((member) => member.membershipId === accepted.membershipId && member.status === "SUSPENDED"));
     assert.ok(listedMembers.some((member) => member.membershipId === integrationOk.access.membership.membershipId && member.status === "REVOKED"));
 

@@ -82,3 +82,15 @@ Until these gates pass, the account screens are intentionally non-submitting and
 - Membership offboarding denies self-change and owner changes, atomically revokes the person's sessions, and automatically revokes their pending invitations.
 - Added an append-only, tenant-RLS access event table for invitation and membership lifecycle events. The event stream is database append-only, not a cryptographically signed ledger.
 - Migration 0010 and its column-level runtime grants are CI-tested only, not applied to a deployed database. Invitation email delivery and administrator UI remain unimplemented.
+
+
+## P58 — Organization Administrator Console
+
+- Replaced the organization workspace placeholder with a server-authorized access console at /organizations/{tenantId}.
+- Page rendering resolves the current person, organization membership, active organization and role permissions before returning administrative content.
+- Member and invitation views require organization.members.manage; invitation creation additionally requires organization.roles.manage; access history requires organization.audit.read.
+- Facility options are restricted on the server to active facilities in the current member's facility grant.
+- The interface identifies the current member and organization owner and does not offer self-removal or owner-removal controls; P57 remains the independent enforcement layer.
+- Added bounded invitation listing without exposing token digests, organization/facility summary retrieval and owner identification in member-list results.
+- Invitation bearer tokens are displayed only after creation and are not re-fetched or persisted after page navigation. Email delivery and recipient-facing invitation acceptance UX remain unconfigured.
+- The console is limited to organization control-plane metadata; it does not expose patient or clinical data.
