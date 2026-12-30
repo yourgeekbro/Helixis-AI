@@ -1776,4 +1776,4 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - No patient data, EHR/HIS integration, clinical route, chart write or autonomous clinical decision is enabled. Existing P73 production activation/resumption block remains unchanged.
 
 **Validation**
-- Pending P76 PR CI on final head. Acceptance requires PostgreSQL repository integration and lint/typecheck/unit tests/production build to pass.
+- CI run 52751943916 (attempt 1) passed PostgreSQL repository integration and lint/typecheck/unit tests/production build on implementation head `b5ebfe4690e05b3a87c60c52a016c4b5bd07919a`. The engineering-log-only final head is rechecked separately.
