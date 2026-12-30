@@ -30,7 +30,7 @@ Suspending a facility does not revoke the person's entire Helixis session or unr
 | PATCH | `/api/organizations/{tenantId}/facilities/{facilityId}` | `organization.facilities.manage` | Suspends or reactivates a facility within actor scope. |
 | PATCH | `/api/organizations/{tenantId}/memberships/{membershipId}/facilities` | `organization.members.manage` + `organization.facilities.manage` | Applies bounded `grantFacilityIds` and `revokeFacilityIds` deltas. |
 
-Mutations require the configured canonical Origin, deny cross-site fetches, require JSON, enforce request-size and input bounds and return `Cache-Control: no-store`. Browser-supplied actor identity, role claims, permission claims or facility grants are never authoritative.
+Mutations require the configured canonical Origin, deny cross-site fetches, require JSON, enforce request-size and input bounds and return `Cache-Control: no-store`. Browser-supplied actor identity, role claims, permission claims or facility grants are never authoritative. Membership and invitation list responses also filter facility IDs to the requesting administrator's own facility grants. The repository continues to preserve any target grants outside that scope when applying deltas.
 
 ## Audit and database controls
 
