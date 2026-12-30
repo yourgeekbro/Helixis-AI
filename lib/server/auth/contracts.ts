@@ -1,9 +1,7 @@
 /**
- * Provider-neutral contracts for a future server authentication adapter.
- *
- * Only an adapter that has validated the token/session cryptographically may
- * construct VerifiedIdentity. Never deserialize this shape directly from a
- * request body, query string, or unsigned cookie.
+ * A VerifiedIdentity may only be constructed by a server-side adapter after
+ * cryptographic identity-token/session validation. Never accept it from a
+ * request body, query string, browser storage or an unsigned cookie.
  */
 export interface VerifiedIdentity {
   issuer: string;
@@ -12,14 +10,16 @@ export interface VerifiedIdentity {
   authenticatedAt: string;
   expiresAt: string;
   assuranceLevel?: string;
+  email?: string;
+  emailVerified?: boolean;
+  mfaAuthenticatedAt?: string;
+  mfaMethod?: "TOTP" | "WEBAUTHN" | "PASSKEY";
 }
 
 export type ClinicalCapability =
   | "clinical:medication-review:read"
   | "clinical:medication-review:write";
-
 export type MembershipStatus = "ACTIVE" | "SUSPENDED" | "REVOKED";
-
 export interface TenantMembership {
   membershipId: string;
   issuer: string;
@@ -30,20 +30,9 @@ export interface TenantMembership {
   displayName: string;
   capabilities: ClinicalCapability[];
 }
-
-/**
- * Implementations must query an authoritative server-side membership store.
- * requestedTenantId is only an untrusted tenant selector; it is not proof of
- * membership and must be checked against the verified issuer + subject.
- */
 export interface TenantMembershipRepository {
-  findMembership(input: {
-    issuer: string;
-    subject: string;
-    requestedTenantId: string;
-  }): Promise<TenantMembership | null>;
+  findMembership(input: { issuer: string; subject: string; requestedTenantId: string }): Promise<TenantMembership | null>;
 }
-
 export interface TenantAccessContext {
   readonly principal: VerifiedIdentity;
   readonly membership: TenantMembership;
@@ -53,19 +42,7 @@ export interface TenantAccessContext {
   readonly role: string;
   readonly capabilities: ReadonlySet<ClinicalCapability>;
 }
-
 export type TenantAccessResult =
   | { ok: true; context: TenantAccessContext }
-  | {
-      ok: false;
-      reason:
-        | "TENANT_REQUIRED"
-        | "MEMBERSHIP_NOT_FOUND"
-        | "MEMBERSHIP_INACTIVE"
-        | "MEMBERSHIP_SCOPE_MISMATCH"
-        | "IDENTITY_INVALID";
-    };
-
-export type CapabilityResult =
-  | { ok: true; context: TenantAccessContext }
-  | { ok: false; reason: "CAPABILITY_DENIED" };
+  | { ok: false; reason: "TENANT_REQUIRED" | "MEMBERSHIP_NOT_FOUND" | "MEMBERSHIP_INACTIVE" | "MEMBERSHIP_SCOPE_MISMATCH" | "IDENTITY_INVALID" };
+export type CapabilityResult = { ok: true; context: TenantAccessContext } | { ok: false; reason: "CAPABILITY_DENIED" };
