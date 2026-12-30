@@ -1380,3 +1380,10 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - Expanded PostgreSQL integration coverage for event attribution/order, immutable request and approval data, invalid state transitions, post-resolution approval denial and expired-request denial.
 - Updated the governance documentation. No application grants, operator allowlist writes, self-service provisioning, institutional evidence upload, clinical endpoint or patient-data capability were introduced.
 - Validation is pending fresh CI on the P64 branch. P64 is not complete until PostgreSQL integration and lint/typecheck/build both pass.
+
+
+### P64 PostgreSQL CI correction — 2026-12-30
+
+- CI run #52696254963 passed lint, typecheck and build but failed PostgreSQL integration because the REQUESTED audit event had been placed in a trigger function attached only to UPDATE/DELETE.
+- Added a dedicated AFTER INSERT trigger and function to append the request-submission event after the request row exists. Approval event handling remains unchanged.
+- Fix commit: d7247b5. Fresh CI is required; P64 remains incomplete until both jobs pass.
