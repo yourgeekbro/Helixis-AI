@@ -14,7 +14,10 @@ SET search_path = public, pg_temp
 AS $$
 DECLARE
   registration RECORD;
-  authorization RECORD;
+  authorization_artifact_digest TEXT;
+  authorization_effective_at TIMESTAMPTZ;
+  authorization_expires_at TIMESTAMPTZ;
+  authorization_status TEXT;
 BEGIN
   -- Match the P73 lifecycle-event trigger's exact registration lock key so a
   -- suspend/revoke/retire transition cannot race this receipt's state check.
@@ -58,7 +61,8 @@ BEGIN
 
   SELECT a.artifact_digest, a.effective_at, a.expires_at,
          latest.to_status AS authorization_status
-    INTO authorization
+    INTO authorization_artifact_digest, authorization_effective_at,
+         authorization_expires_at, authorization_status
     FROM public.helixis_institution_connection_authorizations a
     JOIN LATERAL (
       SELECT e.to_status
@@ -72,15 +76,19 @@ BEGIN
      AND a.registration_id = NEW.integration_registration_id
      AND a.authorization_id = NEW.connection_authorization_id;
 
-  IF NOT FOUND
-     OR authorization.authorization_status <> 'AUTHORIZED'
-     OR authorization.effective_at > NEW.received_at
-     OR authorization.expires_at <= NEW.received_at THEN
+  IF NOT FOUND THEN
     RAISE EXCEPTION 'source receipt requires a current authorized institutional connection'
       USING ERRCODE = 'P0001';
   END IF;
 
-  IF authorization.artifact_digest IS DISTINCT FROM NEW.artifact_digest THEN
+  IF authorization_status <> 'AUTHORIZED'
+     OR authorization_effective_at > NEW.received_at
+     OR authorization_expires_at <= NEW.received_at THEN
+    RAISE EXCEPTION 'source receipt requires a current authorized institutional connection'
+      USING ERRCODE = 'P0001';
+  END IF;
+
+  IF authorization_artifact_digest IS DISTINCT FROM NEW.artifact_digest THEN
     RAISE EXCEPTION 'source receipt artifact digest does not match institutional authorization'
       USING ERRCODE = 'P0001';
   END IF;
