@@ -1727,4 +1727,4 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - P73 production activation remains blocked; P74 cannot activate a production connector. All test identities and evidence references are synthetic. Migration 0025 is not deployed.
 
 **Validation**
-- Pending PR CI. P74 remains incomplete until PostgreSQL repository integration and lint/typecheck/unit tests/production build both pass.
+- CI run 52746903778 passed both required gates on implementation commit `e3e3ec1d5a8ca06e25babf500ec34d741075b73d`: PostgreSQL repository integration, and lint/typecheck/unit tests/production build. P74 is CI-validated; PR #78 remains open for review/merge. Migration 0025 is not deployed.
