@@ -129,12 +129,29 @@ CREATE TRIGGER helixis_platform_operator_change_approval_guard
   BEFORE INSERT ON helixis_platform_operator_change_approvals
   FOR EACH ROW EXECUTE FUNCTION helixis_validate_platform_operator_change_approval();
 
+CREATE OR REPLACE FUNCTION helixis_require_two_operator_change_approvals()
+RETURNS trigger LANGUAGE plpgsql AS $
+BEGIN
+  IF NEW.status='APPROVED' AND OLD.status IS DISTINCT FROM NEW.status
+     AND (SELECT count(*) FROM helixis_platform_operator_change_approvals
+          WHERE request_id=NEW.request_id AND decision='APPROVE') < 2 THEN
+    RAISE EXCEPTION 'Two distinct active platform operator approvals are required';
+  END IF;
+  RETURN NEW;
+END;
+$;
+DROP TRIGGER IF EXISTS helixis_platform_operator_change_two_approvals
+  ON helixis_platform_operator_change_requests;
+CREATE TRIGGER helixis_platform_operator_change_two_approvals
+  BEFORE UPDATE OF status ON helixis_platform_operator_change_requests
+  FOR EACH ROW EXECUTE FUNCTION helixis_require_two_operator_change_approvals();
+
 REVOKE ALL ON TABLE helixis_platform_organization_evidence FROM PUBLIC;
 REVOKE ALL ON TABLE helixis_platform_organization_evidence_events FROM PUBLIC;
 REVOKE ALL ON TABLE helixis_platform_operator_change_requests FROM PUBLIC;
 REVOKE ALL ON TABLE helixis_platform_operator_change_approvals FROM PUBLIC;
 REVOKE ALL ON FUNCTION helixis_reject_platform_evidence_event_mutation() FROM PUBLIC;
-REVOKE ALL ON FUNCTION helixis_validate_platform_operator_change_approval() FROM PUBLIC;
+REVOKE ALL ON FUNCTION helixis_validate_platform_operator_change_approval() FROM PUBLIC;\nREVOKE ALL ON FUNCTION helixis_require_two_operator_change_approvals() FROM PUBLIC;
 -- No application grants are added by this migration. DBA provisioning remains the
 -- only way to mutate helixis_platform_operators until the separately reviewed API
 -- workflow, deployment secrets, and operational controls are implemented.
