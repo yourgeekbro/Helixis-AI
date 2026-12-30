@@ -1573,3 +1573,12 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - Root cause: the P69 follow-up was submitted by `independent-reviewer`, but the P70 success fixture attempted to verify it as `owner-1`. The test fixture had not provisioned `owner-1` as a platform operator. This was not a reason to weaken the database's active-operator guard.
 - Corrected the P70 success fixture to use the already-provisioned active `independent-reviewer-2`, distinct from the P69 reporter. The explicit self-verification rejection continues to use `independent-reviewer`.
 - Required next validation: fresh PostgreSQL integration and lint/typecheck/unit/build CI. P70 remains incomplete until both pass.
+
+
+### P70 PostgreSQL privilege correction — 2026-12-30
+
+- CI run 52737237018: lint, typecheck, unit tests and production build passed; PostgreSQL integration failed in the tenant-authorization integration test when the P70 SECURITY DEFINER function attempted `SELECT ... FOR UPDATE` on the P69 follow-up row.
+- PostgreSQL requires both SELECT and UPDATE privilege for `SELECT ... FOR UPDATE`. P70 already granted table SELECT to the dedicated NOLOGIN governance executor, but did not grant the additional row-lock privilege.
+- Added only column-scoped `UPDATE (followup_id)` to the governance executor on the P69 follow-up table. The existing BEFORE UPDATE/DELETE immutable-history trigger remains in force; no table-wide UPDATE grant or application-runtime grant was added.
+- The prior CI run's active-operator fixture correction remains in place. The latest failing assertion is the database privilege requirement, not the active-operator check.
+- Required next validation: rerun PostgreSQL repository integration and lint/typecheck/unit/build. P70 remains incomplete until both jobs pass.
