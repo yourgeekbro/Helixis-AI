@@ -1236,7 +1236,7 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - All browser mutations use the existing P57 same-origin routes; all list requests call server authorization APIs. No browser-supplied role claims or facility scope are trusted.
 - Added PostgreSQL integration assertions for organization/facility overview metadata, invitation listing without token digest disclosure, revoked invitation status and owner detection. Added docs/organization-admin-console.md and updated the identity/access architecture notes.
 - Added feat/organization-access-lifecycle to the CI pull_request base-branch filter so the stacked P58 pull request receives both quality and PostgreSQL jobs.
-- P58 implementation committed to feat/organization-administrator-console; CI validation pending.
+- P58 implementation complete and CI-validated in [run #52680348492](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52680348492): lint, TypeScript typecheck, all unit tests, production build and PostgreSQL repository integration passed.
 - Invitation email delivery, recipient-facing acceptance UI, organization creation/approval, facility creation/reassignment, owner transfer, custom roles and membership reactivation remain unimplemented.
 - No live patient data, EHR/HIS connection, clinical endpoint, chart write, clinical recommendation or autonomous clinical decision capability is enabled.
 
@@ -1245,3 +1245,10 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - Initial P58 run [#52680129621](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52680129621) passed lint, TypeScript typecheck, unit tests and production build. PostgreSQL integration failed in the newly extended membership listing because the owner-detection EXISTS clause used an incorrect SQL alias in its WHERE predicate.
 - Corrected all four owner-membership alias references in both bounded membership-list query variants to match the declared JOIN alias. No privileges, authorization checks or RLS policies were changed.
 - PostgreSQL and full CI rerun required.
+
+
+#### P58 CI correction and final validation — 2026-12-30
+- Initial run [#52680129621](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52680129621) passed lint, typecheck, unit tests and production build; PostgreSQL integration exposed an owner-marker query alias mismatch in the new membership listing.
+- Corrected the owner membership EXISTS predicate in both bounded query variants to use the same declared owner-membership alias. No RLS policy, database privilege or authorization boundary was weakened.
+- Final run [#52680348492](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52680348492) passed both required jobs. Quality passed lint, TypeScript typecheck, unit tests and production build. PostgreSQL integration passed the complete tenant authorization, lifecycle and P58 organization overview/invitation/owner-marker assertions.
+- PR [#62](https://github.com/yourgeekbro/Helixis-AI/pull/62) remains open and unmerged, stacked on P57 PR #61.
