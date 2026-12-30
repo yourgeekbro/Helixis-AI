@@ -1464,3 +1464,48 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - P67 CI follow-up: migration `0018` now drops its named recovery-event decision constraint if it already exists before recreating it. PostgreSQL CI exposed a duplicate-constraint failure when the migration ran against a database where that named constraint was already present. Revalidation required.
 
 - P67 CI follow-up: PostgreSQL integration exposed a missing `SELECT` privilege on the alert outbox conflict-target column. The SECURITY DEFINER alert refresh function inserts with `ON CONFLICT (dedupe_key) DO NOTHING`; the governance executor now receives column-scoped `SELECT (dedupe_key)` in addition to INSERT. This is limited to deduplication and does not grant alert browsing. Revalidation required.
+
+
+## P68 — Audited Platform Governance Alert Acknowledgement — 2026-12-30
+
+- Added migration `0019_platform_governance_alert_acknowledgement.sql`.
+- Added a narrowly scoped SECURITY DEFINER acknowledgement function. It locks the alert row, requires a currently ACTIVE platform operator, accepts only PENDING or DELIVERY_FAILED alerts, and records a non-empty rationale.
+- Added issuer/subject attribution and rationale fields to acknowledged alerts, plus a separate append-only acknowledgement event ledger.
+- Hardened alert lifecycle mutation so acknowledged records cannot subsequently be changed. Duplicate acknowledgement/replay is rejected.
+- Extended PostgreSQL integration coverage for successful acknowledgement, actor attribution, rationale, replay denial, immutable alert/event history and application-runtime privilege denial.
+- No application runtime grants, alert dispatcher, notification provider, scheduler, delivery worker or production deployment is introduced. Acknowledgement does not imply delivery or remediation.
+- All fixtures are synthetic. No live clinical endpoint, patient data, EHR/HIS integration, chart writes or autonomous clinical decisions are enabled.
+
+
+### P68 CI correction — 2026-12-30
+
+- First CI run exposed a malformed escaped newline in the PostgreSQL integration test privilege assertions. Replaced it with a real source newline.
+- The acknowledgement scenario was initially positioned after the test suspended every active platform operator. Moved it before the suspension so the active-operator authorization precondition is tested correctly.
+- Initial CI failed before migration execution in that test file; migration-level behavior remains subject to the rerun.
+
+
+## P68 CI follow-up — cleanup syntax correction
+- The rerun exposed a second malformed literal `\\n` in the PostgreSQL integration test cleanup block, which prevented the test module from parsing and also caused the unit-test runner to fail when loading that file.
+- Replaced the literal backslash-n with a real source newline. No test behavior or migration logic was changed in this correction.
+- Commit: `e363d107e49a7dc8fc02e9c25d89c278aa531038`.
+- P68 remains unverified until PostgreSQL integration, lint, typecheck, unit tests, and production build all pass in CI.
+
+
+## P68 CI follow-up — create alert fixture before acknowledgement
+- The next PostgreSQL run passed all application checks but failed because the acknowledgement test selected a PENDING alert before invoking the explicit P67 alert-refresh function. The outbox is intentionally not populated by a scheduler or trigger; refresh is an explicit DBA/operations action.
+- Updated the integration test to call `helixis_refresh_platform_governance_alerts()` after creating an overdue synthetic recertification fixture, assert that at least one alert was emitted, and then acknowledge the resulting PENDING alert.
+- This preserves the production boundary: no scheduler, dispatcher, notification provider, or runtime grants are added.
+- Commit: `930b5ee313e41647772cfd9615e12d8d5e2b6a88`.
+- P68 remains unverified until PostgreSQL integration and all other CI gates pass.
+
+
+### P68 PostgreSQL fixture correction
+- The first P68 integration run reached the acknowledgement assertion but found no PENDING alert. The P67 alert outbox is intentionally populated only by the explicit operations refresh function; it is not auto-populated by recertification writes.
+- Updated the synthetic PostgreSQL test to explicitly invoke `helixis_refresh_platform_governance_alerts()` after creating the overdue synthetic recertification, assert that at least one alert was emitted, and then acknowledge the generated PENDING alert.
+- This preserves the production boundary: no scheduler or automatic dispatcher is introduced. P68 remains incomplete until PostgreSQL integration and the full CI gate pass.
+
+
+### P68 follow-up: PostgreSQL alert count assertion
+- CI run 52732492659 passed six of seven PostgreSQL integration tests. The remaining failure was a legacy P67 assertion requiring at least three newly inserted alerts in one refresh.
+- The outbox uses stable dedupe keys and the refresh function returns only rows newly inserted during that invocation. The test independently verifies that RECERTIFICATION_OVERDUE, RECOVERY_REQUEST_EXPIRING and RECOVERY_REQUEST_EXPIRED records exist, so the hard-coded emitted-count threshold was redundant and brittle.
+- Relaxed the count assertion to require at least one new alert while retaining the per-type assertions and second-refresh idempotency check. P68 remains unverified pending a complete passing CI run.

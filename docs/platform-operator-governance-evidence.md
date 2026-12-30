@@ -81,3 +81,17 @@ Evidence is metadata only; evidence bytes remain in an institution-approved exte
 
 
 P66 validation: workflow run [#52702209544](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52702209544) passed PostgreSQL repository integration and lint/typecheck/unit tests/production build on implementation commit `7548b19cdf59b2b26919d00b3fa051455625c3fb`. The workflow validates synthetic test fixtures only; the migration remains undeployed and institution-specific DBA provisioning is not configured.
+
+
+## P68 — audited governance-alert acknowledgement
+
+Migration `0019_platform_governance_alert_acknowledgement.sql` adds a narrow acknowledgement path for governance alerts:
+
+- Only an identity currently present as an ACTIVE platform operator can acknowledge an alert.
+- The acknowledgement records issuer, subject, timestamp and a required rationale. It does not assert that the underlying condition has been remediated.
+- A row lock serializes acknowledgement attempts. Only PENDING or DELIVERY_FAILED alerts can be acknowledged; repeated attempts and later mutation are rejected.
+- Each acknowledgement creates a separate append-only event with actor attribution and rationale.
+- A dedicated NOLOGIN governance executor owns the SECURITY DEFINER function. PUBLIC and the web/auth runtime receive no EXECUTE grant, and no application access to the alert outbox or event table is added.
+- The existing PENDING / DELIVERY_FAILED / ACKNOWLEDGED lifecycle is retained. No notification provider, dispatcher, scheduler, delivery worker or production grant is configured.
+
+The migration and integration tests use synthetic platform identities and alert metadata only. Acknowledgement is not evidence of remediation, notification delivery or clinical safety. No clinical endpoint, patient data, EHR/HIS integration, chart writes or autonomous clinical decisions are introduced.
