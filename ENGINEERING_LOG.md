@@ -1601,7 +1601,7 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - Permit resolution only from the latest `VERIFIED` assessment. A later `NOT_VERIFIED` or `INCONCLUSIVE` assessment invalidates an earlier VERIFIED assessment for resolution purposes.
 - Require a currently ACTIVE resolver distinct from both the remediation reporter and independent verifier.
 - Enforce one resolution record per alert and preserve paired optional evidence-reference/SHA-256 metadata.
-- Keep the alert row and its ACKNOWLEDGED status unchanged. Deny PUBLIC/application-runtime function and table privileges.
+- Serialize resolution against P70 follow-up-locked assessment writes, and reject any new verification append after resolution. Keep the alert row and its ACKNOWLEDGED status unchanged. Deny PUBLIC/application-runtime function and table privileges.
 - Extend PostgreSQL integration tests for negative and inconclusive assessments, stale verification, actor separation, inactive resolver, immutable resolution history, duplicate resolution and unchanged alert state.
 
 **Safety and limitations**
