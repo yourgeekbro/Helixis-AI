@@ -29,11 +29,15 @@ const boundedOidcFetch: OidcCustomFetch = async (input, options) => {
     throw new Error("OIDC_ENDPOINT_MUST_USE_HTTPS");
   }
 
+  const body = options.body instanceof Uint8Array
+    ? Uint8Array.from(options.body).buffer
+    : options.body as BodyInit | null | undefined;
   const response = await fetch(input, {
     ...options,
+    body,
     redirect: "error",
     cache: "no-store",
-    signal: options?.signal ?? AbortSignal.timeout(OIDC_HTTP_TIMEOUT_MS),
+    signal: options.signal ?? AbortSignal.timeout(OIDC_HTTP_TIMEOUT_MS),
   });
   const declaredLength = Number(response.headers.get("content-length") ?? "0");
   if (Number.isFinite(declaredLength) && declaredLength > MAX_OIDC_RESPONSE_BYTES) {
