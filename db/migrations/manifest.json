@@ -1,0 +1,264 @@
+{
+  "manifestVersion": 1,
+  "identity": "full-filename",
+  "ordering": "sequence",
+  "legacyDuplicatePrefixes": {
+    "0002": [
+      "0002_clinical_evidence.sql",
+      "0002_oidc_authorization_transactions.sql"
+    ],
+    "0005": [
+      "0005_governance_register_versions.sql",
+      "0005_sandbox_runner_trust.sql"
+    ]
+  },
+  "migrations": [
+    {
+      "id": "0001_review_decisions.sql",
+      "filename": "0001_review_decisions.sql",
+      "sequence": 1,
+      "dependsOn": []
+    },
+    {
+      "id": "0002_clinical_evidence.sql",
+      "filename": "0002_clinical_evidence.sql",
+      "sequence": 2,
+      "dependsOn": []
+    },
+    {
+      "id": "0002_oidc_authorization_transactions.sql",
+      "filename": "0002_oidc_authorization_transactions.sql",
+      "sequence": 3,
+      "dependsOn": []
+    },
+    {
+      "id": "0003_claim_proofs.sql",
+      "filename": "0003_claim_proofs.sql",
+      "sequence": 4,
+      "dependsOn": [
+        "0002_clinical_evidence.sql"
+      ]
+    },
+    {
+      "id": "0004_clinical_access_audit.sql",
+      "filename": "0004_clinical_access_audit.sql",
+      "sequence": 5,
+      "dependsOn": []
+    },
+    {
+      "id": "0005_governance_register_versions.sql",
+      "filename": "0005_governance_register_versions.sql",
+      "sequence": 6,
+      "dependsOn": []
+    },
+    {
+      "id": "0005_sandbox_runner_trust.sql",
+      "filename": "0005_sandbox_runner_trust.sql",
+      "sequence": 7,
+      "dependsOn": []
+    },
+    {
+      "id": "0006_governance_approval_events.sql",
+      "filename": "0006_governance_approval_events.sql",
+      "sequence": 8,
+      "dependsOn": [
+        "0005_governance_register_versions.sql"
+      ]
+    },
+    {
+      "id": "0007_governance_audit_ledger.sql",
+      "filename": "0007_governance_audit_ledger.sql",
+      "sequence": 9,
+      "dependsOn": [
+        "0005_governance_register_versions.sql"
+      ]
+    },
+    {
+      "id": "0008_oidc_sessions.sql",
+      "filename": "0008_oidc_sessions.sql",
+      "sequence": 10,
+      "dependsOn": [
+        "0002_oidc_authorization_transactions.sql"
+      ]
+    },
+    {
+      "id": "0009_tenant_authorization.sql",
+      "filename": "0009_tenant_authorization.sql",
+      "sequence": 11,
+      "dependsOn": [
+        "0008_oidc_sessions.sql"
+      ]
+    },
+    {
+      "id": "0010_organization_access_lifecycle.sql",
+      "filename": "0010_organization_access_lifecycle.sql",
+      "sequence": 12,
+      "dependsOn": [
+        "0009_tenant_authorization.sql"
+      ]
+    },
+    {
+      "id": "0011_facility_scope_administration.sql",
+      "filename": "0011_facility_scope_administration.sql",
+      "sequence": 13,
+      "dependsOn": [
+        "0009_tenant_authorization.sql",
+        "0010_organization_access_lifecycle.sql"
+      ]
+    },
+    {
+      "id": "0012_granular_role_administration.sql",
+      "filename": "0012_granular_role_administration.sql",
+      "sequence": 14,
+      "dependsOn": [
+        "0009_tenant_authorization.sql",
+        "0010_organization_access_lifecycle.sql",
+        "0011_facility_scope_administration.sql"
+      ]
+    },
+    {
+      "id": "0013_organization_onboarding_ownership.sql",
+      "filename": "0013_organization_onboarding_ownership.sql",
+      "sequence": 15,
+      "dependsOn": [
+        "0009_tenant_authorization.sql",
+        "0010_organization_access_lifecycle.sql",
+        "0011_facility_scope_administration.sql",
+        "0012_granular_role_administration.sql"
+      ]
+    },
+    {
+      "id": "0014_platform_operator_governance_evidence.sql",
+      "filename": "0014_platform_operator_governance_evidence.sql",
+      "sequence": 16,
+      "dependsOn": [
+        "0013_organization_onboarding_ownership.sql"
+      ]
+    },
+    {
+      "id": "0015_platform_operator_workflow_controls.sql",
+      "filename": "0015_platform_operator_workflow_controls.sql",
+      "sequence": 17,
+      "dependsOn": [
+        "0014_platform_operator_governance_evidence.sql"
+      ]
+    },
+    {
+      "id": "0016_platform_operator_dba_provisioning.sql",
+      "filename": "0016_platform_operator_dba_provisioning.sql",
+      "sequence": 18,
+      "dependsOn": [
+        "0015_platform_operator_workflow_controls.sql"
+      ]
+    },
+    {
+      "id": "0017_platform_operator_recertification_recovery.sql",
+      "filename": "0017_platform_operator_recertification_recovery.sql",
+      "sequence": 19,
+      "dependsOn": [
+        "0016_platform_operator_dba_provisioning.sql"
+      ]
+    },
+    {
+      "id": "0018_platform_governance_monitoring_alerts.sql",
+      "filename": "0018_platform_governance_monitoring_alerts.sql",
+      "sequence": 20,
+      "dependsOn": [
+        "0017_platform_operator_recertification_recovery.sql"
+      ]
+    },
+    {
+      "id": "0019_platform_governance_alert_acknowledgement.sql",
+      "filename": "0019_platform_governance_alert_acknowledgement.sql",
+      "sequence": 21,
+      "dependsOn": [
+        "0018_platform_governance_monitoring_alerts.sql"
+      ]
+    },
+    {
+      "id": "0020_platform_governance_alert_followup_evidence.sql",
+      "filename": "0020_platform_governance_alert_followup_evidence.sql",
+      "sequence": 22,
+      "dependsOn": [
+        "0019_platform_governance_alert_acknowledgement.sql"
+      ]
+    },
+    {
+      "id": "0021_platform_governance_alert_independent_verification.sql",
+      "filename": "0021_platform_governance_alert_independent_verification.sql",
+      "sequence": 23,
+      "dependsOn": [
+        "0020_platform_governance_alert_followup_evidence.sql"
+      ]
+    },
+    {
+      "id": "0022_platform_governance_alert_controlled_resolution.sql",
+      "filename": "0022_platform_governance_alert_controlled_resolution.sql",
+      "sequence": 24,
+      "dependsOn": [
+        "0021_platform_governance_alert_independent_verification.sql"
+      ]
+    },
+    {
+      "id": "0023_platform_governance_alert_lifecycle_projection.sql",
+      "filename": "0023_platform_governance_alert_lifecycle_projection.sql",
+      "sequence": 25,
+      "dependsOn": [
+        "0022_platform_governance_alert_controlled_resolution.sql"
+      ]
+    },
+    {
+      "id": "0024_durable_integration_onboarding_registry.sql",
+      "filename": "0024_durable_integration_onboarding_registry.sql",
+      "sequence": 26,
+      "dependsOn": []
+    },
+    {
+      "id": "0025_institutional_connection_authorization_persistence.sql",
+      "filename": "0025_institutional_connection_authorization_persistence.sql",
+      "sequence": 27,
+      "dependsOn": [
+        "0024_durable_integration_onboarding_registry.sql"
+      ]
+    },
+    {
+      "id": "0026_durable_source_receipts_import_events.sql",
+      "filename": "0026_durable_source_receipts_import_events.sql",
+      "sequence": 28,
+      "dependsOn": [
+        "0024_durable_integration_onboarding_registry.sql",
+        "0025_institutional_connection_authorization_persistence.sql"
+      ]
+    },
+    {
+      "id": "0027_oidc_transaction_schema_compatibility.sql",
+      "filename": "0027_oidc_transaction_schema_compatibility.sql",
+      "sequence": 29,
+      "dependsOn": [
+        "0002_oidc_authorization_transactions.sql",
+        "0008_oidc_sessions.sql"
+      ]
+    },
+    {
+      "id": "0028_harden_platform_executor_roles.sql",
+      "filename": "0028_harden_platform_executor_roles.sql",
+      "sequence": 30,
+      "dependsOn": [
+        "0016_platform_operator_dba_provisioning.sql",
+        "0017_platform_operator_recertification_recovery.sql",
+        "0018_platform_governance_monitoring_alerts.sql",
+        "0019_platform_governance_alert_acknowledgement.sql"
+      ]
+    },
+    {
+      "id": "0029_enforce_source_receipt_authorization_binding.sql",
+      "filename": "0029_enforce_source_receipt_authorization_binding.sql",
+      "sequence": 31,
+      "dependsOn": [
+        "0024_durable_integration_onboarding_registry.sql",
+        "0025_institutional_connection_authorization_persistence.sql",
+        "0026_durable_source_receipts_import_events.sql"
+      ]
+    }
+  ]
+}
