@@ -24,7 +24,14 @@ export async function GET(
   }
   try {
     const invitations = await resolved.context.repository.listInvitations({ tenantId, limit });
-    return NextResponse.json({ invitations }, {
+    // Invitation rows may have been created by other scoped administrators.
+    // Do not disclose facility identifiers outside the current actor's own scope.
+    const visibleFacilityIds = new Set(resolved.context.access.membership.facilityIds);
+    const scopedInvitations = invitations.map((invitation) => ({
+      ...invitation,
+      facilityIds: invitation.facilityIds.filter((facilityId) => visibleFacilityIds.has(facilityId)),
+    }));
+    return NextResponse.json({ invitations: scopedInvitations }, {
       headers: { "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" },
     });
   } catch {
