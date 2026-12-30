@@ -1633,3 +1633,31 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - CI run 52741061660 confirmed the verification-after-resolution trigger still had single-dollar delimiters; the earlier attempted edit had not changed the migration content. Corrected the exact function block and verified the updated file content before committing.
 - SQL correction commit: `e939bbae3595934e880f0f6f5bfe186afd8967be`. The prior follow-up-key column-scoped UPDATE grant is present in the migration.
 - Fresh PostgreSQL integration and quality/build CI are required. P71 remains incomplete until both pass.
+
+
+## P71 validation and merge — 2026-12-30
+
+- PR #75 merged to `main` at merge commit `9829b0a334a7ae619196c80a8b6d5e7b430ba6af`.
+- CI run 52741450006 passed PostgreSQL repository integration and lint/typecheck/unit tests/production build.
+- The final migration correction uses matching PostgreSQL dollar-quote delimiters for the verification-after-resolution guard; the follow-up row-lock grant remains column-scoped.
+- P71 is CI-validated. Migration 0022 remains pending institutional DBA review and deployment; it has not been deployed to a live clinical environment.
+
+## P72 — derived governance-alert lifecycle projection — 2026-12-30
+
+**Goal**
+- Provide a consistent read-only lifecycle status that reflects P71 resolution without mutating the immutable P68 alert record.
+
+**Changes**
+- Add migration `0023_platform_governance_alert_lifecycle_projection.sql` with a security-barrier view joining the immutable alert outbox to its append-only resolution ledger.
+- Derive `lifecycle_status=RESOLVED` only when a P71 resolution record exists; otherwise preserve the source alert status. Expose `source_status` separately so consumers can distinguish the original acknowledged state from the derived lifecycle state.
+- Include resolution attribution and links to the follow-up and independent verification records.
+- Grant view SELECT only to the dedicated NOLOGIN governance executor; revoke PUBLIC access and do not grant application-runtime access.
+- Extend PostgreSQL integration tests to verify the RESOLVED projection, preserved ACKNOWLEDGED source status, linked resolution metadata, and denial of application-runtime SELECT.
+
+**Safety and limitations**
+- RESOLVED is a governance workflow projection, not proof of evidence authenticity, remediation quality, delivery, or clinical safety.
+- The projection does not update or close the source alert and does not enable clinical endpoints, patient-data access, EHR/HIS integration, chart writes, schedulers, or notification delivery.
+- Migration 0023 is CI-only pending review and institutional DBA deployment. All test identities and evidence references remain synthetic.
+
+**Validation**
+- Pending PostgreSQL repository integration and lint/typecheck/unit/build CI. P72 is not complete until both required CI jobs pass.

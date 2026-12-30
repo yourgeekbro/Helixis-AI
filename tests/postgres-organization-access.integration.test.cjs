@@ -59,6 +59,7 @@ test("PostgreSQL tenant authorization enforces RLS, granular roles, facility sco
     await admin.query(fs.readFileSync("db/migrations/0020_platform_governance_alert_followup_evidence.sql", "utf8"));
     await admin.query(fs.readFileSync("db/migrations/0021_platform_governance_alert_independent_verification.sql", "utf8"));
     await admin.query(fs.readFileSync("db/migrations/0022_platform_governance_alert_controlled_resolution.sql", "utf8"));
+    await admin.query(fs.readFileSync("db/migrations/0023_platform_governance_alert_lifecycle_projection.sql", "utf8"));
     await admin.query("CREATE ROLE " + role + " LOGIN PASSWORD '" + password +
       "' NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS");
     await admin.query("GRANT USAGE ON SCHEMA public TO " + role);
@@ -94,7 +95,8 @@ test("PostgreSQL tenant authorization enforces RLS, granular roles, facility sco
       "has_function_privilege(current_user,'public.helixis_apply_institutionally_approved_operator_recovery(uuid,text)','EXECUTE') AS can_recover," +
       "has_table_privilege(current_user,'public.helixis_platform_operator_recovery_custodians','SELECT') AS can_read_recovery_custodians," +
       "has_function_privilege(current_user,'public.helixis_resolve_platform_governance_alert(uuid,text,text,text,text,text)','EXECUTE') AS can_resolve_alert," +
-      "has_table_privilege(current_user,'public.helixis_platform_governance_alert_resolutions','SELECT') AS can_read_alert_resolutions",
+      "has_table_privilege(current_user,'public.helixis_platform_governance_alert_resolutions','SELECT') AS can_read_alert_resolutions," +
+      "has_table_privilege(current_user,'public.helixis_platform_governance_alert_lifecycle','SELECT') AS can_read_alert_lifecycle",
     );
     assert.equal(runtimeProvisioningPrivileges.rows[0].can_apply, false);
     assert.equal(runtimeProvisioningPrivileges.rows[0].can_read_events, false);
@@ -103,6 +105,7 @@ test("PostgreSQL tenant authorization enforces RLS, granular roles, facility sco
     assert.equal(runtimeProvisioningPrivileges.rows[0].can_read_recovery_custodians, false);
     assert.equal(runtimeProvisioningPrivileges.rows[0].can_resolve_alert, false);
     assert.equal(runtimeProvisioningPrivileges.rows[0].can_read_alert_resolutions, false);
+    assert.equal(runtimeProvisioningPrivileges.rows[0].can_read_alert_lifecycle, false);
     const database = {
       async query(sql, parameters = []) {
         const result = await appPool.query(sql, parameters);
@@ -578,6 +581,19 @@ test("PostgreSQL tenant authorization enforces RLS, granular roles, facility sco
     assert.equal(alertAfterResolution.rows[0].status,"ACKNOWLEDGED",
       "formal resolution is a separate ledger record and must not mutate the alert row");
     assert.equal(alertAfterResolution.rows[0].acknowledgement_rationale,acknowledgedAlert.rows[0].acknowledgement_rationale);
+    const lifecycleProjection = await admin.query(
+      "SELECT lifecycle_status,source_status,resolution_id,resolution_type,resolver_subject,followup_id,verification_id " +
+      "FROM helixis_platform_governance_alert_lifecycle WHERE alert_id=$1",
+      [alertToAcknowledge.rows[0].alert_id],
+    );
+    assert.equal(lifecycleProjection.rows.length,1);
+    assert.equal(lifecycleProjection.rows[0].lifecycle_status,"RESOLVED");
+    assert.equal(lifecycleProjection.rows[0].source_status,"ACKNOWLEDGED");
+    assert.equal(lifecycleProjection.rows[0].resolution_id,resolutionId.rows[0].resolution_id);
+    assert.equal(lifecycleProjection.rows[0].resolution_type,"REMEDIATION_VERIFIED");
+    assert.equal(lifecycleProjection.rows[0].resolver_subject,"independent-reviewer-3");
+    assert.equal(lifecycleProjection.rows[0].followup_id,followupId.rows[0].followup_id);
+    assert.equal(lifecycleProjection.rows[0].verification_id,finalVerification.rows[0].verification_id);
 
     await admin.query("UPDATE helixis_platform_operators SET status='SUSPENDED' WHERE status='ACTIVE'");
     const noActiveOperators = await admin.query("SELECT count(*)::int AS count FROM helixis_platform_operators WHERE status='ACTIVE'");
