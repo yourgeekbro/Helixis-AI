@@ -2080,3 +2080,19 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 **Validation**
 - Implementation head `827aaf34c5fdd375ccb6432ac09804fed40dc689` passed lint, typecheck, unit tests, production build, PostgreSQL repository integration and clean ordered migration-chain validation in [CI run #52819373116](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52819373116).
 - CI used disposable PostgreSQL and synthetic test data only. No institutional database was accessed and no migration was deployed.
+
+
+## P85 — bounded OIDC DNS resolution — 2026-12-31
+
+**Changes**
+- Bound hostname resolution in the P84 OIDC outbound HTTPS transport to a three-second deadline, within the existing eight-second request budget.
+- Fail closed with a stable DNS-timeout error; never fall back to unchecked DNS or an unpinned request.
+- Preserve public-address validation for literal IP endpoints without invoking DNS.
+- Add deterministic tests for stalled DNS, successful resolution and literal-IP handling.
+
+**Security and operational boundary**
+- DNS timeout is defense in depth and does not replace institutional egress firewalling, DNS monitoring or network segmentation.
+- No live identity provider, institutional database, clinical data or paid service is used. DBM-007 remains pending; institutional database deployment remains blocked.
+
+**Validation**
+- Pending GitHub Actions on the final PR head. Tests use injected DNS behavior and synthetic public addresses only.

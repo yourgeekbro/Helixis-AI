@@ -134,11 +134,33 @@ export function validateOidcResolvedAddresses(
   return addresses.map((entry) => ({ address: entry.address, family: entry.family }));
 }
 
-export async function resolvePublicOidcHost(hostname: string): Promise<OidcResolvedAddress[]> {
+export async function resolvePublicOidcHost(
+  hostname: string,
+  lookup: typeof dnsLookup = dnsLookup,
+  timeoutMs = 3000,
+): Promise<OidcResolvedAddress[]> {
   const normalized = hostname.replace(/^\[|\]$/g, "");
   const literalFamily = isIP(normalized);
-  const answers = literalFamily
-    ? [{ address: normalized, family: literalFamily }]
-    : await dnsLookup(normalized, { all: true, verbatim: true });
-  return validateOidcResolvedAddresses(normalized, answers);
+  if (literalFamily) {
+    return validateOidcResolvedAddresses(normalized, [
+      { address: normalized, family: literalFamily },
+    ]);
+  }
+
+  if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 8000) {
+    throw new Error("OIDC_DNS_TIMEOUT_INVALID");
+  }
+
+  let timeout: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const answers = await Promise.race([
+      lookup(normalized, { all: true, verbatim: true }),
+      new Promise<never>((_resolve, reject) => {
+        timeout = setTimeout(() => reject(new Error("OIDC_DNS_RESOLUTION_TIMEOUT")), timeoutMs);
+      }),
+    ]);
+    return validateOidcResolvedAddresses(normalized, answers);
+  } finally {
+    if (timeout) clearTimeout(timeout);
+  }
 }
