@@ -47,6 +47,7 @@ test("PostgreSQL tenant authorization enforces RLS, granular roles, facility sco
     await admin.query(fs.readFileSync("db/migrations/0008_oidc_sessions.sql", "utf8"));
     await admin.query(fs.readFileSync("db/migrations/0009_tenant_authorization.sql", "utf8"));
     await admin.query(fs.readFileSync("db/migrations/0010_organization_access_lifecycle.sql", "utf8"));
+    await admin.query(fs.readFileSync("db/migrations/0011_facility_scope_administration.sql", "utf8"));
     await admin.query("CREATE ROLE " + role + " LOGIN PASSWORD '" + password +
       "' NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS");
     await admin.query("GRANT USAGE ON SCHEMA public TO " + role);
@@ -57,6 +58,8 @@ test("PostgreSQL tenant authorization enforces RLS, granular roles, facility sco
     await admin.query("GRANT UPDATE (status,accepted_at,accepted_issuer,accepted_subject) " +
       "ON helixis_organization_invitations TO " + role);
     await admin.query("GRANT UPDATE (status,updated_at) ON helixis_organization_memberships TO " + role);
+    await admin.query("GRANT UPDATE (status,updated_at) ON helixis_organization_facilities TO " + role);
+    await admin.query("GRANT DELETE ON helixis_membership_facilities TO " + role);
     await admin.query("GRANT UPDATE (status) ON helixis_organization_invitations TO " + role);
     await admin.query("GRANT SELECT,INSERT ON helixis_organization_access_events TO " + role);
     await admin.query("GRANT SELECT,INSERT ON helixis_web_sessions TO " + role);
@@ -133,6 +136,24 @@ test("PostgreSQL tenant authorization enforces RLS, granular roles, facility sco
       roleIds: ["clinician"], facilityIds: ["facility-one"],
       expiresAt: new Date(Date.now() + 15 * 60 * 1000).toISOString(),
     }, adminAccess.context, repository, new Date().toISOString());
+    const scopeTargetInvite = await createOrganizationInvitation({
+      invitationId: "invite-scope-target", email: "scope-target@example.test",
+      roleIds: ["clinician"], facilityIds: ["facility-one"],
+      expiresAt: new Date(Date.now() + 15 * 60 * 1000).toISOString(),
+    }, ownerWithFacilities.context, repository, new Date().toISOString());
+    const scopeTarget = await acceptOrganizationInvitation({
+      tenantId: "tenant-one", token: scopeTargetInvite.token, acceptedAt: new Date().toISOString(),
+    }, {
+      issuer: "https://identity.example.test", subject: "scope-target",
+      displayName: "Synthetic Scope Target", email: "scope-target@example.test", emailVerified: true,
+      authenticatedAt: new Date(Date.now() - 30000).toISOString(), expiresAt: expires,
+    }, repository);
+    const outOfScopeGrant = await repository.changeMembershipFacilities({
+      tenantId: "tenant-one", actorMembershipId: adminAccess.context.membership.membershipId,
+      actorIssuer: organizationAdmin.issuer, actorSubject: organizationAdmin.subject,
+      targetMembershipId: scopeTarget.membershipId, grantFacilityIds: ["facility-two"], revokeFacilityIds: [],
+    });
+    assert.equal(outOfScopeGrant.status, "FACILITY_SCOPE_DENIED");
     assert.equal(await repository.changeMembershipStatus({
       tenantId: "tenant-one", actorMembershipId: ownerMembershipId,
       actorIssuer: owner.issuer, actorSubject: owner.subject,
@@ -181,6 +202,8 @@ test("PostgreSQL tenant authorization enforces RLS, granular roles, facility sco
     assert.equal(overview.name, "Synthetic Hospital");
     assert.equal(overview.status, "ACTIVE");
     assert.deepEqual(overview.facilities.map((facility) => facility.facilityId).sort(), ["facility-one", "facility-two"]);
+    const facilityCreatedEvents = await repository.listAccessEvents({ tenantId: "tenant-one", limit: 100 });
+    assert.ok(facilityCreatedEvents.some((event) => event.eventType === "FACILITY_CREATED" && event.targetFacilityId === "facility-one"));
 
     const wrongEmail = {
       issuer: "https://identity.example.test", subject: "clinician-1",
@@ -228,6 +251,53 @@ test("PostgreSQL tenant authorization enforces RLS, granular roles, facility sco
     assert.equal(wrongProduct.ok, false);
     assert.equal(wrongProduct.reason, "PRODUCT_PERMISSION_DENIED");
 
+    const scopeUpdated = await repository.changeMembershipFacilities({
+      tenantId: "tenant-one", actorMembershipId: ownerMembershipId,
+      actorIssuer: owner.issuer, actorSubject: owner.subject,
+      targetMembershipId: accepted.membershipId,
+      grantFacilityIds: ["facility-two"], revokeFacilityIds: ["facility-one"],
+    });
+    assert.equal(scopeUpdated.status, "UPDATED");
+    assert.deepEqual(scopeUpdated.addedFacilityIds, ["facility-two"]);
+    assert.deepEqual(scopeUpdated.removedFacilityIds, ["facility-one"]);
+    const reassigned = await repository.findMembership({
+      issuer: clinician.issuer, subject: clinician.subject, tenantId: "tenant-one",
+    });
+    assert.deepEqual(reassigned.membership.facilityIds, ["facility-two"]);
+    assert.equal((await authorizeClinicalWorkspace(
+      clinician, "tenant-one", "facility-one", "clinical.patient_context.read",
+      { memberships: repository, roles: repository },
+    )).ok, false);
+    assert.equal((await authorizeClinicalWorkspace(
+      clinician, "tenant-one", "facility-two", "clinical.patient_context.read",
+      { memberships: repository, roles: repository },
+    )).ok, true);
+
+    assert.equal(await repository.changeFacilityStatus({
+      tenantId: "tenant-one", actorMembershipId: ownerMembershipId,
+      actorIssuer: owner.issuer, actorSubject: owner.subject,
+      facilityId: "facility-two", action: "SUSPEND",
+    }), "UPDATED");
+    assert.equal((await resolveOrganizationAccess(
+      clinician, "tenant-one", "facility-two", repository, repository,
+    )).ok, false);
+    assert.deepEqual((await repository.findMembership({
+      issuer: clinician.issuer, subject: clinician.subject, tenantId: "tenant-one",
+    })).membership.facilityIds, ["facility-two"]);
+    assert.equal(await repository.changeFacilityStatus({
+      tenantId: "tenant-one", actorMembershipId: ownerMembershipId,
+      actorIssuer: owner.issuer, actorSubject: owner.subject,
+      facilityId: "facility-two", action: "REACTIVATE",
+    }), "UPDATED");
+    assert.equal((await resolveOrganizationAccess(
+      clinician, "tenant-one", "facility-two", repository, repository,
+    )).ok, true);
+    assert.equal(await repository.changeFacilityStatus({
+      tenantId: "tenant-one", actorMembershipId: ownerMembershipId,
+      actorIssuer: owner.issuer, actorSubject: owner.subject,
+      facilityId: "facility-two", action: "REACTIVATE",
+    }), "INVALID_TRANSITION");
+
     const concurrentInvite = await createOrganizationInvitation({
       invitationId: "invite-integration-1", email: "integrator@example.test",
       roleIds: ["integration-admin"], facilityIds: ["facility-one"],
@@ -249,6 +319,12 @@ test("PostgreSQL tenant authorization enforces RLS, granular roles, facility sco
       { memberships: repository, roles: repository },
     );
     assert.equal(integrationOk.ok, true);
+    const nonManagerScopeChange = await repository.changeMembershipFacilities({
+      tenantId: "tenant-one", actorMembershipId: integrationOk.access.membership.membershipId,
+      actorIssuer: integrator.issuer, actorSubject: integrator.subject,
+      targetMembershipId: accepted.membershipId, grantFacilityIds: ["facility-one"], revokeFacilityIds: [],
+    });
+    assert.equal(nonManagerScopeChange.status, "PERMISSION_DENIED");
     const integrationClinical = await authorizeClinicalWorkspace(
       integrator, "tenant-one", "facility-one", "clinical.patient_context.read",
       { memberships: repository, roles: repository },
@@ -409,15 +485,28 @@ test("PostgreSQL tenant authorization enforces RLS, granular roles, facility sco
     assert.ok(eventTypes.includes("INVITATION_REVOKED"));
     assert.ok(eventTypes.includes("MEMBERSHIP_SUSPENDED"));
     assert.ok(eventTypes.includes("MEMBERSHIP_REVOKED"));
+    assert.ok(eventTypes.includes("FACILITY_CREATED"));
+    assert.ok(eventTypes.includes("FACILITY_SUSPENDED"));
+    assert.ok(eventTypes.includes("FACILITY_REACTIVATED"));
+    assert.ok(eventTypes.includes("MEMBERSHIP_FACILITIES_CHANGED"));
+    const scopeAudit = accessEvents.find((event) => event.eventType === "MEMBERSHIP_FACILITIES_CHANGED");
+    assert.deepEqual(scopeAudit.eventData.grantedFacilityIds, ["facility-two"]);
+    assert.deepEqual(scopeAudit.eventData.revokedFacilityIds, ["facility-one"]);
     assert.ok(accessEvents.every((event) => event.actorIssuer && event.actorSubject && event.occurredAt));
 
     const noOwnerGrant = await appPool.query(
       "SELECT has_table_privilege(current_user,'helixis_organization_memberships','UPDATE') AS can_update_memberships," +
       "has_column_privilege(current_user,'helixis_organization_memberships','status','UPDATE') AS can_update_membership_status," +
+      "has_table_privilege(current_user,'helixis_organization_facilities','UPDATE') AS can_update_facilities," +
+      "has_column_privilege(current_user,'helixis_organization_facilities','status','UPDATE') AS can_update_facility_status," +
+      "has_table_privilege(current_user,'helixis_membership_facilities','DELETE') AS can_delete_membership_facilities," +
       "has_table_privilege(current_user,'helixis_organization_access_events','DELETE') AS can_delete_audit",
     );
     assert.equal(noOwnerGrant.rows[0].can_update_memberships, false);
     assert.equal(noOwnerGrant.rows[0].can_update_membership_status, true);
+    assert.equal(noOwnerGrant.rows[0].can_update_facilities, false);
+    assert.equal(noOwnerGrant.rows[0].can_update_facility_status, true);
+    assert.equal(noOwnerGrant.rows[0].can_delete_membership_facilities, true);
     assert.equal(noOwnerGrant.rows[0].can_delete_audit, false);
     await assert.rejects(
       () => appPool.query("UPDATE helixis_organization_access_events SET event_type='MEMBERSHIP_REVOKED'"),

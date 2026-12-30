@@ -9,6 +9,8 @@ export interface OrganizationMembershipRepository {
     membership: OrganizationMembership;
     organizationStatus: "PENDING_REVIEW" | "ACTIVE" | "SUSPENDED" | "CLOSED";
   } | null>;
+  /** Production repositories should also verify the current facility lifecycle state. */
+  isFacilityActive?(input: { tenantId: string; facilityId: string }): Promise<boolean>;
 }
 export interface OrganizationRoleRepository {
   findRoles(input: { tenantId: string; roleIds: string[] }): Promise<OrganizationRole[]>;
@@ -52,7 +54,12 @@ export async function resolveOrganizationAccess(
       new Set(member.roleIds).size !== member.roleIds.length || new Set(member.facilityIds).size !== member.facilityIds.length) {
     return { ok: false, reason: "MEMBERSHIP_SCOPE_MISMATCH" };
   }
-  if (facilityId && !member.facilityIds.includes(facilityId)) return { ok: false, reason: "FACILITY_SCOPE_DENIED" };
+  if (facilityId) {
+    if (!member.facilityIds.includes(facilityId)) return { ok: false, reason: "FACILITY_SCOPE_DENIED" };
+    if (memberships.isFacilityActive && !(await memberships.isFacilityActive({ tenantId, facilityId }))) {
+      return { ok: false, reason: "FACILITY_SCOPE_DENIED" };
+    }
+  }
   const roleRecords = await roles.findRoles({ tenantId, roleIds: member.roleIds });
   if (!Array.isArray(roleRecords) || roleRecords.length !== member.roleIds.length ||
       roleRecords.some((role) => role.tenantId !== tenantId || role.status !== "ACTIVE" || !member.roleIds.includes(role.roleId) || !validateRolePermissions(role.permissions))) {

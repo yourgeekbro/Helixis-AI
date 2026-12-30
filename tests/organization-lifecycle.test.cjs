@@ -10,9 +10,11 @@ test("organization creation atomically delegates pending-review org plus owner m
 test("unverified email cannot create an organization",async()=>{
  await assert.rejects(()=>createOrganization({name:"Hospital",type:"HOSPITAL",tenantId:"t",ownerRoleId:"owner"},{...principal,emailVerified:false},{createWithOwner:async v=>v.organization},now),e=>e.code==="EMAIL_NOT_VERIFIED");
 });
-test("facility creation requires explicit organization facility permission and links creator membership",async()=>{
- const access={tenantId:"t",membership:{membershipId:"m-owner"},permissions:new Set(["organization.facilities.manage"])};
+test("facility creation requires permission, valid zone and trusted actor identity",async()=>{
+ const access={tenantId:"t",membership:{membershipId:"m-owner"},principal,permissions:new Set(["organization.facilities.manage"])};
  let grant;const f=await createFacility({facilityId:"f1",tenantId:"t",name:"Main",timeZone:"Asia/Karachi"},access,{createFacility:async(v,g)=>{grant=g;return v;}},now);
- assert.equal(f.status,"ACTIVE");assert.deepEqual(grant,{membershipId:"m-owner"});
+ assert.equal(f.status,"ACTIVE");
+ assert.deepEqual(grant,{membershipId:"m-owner",issuer:principal.issuer,subject:principal.subject});
  await assert.rejects(()=>createFacility({facilityId:"f2",tenantId:"t",name:"Other",timeZone:"UTC"},{...access,permissions:new Set()},{createFacility:async v=>v},now),e=>e.code==="FACILITY_PERMISSION_DENIED");
+ await assert.rejects(()=>createFacility({facilityId:"f3",tenantId:"t",name:"Invalid zone",timeZone:"Not/AZone"},access,{createFacility:async v=>v},now),e=>e.code==="FACILITY_INPUT_INVALID");
 });

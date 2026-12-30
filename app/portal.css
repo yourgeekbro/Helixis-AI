@@ -114,3 +114,19 @@
 @media(max-width:900px){.org-metric-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:640px){.org-console{padding:0 16px}.org-console-header{height:66px}.org-user-chip{display:none}.org-header-actions{gap:14px}.org-console-hero{padding-top:30px}.org-title-line{flex-direction:column;gap:12px}.org-metric-grid{gap:8px}.org-metric-card{padding:13px;min-height:95px}.org-invite-form{grid-template-columns:1fr}.org-facility-field,.org-invite-submit{grid-column:auto}.org-invite-submit{align-items:flex-start;flex-direction:column}.org-invite-panel{padding:17px}.org-member-row{padding:14px;align-items:flex-start;flex-direction:column}.org-member-actions{align-items:flex-start;flex-direction:row;flex-wrap:wrap;width:100%;padding-left:47px}.org-invitation-row{grid-template-columns:1fr auto;gap:9px;padding:14px}.org-invitation-row>.org-danger-link{grid-column:1/-1;justify-self:start}.org-event-row{align-items:flex-start;padding:14px}.org-event-row time{max-width:105px;text-align:right}.org-console-footer{flex-direction:column}.org-section-heading{align-items:flex-start;flex-direction:column}}
 @media(prefers-reduced-motion:reduce){.org-spinner{animation:none}}
+
+
+/* P59 facility administration and membership scope controls */
+.org-facility-create-form{display:grid;grid-template-columns:1fr 1fr;gap:14px 16px}
+.org-facility-create-form .org-invite-submit{grid-column:1/-1}
+.org-facility-list{display:flex;flex-direction:column}
+.org-facility-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:14px;padding:15px 22px;border-top:1px solid #edf1f2}
+.org-facility-row>div{display:flex;flex-direction:column;gap:5px;min-width:0}
+.org-facility-row strong{font-size:11px;color:#2e4d58}
+.org-facility-row small{font-size:9px;color:#87979e;overflow-wrap:anywhere}
+.org-scope-editor{display:grid;gap:12px;border:1px solid #dce9e8;background:#f8fbfb;border-radius:9px;padding:14px 16px;margin:0 22px 15px 69px}
+.org-scope-editor>div:first-child{display:flex;flex-direction:column;gap:5px}
+.org-scope-editor strong{font-size:10px;color:#315560}
+.org-scope-editor small{font-size:9px;color:#81939a;line-height:1.5}
+.org-scope-editor .org-primary-button{padding:9px 12px}
+@media(max-width:760px){.org-facility-create-form{grid-template-columns:1fr}.org-facility-row{grid-template-columns:minmax(0,1fr) auto}.org-facility-row button,.org-facility-row .org-protected-note{grid-column:1/-1;justify-self:start}.org-scope-editor{margin:0 14px 14px}}

@@ -30,9 +30,16 @@ export async function GET(
       ...(beforeCreatedAt && beforeMembershipId
         ? { before: { createdAt: beforeCreatedAt, membershipId: beforeMembershipId } } : {}),
     });
-    const last = members.length === limit ? members[members.length - 1] : null;
+    // A facility-scoped administrator may only discover the facility grants in their own scope.
+    // The repository operation applies the same restriction to every attempted delta.
+    const visibleFacilityIds = new Set(resolved.context.access.membership.facilityIds);
+    const scopedMembers = members.map((member) => ({
+      ...member,
+      facilityIds: member.facilityIds.filter((facilityId) => visibleFacilityIds.has(facilityId)),
+    }));
+    const last = scopedMembers.length === limit ? scopedMembers[scopedMembers.length - 1] : null;
     return NextResponse.json({
-      members,
+      members: scopedMembers,
       nextCursor: last ? {
         beforeCreatedAt: last.createdAt,
         beforeMembershipId: last.membershipId,

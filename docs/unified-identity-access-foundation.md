@@ -94,3 +94,10 @@ Until these gates pass, the account screens are intentionally non-submitting and
 - Added bounded invitation listing without exposing token digests, organization/facility summary retrieval and owner identification in member-list results.
 - Invitation bearer tokens are displayed only after creation and are not re-fetched or persisted after page navigation. Email delivery and recipient-facing invitation acceptance UX remain unconfigured.
 - The console is limited to organization control-plane metadata; it does not expose patient or clinical data.
+
+
+## P59 — Facility scope lifecycle
+
+P59 adds server-authorized facility creation, suspension/reactivation and membership facility grant changes. Person identity remains shared across tenants; facility scope remains a separate membership grant. Each facility change re-resolves the actor's active membership, permissions and own facility scope inside the PostgreSQL transaction. Suspended facilities retain assignment records but are rejected by facility-scoped access resolution. Audit changes are appended to the tenant-scoped access event stream; this ledger is not cryptographically anchored. See `docs/facility-administration-scope-management.md`.
+
+Migration 0011 and the two additional runtime grants are CI-tested only and have not been applied to a deployed database. No clinical data endpoint or patient-data integration is enabled.

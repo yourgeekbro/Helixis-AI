@@ -53,9 +53,15 @@ export default async function OrganizationPage({
     />;
   }
 
-  const permittedFacilities = overview.facilities
-    .filter((facility) => access.context.facilityIds.has(facility.facilityId) && facility.status === "ACTIVE")
+  const scopedFacilities = overview.facilities
+    .filter((facility) => access.context.membership.facilityIds.includes(facility.facilityId));
+  const permittedFacilities = scopedFacilities
+    .filter((facility) => facility.status === "ACTIVE")
     .map((facility) => ({ facilityId: facility.facilityId, name: facility.name }));
+  const manageableFacilities = scopedFacilities.map((facility) => ({
+    facilityId: facility.facilityId, name: facility.name,
+    status: facility.status, timeZone: facility.timeZone,
+  }));
   return <OrganizationAdminConsole
     tenantId={tenantId}
     organizationName={overview.name}
@@ -63,6 +69,8 @@ export default async function OrganizationPage({
     currentUserName={session.principal.displayName}
     currentMembershipId={access.context.membership.membershipId}
     facilityOptions={permittedFacilities}
+    manageableFacilities={manageableFacilities}
+    canManageFacilities={access.context.permissions.has("organization.facilities.manage")}
     canManageMembers={access.context.permissions.has("organization.members.manage")}
     canManageRoles={access.context.permissions.has("organization.roles.manage")}
     canReadAudit={access.context.permissions.has("organization.audit.read")}

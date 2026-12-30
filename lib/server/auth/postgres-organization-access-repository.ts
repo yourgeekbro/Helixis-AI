@@ -80,6 +80,17 @@ export class PostgresOrganizationAccessRepository implements
     });
   }
 
+  async isFacilityActive(input: { tenantId: string; facilityId: string }): Promise<boolean> {
+    return this.inTenant(input.tenantId, async (tx) => {
+      const result = await tx.query<{ active: boolean }>(
+        "SELECT EXISTS(SELECT 1 FROM helixis_organization_facilities " +
+        "WHERE tenant_id=$1 AND facility_id=$2 AND status='ACTIVE') AS active",
+        [input.tenantId, input.facilityId],
+      );
+      return result.rows[0]?.active === true;
+    });
+  }
+
   async findRoles(input: { tenantId: string; roleIds: string[] }): Promise<OrganizationRole[]> {
     if (!input.roleIds.length) return [];
     return this.inTenant(input.tenantId, async (tx) => {
@@ -145,9 +156,28 @@ export class PostgresOrganizationAccessRepository implements
   }
 
   async createFacility(
-    facility: FacilityRecord, grantFacilityToMembership: { membershipId: string },
+    facility: FacilityRecord, actorInput: { membershipId: string; issuer: string; subject: string },
   ): Promise<FacilityRecord> {
+    if (!validTenantId(facility.tenantId) || !facility.facilityId.trim() ||
+        facility.facilityId.length > 128 || !facility.name.trim() || facility.name.trim().length > 160 ||
+        !facility.timeZone.trim() || facility.timeZone.length > 80 ||
+        !Number.isFinite(Date.parse(facility.createdAt)) || !Number.isFinite(Date.parse(facility.updatedAt))) {
+      throw new Error("FACILITY_INPUT_INVALID");
+    }
     return this.inTenant(facility.tenantId, async (tx) => {
+      const organization = await tx.query<{ status: string }>(
+        "SELECT status FROM helixis_organizations WHERE tenant_id=$1",
+        [facility.tenantId],
+      );
+      if (!organization.rows[0] || organization.rows[0].status !== "ACTIVE") {
+        throw new Error("ORGANIZATION_INACTIVE");
+      }
+      const actor = await this.resolveLifecycleActor(tx, {
+        tenantId: facility.tenantId, actorMembershipId: actorInput.membershipId,
+        actorIssuer: actorInput.issuer, actorSubject: actorInput.subject,
+      });
+      if (!actor) throw new Error("ACTOR_MEMBERSHIP_INACTIVE");
+      if (!actor.permissions.has("organization.facilities.manage")) throw new Error("PERMISSION_DENIED");
       await tx.query(
         "INSERT INTO helixis_organization_facilities " +
         "(tenant_id,facility_id,name,status,time_zone,created_at,updated_at) VALUES ($1,$2,$3,$4,$5,$6,$7)",
@@ -156,13 +186,17 @@ export class PostgresOrganizationAccessRepository implements
       );
       const grant = await tx.query<{ membership_id: string }>(
         "INSERT INTO helixis_membership_facilities (tenant_id,membership_id,facility_id) " +
-        "SELECT m.tenant_id,m.membership_id,$3 FROM helixis_organization_memberships m " +
-        "JOIN helixis_organizations o ON o.tenant_id=m.tenant_id " +
-        "WHERE m.tenant_id=$1 AND m.membership_id=$2 AND m.status='ACTIVE' AND o.status='ACTIVE' " +
-        "RETURNING membership_id",
-        [facility.tenantId, grantFacilityToMembership.membershipId, facility.facilityId],
+        "SELECT $1,$2,$3 WHERE EXISTS (SELECT 1 FROM helixis_organization_memberships " +
+        "WHERE tenant_id=$1 AND membership_id=$2 AND status='ACTIVE') RETURNING membership_id",
+        [facility.tenantId, actorInput.membershipId, facility.facilityId],
       );
       if (!grant.rows[0]) throw new Error("FACILITY_MEMBERSHIP_LINK_DENIED");
+      await this.appendAccessEvent(tx, {
+        tenantId: facility.tenantId, eventType: "FACILITY_CREATED",
+        actorMembershipId: actorInput.membershipId, actorIssuer: actorInput.issuer,
+        actorSubject: actorInput.subject, targetFacilityId: facility.facilityId,
+        eventData: { status: facility.status, timeZone: facility.timeZone },
+      });
       return facility;
     });
   }
@@ -218,7 +252,7 @@ export class PostgresOrganizationAccessRepository implements
       if (invitation.facilityIds.length) {
         const facilities = await tx.query<{ facility_id: string }>(
           "SELECT facility_id FROM helixis_organization_facilities " +
-          "WHERE tenant_id=$1 AND status='ACTIVE' AND facility_id=ANY($2::text[])",
+          "WHERE tenant_id=$1 AND status='ACTIVE' AND facility_id=ANY($2::text[]) FOR SHARE",
           [invitation.tenantId, invitation.facilityIds],
         );
         if (facilities.rows.length !== invitation.facilityIds.length) return "FACILITY_SCOPE_DENIED";
@@ -364,38 +398,44 @@ export class PostgresOrganizationAccessRepository implements
     input: {
       tenantId: string;
       eventType: "INVITATION_CREATED" | "INVITATION_ACCEPTED" | "INVITATION_REVOKED" |
-        "MEMBERSHIP_SUSPENDED" | "MEMBERSHIP_REVOKED";
+        "MEMBERSHIP_SUSPENDED" | "MEMBERSHIP_REVOKED" | "FACILITY_CREATED" |
+        "FACILITY_SUSPENDED" | "FACILITY_REACTIVATED" | "MEMBERSHIP_FACILITIES_CHANGED";
       actorMembershipId: string;
       actorIssuer: string;
       actorSubject: string;
       targetMembershipId?: string;
       targetInvitationId?: string;
+      targetFacilityId?: string;
+      eventData?: Record<string, unknown>;
     },
   ): Promise<void> {
     await tx.query(
       "INSERT INTO helixis_organization_access_events " +
       "(tenant_id,event_id,event_type,actor_membership_id,actor_issuer,actor_subject," +
-      "target_membership_id,target_invitation_id,occurred_at) " +
-      "VALUES ($1,$2,$3,$4,$5,$6,$7,$8,clock_timestamp())",
+      "target_membership_id,target_invitation_id,target_facility_id,occurred_at,event_data) " +
+      "VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,clock_timestamp(),$10::jsonb)",
       [input.tenantId, randomUUID(), input.eventType, input.actorMembershipId,
         input.actorIssuer, input.actorSubject, input.targetMembershipId ?? null,
-        input.targetInvitationId ?? null],
+        input.targetInvitationId ?? null, input.targetFacilityId ?? null,
+        JSON.stringify(input.eventData ?? {})],
     );
   }
 
   private async resolveLifecycleActor(
     tx: AuthSqlTransaction,
     input: { tenantId: string; actorMembershipId: string; actorIssuer: string; actorSubject: string },
-  ): Promise<{ permissions: Set<string> } | null> {
+  ): Promise<{ permissions: Set<string>; facilityIds: Set<string> } | null> {
     const result = await tx.query<{
       issuer: string; subject: string; membership_status: string;
-      organization_status: string; permissions: string[];
+      organization_status: string; permissions: string[]; facility_ids: string[];
     }>(
       "SELECT m.issuer,m.subject,m.status AS membership_status,o.status AS organization_status," +
       "ARRAY(SELECT DISTINCT p.permission FROM helixis_membership_roles mr " +
-      "JOIN helixis_organization_roles r ON r.tenant_id=mr.tenant_id AND r.role_id=mr.role_id " +
+      "JOIN helixis_organization_roles r ON r.tenant_id=mr.tenant_id AND r.role_id=mr.role_id AND r.status='ACTIVE' " +
       "CROSS JOIN LATERAL unnest(r.permissions) AS p(permission) " +
-      "WHERE mr.tenant_id=m.tenant_id AND mr.membership_id=m.membership_id ORDER BY p.permission) AS permissions " +
+      "WHERE mr.tenant_id=m.tenant_id AND mr.membership_id=m.membership_id ORDER BY p.permission) AS permissions," +
+      "ARRAY(SELECT mf.facility_id FROM helixis_membership_facilities mf " +
+      "WHERE mf.tenant_id=m.tenant_id AND mf.membership_id=m.membership_id ORDER BY mf.facility_id) AS facility_ids " +
       "FROM helixis_organization_memberships m " +
       "JOIN helixis_organizations o ON o.tenant_id=m.tenant_id " +
       "WHERE m.tenant_id=$1 AND m.membership_id=$2 FOR UPDATE OF m",
@@ -404,7 +444,148 @@ export class PostgresOrganizationAccessRepository implements
     const actor = result.rows[0];
     if (!actor || actor.membership_status !== "ACTIVE" || actor.organization_status !== "ACTIVE" ||
         actor.issuer !== input.actorIssuer || actor.subject !== input.actorSubject) return null;
-    return { permissions: new Set(strings(actor.permissions)) };
+    return {
+      permissions: new Set(strings(actor.permissions)),
+      facilityIds: new Set(strings(actor.facility_ids)),
+    };
+  }
+
+
+  async changeFacilityStatus(input: {
+    tenantId: string; actorMembershipId: string; actorIssuer: string; actorSubject: string;
+    facilityId: string; action: "SUSPEND" | "REACTIVATE";
+  }): Promise<
+    "UPDATED" | "NOT_FOUND" | "ORGANIZATION_INACTIVE" | "ACTOR_MEMBERSHIP_INACTIVE" |
+    "PERMISSION_DENIED" | "FACILITY_SCOPE_DENIED" | "INVALID_TRANSITION"
+  > {
+    return this.inTenant(input.tenantId, async (tx) => {
+      const organization = await tx.query<{ status: string }>(
+        "SELECT status FROM helixis_organizations WHERE tenant_id=$1", [input.tenantId],
+      );
+      if (!organization.rows[0] || organization.rows[0].status !== "ACTIVE") return "ORGANIZATION_INACTIVE";
+      const actor = await this.resolveLifecycleActor(tx, input);
+      if (!actor) return "ACTOR_MEMBERSHIP_INACTIVE";
+      if (!actor.permissions.has("organization.facilities.manage")) return "PERMISSION_DENIED";
+      if (!actor.facilityIds.has(input.facilityId)) return "FACILITY_SCOPE_DENIED";
+      const selected = await tx.query<{ status: string }>(
+        "SELECT status FROM helixis_organization_facilities WHERE tenant_id=$1 AND facility_id=$2 FOR UPDATE",
+        [input.tenantId, input.facilityId],
+      );
+      const facility = selected.rows[0];
+      if (!facility) return "NOT_FOUND";
+      const expected = input.action === "SUSPEND" ? "ACTIVE" : "SUSPENDED";
+      if (facility.status !== expected) return "INVALID_TRANSITION";
+      const nextStatus = input.action === "SUSPEND" ? "SUSPENDED" : "ACTIVE";
+      await tx.query(
+        "UPDATE helixis_organization_facilities SET status=$3,updated_at=clock_timestamp() " +
+        "WHERE tenant_id=$1 AND facility_id=$2",
+        [input.tenantId, input.facilityId, nextStatus],
+      );
+      await this.appendAccessEvent(tx, {
+        tenantId: input.tenantId,
+        eventType: input.action === "SUSPEND" ? "FACILITY_SUSPENDED" : "FACILITY_REACTIVATED",
+        actorMembershipId: input.actorMembershipId, actorIssuer: input.actorIssuer,
+        actorSubject: input.actorSubject, targetFacilityId: input.facilityId,
+        eventData: { previousStatus: facility.status, nextStatus },
+      });
+      return "UPDATED";
+    });
+  }
+
+  async changeMembershipFacilities(input: {
+    tenantId: string; actorMembershipId: string; actorIssuer: string; actorSubject: string;
+    targetMembershipId: string; grantFacilityIds: string[]; revokeFacilityIds: string[];
+  }): Promise<{
+    status: "UPDATED" | "NO_CHANGE" | "NOT_FOUND" | "ORGANIZATION_INACTIVE" |
+      "ACTOR_MEMBERSHIP_INACTIVE" | "PERMISSION_DENIED" | "FACILITY_SCOPE_DENIED" |
+      "SELF_CHANGE_DENIED" | "OWNER_CHANGE_DENIED" | "ALREADY_INACTIVE";
+    addedFacilityIds: string[]; removedFacilityIds: string[];
+  }> {
+    const grants = input.grantFacilityIds;
+    const revokes = input.revokeFacilityIds;
+    if (!Array.isArray(grants) || !Array.isArray(revokes) || grants.length > 100 || revokes.length > 100 ||
+        new Set(grants).size !== grants.length || new Set(revokes).size !== revokes.length ||
+        grants.some((id) => typeof id !== "string" || !id.trim() || id.length > 128) ||
+        revokes.some((id) => typeof id !== "string" || !id.trim() || id.length > 128) ||
+        grants.some((id) => revokes.includes(id)) || (!grants.length && !revokes.length)) {
+      throw new Error("FACILITY_SCOPE_INPUT_INVALID");
+    }
+    return this.inTenant(input.tenantId, async (tx) => {
+      const organization = await tx.query<{ status: string; owner_issuer: string; owner_subject: string }>(
+        "SELECT status,owner_issuer,owner_subject FROM helixis_organizations WHERE tenant_id=$1",
+        [input.tenantId],
+      );
+      const org = organization.rows[0];
+      if (!org || org.status !== "ACTIVE") return {
+        status: "ORGANIZATION_INACTIVE" as const, addedFacilityIds: [], removedFacilityIds: [],
+      };
+      const actor = await this.resolveLifecycleActor(tx, input);
+      if (!actor) return { status: "ACTOR_MEMBERSHIP_INACTIVE" as const, addedFacilityIds: [], removedFacilityIds: [] };
+      if (!actor.permissions.has("organization.members.manage") ||
+          !actor.permissions.has("organization.facilities.manage")) {
+        return { status: "PERMISSION_DENIED" as const, addedFacilityIds: [], removedFacilityIds: [] };
+      }
+      if (input.targetMembershipId === input.actorMembershipId) {
+        return { status: "SELF_CHANGE_DENIED" as const, addedFacilityIds: [], removedFacilityIds: [] };
+      }
+      const targetResult = await tx.query<{
+        issuer: string; subject: string; status: string; is_owner: boolean;
+      }>(
+        "SELECT m.issuer,m.subject,m.status," +
+        "EXISTS(SELECT 1 FROM helixis_membership_roles mr " +
+        "JOIN helixis_organization_roles r ON r.tenant_id=mr.tenant_id AND r.role_id=mr.role_id " +
+        "WHERE mr.tenant_id=m.tenant_id AND mr.membership_id=m.membership_id AND r.system_role='ORGANIZATION_OWNER') AS is_owner " +
+        "FROM helixis_organization_memberships m WHERE m.tenant_id=$1 AND m.membership_id=$2 FOR UPDATE OF m",
+        [input.tenantId, input.targetMembershipId],
+      );
+      const target = targetResult.rows[0];
+      if (!target) return { status: "NOT_FOUND" as const, addedFacilityIds: [], removedFacilityIds: [] };
+      if (target.status !== "ACTIVE") return { status: "ALREADY_INACTIVE" as const, addedFacilityIds: [], removedFacilityIds: [] };
+      if (target.is_owner || (target.issuer === org.owner_issuer && target.subject === org.owner_subject)) {
+        return { status: "OWNER_CHANGE_DENIED" as const, addedFacilityIds: [], removedFacilityIds: [] };
+      }
+      if ([...grants, ...revokes].some((id) => !actor.facilityIds.has(id))) {
+        return { status: "FACILITY_SCOPE_DENIED" as const, addedFacilityIds: [], removedFacilityIds: [] };
+      }
+      if (grants.length) {
+        const activeFacilities = await tx.query<{ facility_id: string }>(
+          "SELECT facility_id FROM helixis_organization_facilities " +
+          "WHERE tenant_id=$1 AND status='ACTIVE' AND facility_id=ANY($2::text[])",
+          [input.tenantId, grants],
+        );
+        if (activeFacilities.rows.length !== grants.length) {
+          return { status: "FACILITY_SCOPE_DENIED" as const, addedFacilityIds: [], removedFacilityIds: [] };
+        }
+      }
+      const added = grants.length ? await tx.query<{ facility_id: string }>(
+        "INSERT INTO helixis_membership_facilities (tenant_id,membership_id,facility_id) " +
+        "SELECT $1,$2,requested.facility_id FROM unnest($3::text[]) AS requested(facility_id) " +
+        "ON CONFLICT DO NOTHING RETURNING facility_id",
+        [input.tenantId, input.targetMembershipId, grants],
+      ) : { rows: [] as { facility_id: string }[] };
+      const removed = revokes.length ? await tx.query<{ facility_id: string }>(
+        "DELETE FROM helixis_membership_facilities WHERE tenant_id=$1 AND membership_id=$2 " +
+        "AND facility_id=ANY($3::text[]) RETURNING facility_id",
+        [input.tenantId, input.targetMembershipId, revokes],
+      ) : { rows: [] as { facility_id: string }[] };
+      const addedFacilityIds = added.rows.map((row) => row.facility_id).sort();
+      const removedFacilityIds = removed.rows.map((row) => row.facility_id).sort();
+      if (!addedFacilityIds.length && !removedFacilityIds.length) {
+        return { status: "NO_CHANGE" as const, addedFacilityIds, removedFacilityIds };
+      }
+      await tx.query(
+        "UPDATE helixis_organization_memberships SET updated_at=clock_timestamp() " +
+        "WHERE tenant_id=$1 AND membership_id=$2",
+        [input.tenantId, input.targetMembershipId],
+      );
+      await this.appendAccessEvent(tx, {
+        tenantId: input.tenantId, eventType: "MEMBERSHIP_FACILITIES_CHANGED",
+        actorMembershipId: input.actorMembershipId, actorIssuer: input.actorIssuer,
+        actorSubject: input.actorSubject, targetMembershipId: input.targetMembershipId,
+        eventData: { grantedFacilityIds: addedFacilityIds, revokedFacilityIds: removedFacilityIds },
+      });
+      return { status: "UPDATED" as const, addedFacilityIds, removedFacilityIds };
+    });
   }
 
   async changeMembershipStatus(input: {
@@ -665,7 +846,8 @@ export class PostgresOrganizationAccessRepository implements
     tenantId: string; limit?: number; before?: { occurredAt: string; eventId: string };
   }): Promise<Array<{
     eventId: string; eventType: string; actorIssuer: string; actorSubject: string;
-    targetMembershipId: string | null; targetInvitationId: string | null; occurredAt: string;
+    targetMembershipId: string | null; targetInvitationId: string | null;
+    targetFacilityId: string | null; eventData: Record<string, unknown>; occurredAt: string;
   }>> {
     const limit = input.limit ?? 50;
     if (!Number.isInteger(limit) || limit < 1 || limit > 100) throw new Error("ACCESS_EVENT_LIMIT_INVALID");
@@ -677,9 +859,10 @@ export class PostgresOrganizationAccessRepository implements
       const result = input.before
         ? await tx.query<{
           event_id: string; event_type: string; actor_issuer: string; actor_subject: string;
-          target_membership_id: string | null; target_invitation_id: string | null; occurred_at: string | Date;
+          target_membership_id: string | null; target_invitation_id: string | null;
+          target_facility_id: string | null; event_data: Record<string, unknown>; occurred_at: string | Date;
         }>(
-          "SELECT event_id,event_type,actor_issuer,actor_subject,target_membership_id,target_invitation_id,occurred_at " +
+          "SELECT event_id,event_type,actor_issuer,actor_subject,target_membership_id,target_invitation_id,target_facility_id,event_data,occurred_at " +
           "FROM helixis_organization_access_events WHERE tenant_id=$1 " +
           "AND (occurred_at,event_id) < ($2::timestamptz,$3::uuid) " +
           "ORDER BY occurred_at DESC,event_id DESC LIMIT $4",
@@ -687,9 +870,10 @@ export class PostgresOrganizationAccessRepository implements
         )
         : await tx.query<{
           event_id: string; event_type: string; actor_issuer: string; actor_subject: string;
-          target_membership_id: string | null; target_invitation_id: string | null; occurred_at: string | Date;
+          target_membership_id: string | null; target_invitation_id: string | null;
+          target_facility_id: string | null; event_data: Record<string, unknown>; occurred_at: string | Date;
         }>(
-          "SELECT event_id,event_type,actor_issuer,actor_subject,target_membership_id,target_invitation_id,occurred_at " +
+          "SELECT event_id,event_type,actor_issuer,actor_subject,target_membership_id,target_invitation_id,target_facility_id,event_data,occurred_at " +
           "FROM helixis_organization_access_events WHERE tenant_id=$1 " +
           "ORDER BY occurred_at DESC,event_id DESC LIMIT $2",
           [input.tenantId, limit],
@@ -698,7 +882,8 @@ export class PostgresOrganizationAccessRepository implements
         eventId: row.event_id, eventType: row.event_type,
         actorIssuer: row.actor_issuer, actorSubject: row.actor_subject,
         targetMembershipId: row.target_membership_id,
-        targetInvitationId: row.target_invitation_id, occurredAt: toIso(row.occurred_at),
+        targetInvitationId: row.target_invitation_id, targetFacilityId: row.target_facility_id,
+        eventData: row.event_data ?? {}, occurredAt: toIso(row.occurred_at),
       }));
     });
   }
