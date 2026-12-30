@@ -15,7 +15,7 @@ export interface OrganizationCreationRepository {
   }): Promise<OrganizationRecord>;
 }
 export interface FacilityRepository {
-  createFacility(facility: FacilityRecord, grantFacilityToMembership: { membershipId: string }): Promise<FacilityRecord>;
+  createFacility(facility: FacilityRecord, actor: { membershipId: string; issuer: string; subject: string }): Promise<FacilityRecord>;
 }
 export type OrganizationLifecycleErrorCode =
   | "IDENTITY_INVALID" | "EMAIL_NOT_VERIFIED" | "ORGANIZATION_NAME_INVALID"
@@ -68,13 +68,20 @@ export async function createFacility(
   if (access.tenantId !== input.tenantId || !access.permissions.has("organization.facilities.manage")) {
     throw new OrganizationLifecycleError("FACILITY_PERMISSION_DENIED");
   }
-  if (!input.facilityId?.trim() || !input.name?.trim() || input.name.length > 160 ||
-      !input.timeZone?.trim() || input.timeZone.length > 80 || !validTime(now)) {
+  let validTimeZone = false;
+  try { new Intl.DateTimeFormat("en-US", { timeZone: input.timeZone }).format(new Date(now)); validTimeZone = true; }
+  catch { validTimeZone = false; }
+  if (!input.facilityId?.trim() || input.facilityId.length > 128 || !input.name?.trim() || input.name.trim().length > 160 ||
+      !input.timeZone?.trim() || input.timeZone.length > 80 || !validTime(now) || !validTimeZone) {
     throw new OrganizationLifecycleError("FACILITY_INPUT_INVALID");
   }
   const facility: FacilityRecord = {
     facilityId: input.facilityId, tenantId: input.tenantId, name: input.name.trim(),
     status: "ACTIVE", timeZone: input.timeZone, createdAt: now, updatedAt: now,
   };
-  return repository.createFacility(facility, { membershipId: access.membership.membershipId });
+  return repository.createFacility(facility, {
+    membershipId: access.membership.membershipId,
+    issuer: access.principal.issuer,
+    subject: access.principal.subject,
+  });
 }
