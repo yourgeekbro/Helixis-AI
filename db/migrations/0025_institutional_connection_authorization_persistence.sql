@@ -159,7 +159,7 @@ BEGIN
     RAISE EXCEPTION 'integration registration not found' USING ERRCODE = 'P0001';
   END IF;
 
-  IF registration.registration_state IN ('REVOKED','RETIRED') THEN
+  IF registration.registration_state IN ('SUSPENDED','REVOKED','RETIRED') THEN
     RAISE EXCEPTION 'integration registration is not eligible for authorization'
       USING ERRCODE = 'P0001';
   END IF;
@@ -212,6 +212,9 @@ LANGUAGE plpgsql
 SET search_path = public, pg_temp
 AS $$
 BEGIN
+  PERFORM pg_advisory_xact_lock(
+    hashtextextended('institution-authorization-event:' || NEW.tenant_id || ':' || NEW.authorization_id, 0)
+  );
   IF EXISTS (
     SELECT 1 FROM public.helixis_institution_connection_authorization_events e
      WHERE e.tenant_id = NEW.tenant_id AND e.authorization_id = NEW.authorization_id
@@ -239,12 +242,14 @@ DECLARE
   previous_status TEXT;
   authorization_expiry TIMESTAMPTZ;
   authorization_decider TEXT;
+  authorization_decided_at TIMESTAMPTZ;
 BEGIN
   PERFORM pg_advisory_xact_lock(
     hashtextextended('institution-authorization-event:' || NEW.tenant_id || ':' || NEW.authorization_id, 0)
   );
 
-  SELECT expires_at, authorized_by INTO authorization_expiry, authorization_decider
+  SELECT expires_at, authorized_by, decided_at
+    INTO authorization_expiry, authorization_decider, authorization_decided_at
     FROM public.helixis_institution_connection_authorizations
    WHERE tenant_id = NEW.tenant_id AND authorization_id = NEW.authorization_id;
   IF NOT FOUND THEN
@@ -264,7 +269,7 @@ BEGIN
       RAISE EXCEPTION 'invalid initial institutional authorization event'
         USING ERRCODE = 'P0001';
     END IF;
-    IF NEW.actor_ref <> authorization_decider THEN
+    IF NEW.actor_ref <> authorization_decider OR NEW.occurred_at <> authorization_decided_at THEN
       RAISE EXCEPTION 'initial authorization event actor must match the institutional authorizer'
         USING ERRCODE = 'P0001';
     END IF;
