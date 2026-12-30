@@ -136,6 +136,24 @@ test("PostgreSQL tenant authorization enforces RLS, granular roles, facility sco
       roleIds: ["clinician"], facilityIds: ["facility-one"],
       expiresAt: new Date(Date.now() + 15 * 60 * 1000).toISOString(),
     }, adminAccess.context, repository, new Date().toISOString());
+    const scopeTargetInvite = await createOrganizationInvitation({
+      invitationId: "invite-scope-target", email: "scope-target@example.test",
+      roleIds: ["clinician"], facilityIds: ["facility-one"],
+      expiresAt: new Date(Date.now() + 15 * 60 * 1000).toISOString(),
+    }, ownerWithFacilities.context, repository, new Date().toISOString());
+    const scopeTarget = await acceptOrganizationInvitation({
+      tenantId: "tenant-one", token: scopeTargetInvite.token, acceptedAt: new Date().toISOString(),
+    }, {
+      issuer: "https://identity.example.test", subject: "scope-target",
+      displayName: "Synthetic Scope Target", email: "scope-target@example.test", emailVerified: true,
+      authenticatedAt: new Date(Date.now() - 30000).toISOString(), expiresAt: expires,
+    }, repository);
+    const outOfScopeGrant = await repository.changeMembershipFacilities({
+      tenantId: "tenant-one", actorMembershipId: adminAccess.context.membership.membershipId,
+      actorIssuer: organizationAdmin.issuer, actorSubject: organizationAdmin.subject,
+      targetMembershipId: scopeTarget.membershipId, grantFacilityIds: ["facility-two"], revokeFacilityIds: [],
+    });
+    assert.equal(outOfScopeGrant.status, "FACILITY_SCOPE_DENIED");
     assert.equal(await repository.changeMembershipStatus({
       tenantId: "tenant-one", actorMembershipId: ownerMembershipId,
       actorIssuer: owner.issuer, actorSubject: owner.subject,
