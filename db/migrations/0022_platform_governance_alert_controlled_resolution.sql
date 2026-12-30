@@ -139,8 +139,9 @@ GRANT SELECT ON public.helixis_platform_operators,
   public.helixis_platform_governance_alert_followups,
   public.helixis_platform_governance_alert_verifications
   TO helixis_platform_governance_executor;
--- FOR UPDATE requires UPDATE privilege on a column; no row mutation is permitted.
-GRANT UPDATE (verification_id) ON public.helixis_platform_governance_alert_verifications
+-- FOR UPDATE on the P69 follow-up row requires a column-scoped UPDATE grant.
+-- The existing immutable-history trigger still rejects any actual row mutation.
+GRANT UPDATE (followup_id) ON public.helixis_platform_governance_alert_followups
   TO helixis_platform_governance_executor;
 GRANT INSERT,SELECT ON public.helixis_platform_governance_alert_resolutions
   TO helixis_platform_governance_executor;
