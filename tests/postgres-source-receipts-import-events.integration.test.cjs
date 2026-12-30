@@ -277,7 +277,7 @@ test("PostgreSQL institutional connection authorization is tenant-isolated, appe
       }), "APPENDED");
     }
 
-    const suspendedRegistration = await createRegistrationAuthorization(
+    await createRegistrationAuthorization(
       "registration-suspended", "authorization-suspended",
     );
     await transitionRegistration("registration-suspended", "ACTIVATE", t2, "activate-suspended-fixture");
