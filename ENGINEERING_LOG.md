@@ -1869,3 +1869,22 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - Database migration deployment is **blocked** pending the high-severity schema, role-hardening, receipt-scope/concurrency, runner, and full-chain test work.
 - Approved next engineering sequence: resolve OIDC schema lineage; correct role and receipt enforcement; implement a checksummed, advisory-locked, transaction-per-migration runner; test the complete chain on disposable PostgreSQL 16; then rehearse backup/restore and recovery.
 - Existing production activation restrictions remain unchanged. CI validation does not authorize migration deployment or clinical/source-system activation.
+
+## DBM-001 — OIDC transaction schema compatibility — 2026-12-30
+
+**Changes**
+- Add forward migration `0027_oidc_transaction_schema_compatibility.sql` to reconcile the P17 KMS-envelope and P55 sealed-transaction representations without rewriting the historical 0002/0008 files.
+- Keep both encrypted storage representations as mutually exclusive row formats. The database constraint rejects partial or mixed representations; the P55 digest, sealed payload length and redirect URI constraints are enforced on the unified schema.
+- Preserve existing legacy transaction rows byte-for-byte. The migration does not decrypt, re-encrypt, expire or delete short-lived transactions.
+- Update the P17 and P55 PostgreSQL integration tests to exercise the compatibility schema. The P55 integration test now applies 0002 → 0008 → 0027 and seeds a synthetic legacy transaction before the later migrations to prove its fields survive unchanged.
+- Add the P55 auth-runtime PostgreSQL integration test to `npm run test:postgres`, which previously omitted it.
+- Document the ordered OIDC migration chain and runtime compatibility contract.
+
+**Safety and deployment boundary**
+- This is a forward-only schema change intended for an approved privileged migration role. The app runtime grants are separate and remain narrowly scoped.
+- The P55 adapter continues to use its configured transaction encryption key; the P17 adapter continues to receive its cipher from the deployment/KMS boundary. The migration does not choose a production key-management service.
+- No live, staging or production database was accessed and no migration was deployed. OIDC/clinical production activation remains subject to the broader DBM-002–DBM-007 blockers and institutional approval.
+
+**Validation**
+- PR #86 implementation head `b7695c6fb43f92d196301ad18f43d2a66cbcf918` passed PostgreSQL repository integration and lint/typecheck/unit tests/production build in CI run 52782670697.
+- The engineering-log-only follow-up head is rechecked separately. Migration 0027 is CI-tested only and has not been deployed.

@@ -14,6 +14,27 @@ P17 adds a PostgreSQL adapter for the existing one-time OIDC transaction-store c
 - Expired matching rows are deleted and rejected. The expiry index supports a separately scheduled cleanup operation for abandoned rows.
 - The pre-authentication table has no tenant key because no authenticated tenant context exists at login initiation. Use a dedicated, narrowly privileged runtime database role.
 
+## Shared schema compatibility
+
+P55 introduced a second adapter over the same transaction table. Migration
+`0002_oidc_authorization_transactions.sql` stores the complete transaction in
+an injected KMS-backed ciphertext envelope; migration
+`0008_oidc_sessions.sql` describes the P55 sealed-transaction fields. Because
+the latter uses `CREATE TABLE IF NOT EXISTS`, it does not alter a table already
+created by 0002.
+
+Migration `0027_oidc_transaction_schema_compatibility.sql` adds the P55 fields
+and retains the legacy envelope columns. Each row must contain exactly one
+complete storage representation. Existing encrypted rows are retained byte
+for byte; the migration never decrypts, re-encrypts, expires, or deletes them.
+The P17 adapter continues to use the injected cipher columns, while P55 uses
+`nonce_digest`, `sealed_transaction`, and `redirect_uri`.
+
+The sequential PostgreSQL regression applies 0002, 0008, then 0027 and checks
+that a synthetic row written using the legacy representation survives without
+mutation. The legacy adapter is also tested against the resulting compatibility
+schema.
+
 ## Deployment requirements (not implemented here)
 
 The deployment must provide a vetted authenticated-encryption implementation backed by an approved KMS/secret-management system. It must enforce unique nonces per key as required by its selected AEAD algorithm, authenticate the envelope, retain old decryption keys for the maximum transaction lifetime, and fail closed on unknown key IDs or authentication-tag failures. Do not commit key material or use a static development key in production.
