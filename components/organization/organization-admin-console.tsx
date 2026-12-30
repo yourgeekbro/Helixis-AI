@@ -450,7 +450,7 @@ export function OrganizationAdminConsole(props: Props) {
             <form className="org-invite-form" onSubmit={createInvitation}>
               <label className="org-field"><span>Email address</span><input type="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="person@organization.com" required maxLength={254} autoComplete="email" /></label>
               <label className="org-field"><span>Organization role</span><select value={roleId} onChange={(event) => setRoleId(event.target.value)}>
-                {ROLE_OPTIONS.map((role) => <option key={role.id} value={role.id}>{role.label}</option>)}
+                {roles.filter((role) => role.status === "ACTIVE" && role.systemRole !== "ORGANIZATION_OWNER").map((role) => <option key={role.roleId} value={role.roleId}>{role.name}</option>)}
               </select></label>
               <div className="org-field org-facility-field"><span>Facility access</span>
                 <div className="org-facility-options">
