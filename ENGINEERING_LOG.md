@@ -1330,3 +1330,8 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - Initial P63 run [#52689777780](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52689777780) passed lint, typecheck and production build but failed the PostgreSQL job: Node's test runner executed three integration-test files concurrently against the same database. Their migration setup and teardown raced, producing missing-table and missing-role errors.
 - Changed `test:postgres` to use Node's `--test-concurrency=1`, preserving the existing test files and assertions while serializing suites that share the database. No schema, RLS policy, authorization check or runtime grant was weakened.
 - Rerun required; migration 0014 remains CI-only and is not deployment-approved until the serialized PostgreSQL suite passes.
+
+
+#### P63 CI correction — platform review test actor mapping — 2026-12-30
+- Serialized PostgreSQL run [#52690658879](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52690658879) passed lint, typecheck and build and removed the cross-suite database race. The remaining PostgreSQL failure was an integration-test caller mismatch: `reviewOrganization` accepts `actorIssuer` / `actorSubject`, but the test spread an object with `issuer` / `subject`. The operator lookup therefore received undefined identity values and correctly returned `PLATFORM_PERMISSION_DENIED`.
+- Updated both approval and rejection test calls to pass the explicit actor identity fields. No production authorization logic, operator allowlist, or permission boundary was changed. A new PostgreSQL CI pass is required before P63 is validated.
