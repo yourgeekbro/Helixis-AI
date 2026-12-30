@@ -36,6 +36,7 @@ interface StoredTransactionRow {
 }
 
 interface ProtectedTransactionPayload {
+  nonce: string;
   nonceDigest: string;
   pkceVerifier: string;
   redirectUri: string;
@@ -68,6 +69,7 @@ export class PostgresOidcAuthorizationTransactionStore implements OidcAuthorizat
       !Number.isFinite(createdAt) ||
       !Number.isFinite(expiresAt) ||
       expiresAt <= createdAt ||
+      !transaction.nonce ||
       !transaction.pkceVerifier ||
       !transaction.nonceDigest ||
       !transaction.redirectUri
@@ -79,6 +81,7 @@ export class PostgresOidcAuthorizationTransactionStore implements OidcAuthorizat
     const expiresAtIso = new Date(expiresAt).toISOString();
     const aad = transactionAssociatedData(transaction.stateDigest, createdAtIso, expiresAtIso);
     const protectedPayload: ProtectedTransactionPayload = {
+      nonce: transaction.nonce,
       nonceDigest: transaction.nonceDigest,
       pkceVerifier: transaction.pkceVerifier,
       redirectUri: transaction.redirectUri,
@@ -138,9 +141,11 @@ export class PostgresOidcAuthorizationTransactionStore implements OidcAuthorizat
       throw new Error("Stored OIDC transaction payload is invalid.");
     }
     if (
+      typeof payload.nonce !== "string" ||
       typeof payload.nonceDigest !== "string" ||
       typeof payload.pkceVerifier !== "string" ||
       typeof payload.redirectUri !== "string" ||
+      !payload.nonce ||
       !payload.nonceDigest ||
       !payload.pkceVerifier ||
       !payload.redirectUri
@@ -150,6 +155,7 @@ export class PostgresOidcAuthorizationTransactionStore implements OidcAuthorizat
 
     return {
       stateDigest,
+      nonce: payload.nonce,
       nonceDigest: payload.nonceDigest,
       pkceVerifier: payload.pkceVerifier,
       redirectUri: payload.redirectUri,
