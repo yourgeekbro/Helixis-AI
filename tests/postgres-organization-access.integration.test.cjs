@@ -565,6 +565,11 @@ test("PostgreSQL tenant authorization enforces RLS, granular roles, facility sco
         [finalVerification.rows[0].verification_id,owner.issuer]),
       /already has a resolution record/i,
     );
+    await assert.rejects(
+      () => admin.query("SELECT public.helixis_record_platform_governance_alert_verification($1,'NOT_VERIFIED',$2,'independent-reviewer-2','Attempt after resolution',NULL,NULL)",
+        [followupId.rows[0].followup_id,owner.issuer]),
+      /cannot be appended after alert resolution/i,
+    );
     const alertAfterResolution = await admin.query(
       "SELECT status,acknowledgement_rationale FROM helixis_platform_governance_alert_outbox WHERE alert_id=$1",
       [alertToAcknowledge.rows[0].alert_id],
