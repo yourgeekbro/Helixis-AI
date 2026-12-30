@@ -9,7 +9,7 @@
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
     "test": "tsc --project tsconfig.test.json && node --test tests/*.test.cjs",
-    "test:postgres": "tsc --project tsconfig.test.json && node --test --test-concurrency=1 tests/postgres-review-repository.integration.test.cjs tests/postgres-oidc-transaction-store.integration.test.cjs tests/postgres-organization-access.integration.test.cjs tests/postgres-integration-registry.integration.test.cjs tests/postgres-institutional-connection-authorization.integration.test.cjs tests/postgres-sandbox-runner-trust.integration.test.cjs"
+    "test:postgres": "tsc --project tsconfig.test.json && node --test --test-concurrency=1 tests/postgres-review-repository.integration.test.cjs tests/postgres-oidc-transaction-store.integration.test.cjs tests/postgres-organization-access.integration.test.cjs tests/postgres-integration-registry.integration.test.cjs tests/postgres-sandbox-runner-trust.integration.test.cjs tests/postgres-source-receipts-import-events.integration.test.cjs"
   },
   "dependencies": {
     "next": "^15.3.0",
