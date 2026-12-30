@@ -8,6 +8,30 @@ import {
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+export async function GET(
+  request: NextRequest,
+  { params }: { params: Promise<{ tenantId: string }> },
+) {
+  const { tenantId } = await params;
+  const resolved = await resolveOrganizationApiContext(request, tenantId, false);
+  if (!resolved.ok) return resolved.response;
+  if (!hasOrganizationPermission(resolved.context, "organization.members.manage")) {
+    return jsonApiError("PERMISSION_DENIED", 403);
+  }
+  const limit = Number(request.nextUrl.searchParams.get("limit") ?? "50");
+  if (!Number.isInteger(limit) || limit < 1 || limit > 100) {
+    return jsonApiError("LIMIT_INVALID", 400);
+  }
+  try {
+    const invitations = await resolved.context.repository.listInvitations({ tenantId, limit });
+    return NextResponse.json({ invitations }, {
+      headers: { "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" },
+    });
+  } catch {
+    return jsonApiError("INVITATION_LIST_UNAVAILABLE", 503);
+  }
+}
+
 export async function POST(
   request: NextRequest,
   { params }: { params: Promise<{ tenantId: string }> },

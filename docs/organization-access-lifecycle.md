@@ -74,7 +74,7 @@ All integration fixtures are synthetic.
 
 - Migration 0010 is CI-tested but has not been applied to a deployed database. The actual role grants are not provisioned.
 - No production OIDC issuer, client registration or deployment secrets are selected/configured.
-- Invitation email delivery, resend, invitation-list UI, organization administrator UI, custom roles, owner transfer, membership reactivation, and membership/facility change workflows remain future work.
+- P58 adds the initial organization administrator console and invitation listing. Invitation email delivery, resend, recipient-facing acceptance UX, custom roles, owner transfer, membership reactivation, and membership/facility change workflows remain future work.
 - The current organization, Integration Console and Clinical Workspace pages remain safe placeholders; these APIs manage access metadata only.
 - This milestone does not enable patient data, live EHR/HIS integration, chart writes, clinical recommendations or autonomous clinical decisions.
 - Institutional review, deployment verification, retention policy, operational alerting, backups and recovery remain required.

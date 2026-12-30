@@ -22,6 +22,7 @@ type MembershipRow = {
   invited_by_issuer: string | null; invited_by_subject: string | null;
   joined_at: string | Date | null; created_at: string | Date; updated_at: string | Date;
   organization_status: OrganizationRecord["status"];
+  is_owner?: boolean;
 };
 type RoleRow = {
   role_id: string; tenant_id: string; name: string; permissions: string[];
@@ -546,7 +547,7 @@ export class PostgresOrganizationAccessRepository implements
   }): Promise<Array<{
     membershipId: string; issuer: string; subject: string; status: OrganizationMembership["status"];
     roleIds: string[]; facilityIds: string[]; joinedAt: string | null;
-    createdAt: string; updatedAt: string;
+    createdAt: string; updatedAt: string; isOwner: boolean;
   }>> {
     const limit = input.limit ?? 50;
     if (!Number.isInteger(limit) || limit < 1 || limit > 100) throw new Error("MEMBERSHIP_LIMIT_INVALID");
@@ -558,6 +559,11 @@ export class PostgresOrganizationAccessRepository implements
           "SELECT m.membership_id,m.tenant_id,m.issuer,m.subject,m.status," +
           "m.invited_by_issuer,m.invited_by_subject,m.joined_at,m.created_at,m.updated_at," +
           "o.status AS organization_status," +
+          "((m.issuer=o.owner_issuer AND m.subject=o.owner_subject) OR EXISTS(" +
+          "SELECT 1 FROM helixis_membership_roles owner_mr JOIN helixis_organization_roles owner_r " +
+          "ON owner_r.tenant_id=owner_mr.tenant_id AND owner_r.role_id=owner_mr.role_id " +
+          "WHERE owner_m.tenant_id=m.tenant_id AND owner_m.membership_id=m.membership_id " +
+          "AND owner_r.system_role='ORGANIZATION_OWNER')) AS is_owner," +
           "ARRAY(SELECT mr.role_id FROM helixis_membership_roles mr " +
           "WHERE mr.tenant_id=m.tenant_id AND mr.membership_id=m.membership_id ORDER BY mr.role_id) AS role_ids," +
           "ARRAY(SELECT mf.facility_id FROM helixis_membership_facilities mf " +
@@ -571,6 +577,11 @@ export class PostgresOrganizationAccessRepository implements
           "SELECT m.membership_id,m.tenant_id,m.issuer,m.subject,m.status," +
           "m.invited_by_issuer,m.invited_by_subject,m.joined_at,m.created_at,m.updated_at," +
           "o.status AS organization_status," +
+          "((m.issuer=o.owner_issuer AND m.subject=o.owner_subject) OR EXISTS(" +
+          "SELECT 1 FROM helixis_membership_roles owner_mr JOIN helixis_organization_roles owner_r " +
+          "ON owner_r.tenant_id=owner_mr.tenant_id AND owner_r.role_id=owner_mr.role_id " +
+          "WHERE owner_m.tenant_id=m.tenant_id AND owner_m.membership_id=m.membership_id " +
+          "AND owner_r.system_role='ORGANIZATION_OWNER')) AS is_owner," +
           "ARRAY(SELECT mr.role_id FROM helixis_membership_roles mr " +
           "WHERE mr.tenant_id=m.tenant_id AND mr.membership_id=m.membership_id ORDER BY mr.role_id) AS role_ids," +
           "ARRAY(SELECT mf.facility_id FROM helixis_membership_facilities mf " +
@@ -584,6 +595,68 @@ export class PostgresOrganizationAccessRepository implements
         status: row.status, roleIds: strings(row.role_ids), facilityIds: strings(row.facility_ids),
         joinedAt: row.joined_at ? toIso(row.joined_at) : null,
         createdAt: toIso(row.created_at), updatedAt: toIso(row.updated_at),
+        isOwner: row.is_owner === true,
+      }));
+    });
+  }
+
+  async getOrganizationOverview(tenantId: string): Promise<{
+    tenantId: string; name: string; type: OrganizationRecord["type"]; status: OrganizationRecord["status"];
+    facilities: Array<{ facilityId: string; name: string; status: FacilityRecord["status"]; timeZone: string }>;
+  } | null> {
+    return this.inTenant(tenantId, async (tx) => {
+      const organization = await tx.query<{
+        tenant_id: string; name: string; organization_type: OrganizationRecord["type"];
+        status: OrganizationRecord["status"];
+      }>(
+        "SELECT tenant_id,name,organization_type,status FROM helixis_organizations WHERE tenant_id=$1",
+        [tenantId],
+      );
+      const row = organization.rows[0];
+      if (!row) return null;
+      const facilities = await tx.query<{
+        facility_id: string; name: string; status: FacilityRecord["status"]; time_zone: string;
+      }>(
+        "SELECT facility_id,name,status,time_zone FROM helixis_organization_facilities " +
+        "WHERE tenant_id=$1 ORDER BY name,facility_id",
+        [tenantId],
+      );
+      return {
+        tenantId: row.tenant_id, name: row.name, type: row.organization_type, status: row.status,
+        facilities: facilities.rows.map((facility) => ({
+          facilityId: facility.facility_id, name: facility.name,
+          status: facility.status, timeZone: facility.time_zone,
+        })),
+      };
+    });
+  }
+
+  async listInvitations(input: { tenantId: string; limit?: number }): Promise<Array<{
+    invitationId: string; normalizedEmail: string; status: OrganizationInvitation["status"];
+    roleIds: string[]; facilityIds: string[]; expiresAt: string; createdAt: string;
+  }>> {
+    const limit = input.limit ?? 50;
+    if (!Number.isInteger(limit) || limit < 1 || limit > 100) throw new Error("INVITATION_LIMIT_INVALID");
+    return this.inTenant(input.tenantId, async (tx) => {
+      const result = await tx.query<{
+        invitation_id: string; normalized_email: string; status: OrganizationInvitation["status"];
+        expires_at: string | Date; created_at: string | Date; role_ids: string[]; facility_ids: string[];
+      }>(
+        "SELECT i.invitation_id,i.normalized_email," +
+        "CASE WHEN i.status='PENDING' AND i.expires_at<=clock_timestamp() THEN 'EXPIRED' ELSE i.status END AS status," +
+        "i.expires_at,i.created_at," +
+        "ARRAY(SELECT ir.role_id FROM helixis_invitation_roles ir " +
+        "WHERE ir.tenant_id=i.tenant_id AND ir.invitation_id=i.invitation_id ORDER BY ir.role_id) AS role_ids," +
+        "ARRAY(SELECT inf.facility_id FROM helixis_invitation_facilities inf " +
+        "WHERE inf.tenant_id=i.tenant_id AND inf.invitation_id=i.invitation_id ORDER BY inf.facility_id) AS facility_ids " +
+        "FROM helixis_organization_invitations i WHERE i.tenant_id=$1 " +
+        "ORDER BY i.created_at DESC,i.invitation_id DESC LIMIT $2",
+        [input.tenantId, limit],
+      );
+      return result.rows.map((row) => ({
+        invitationId: row.invitation_id, normalizedEmail: row.normalized_email,
+        status: row.status, roleIds: strings(row.role_ids), facilityIds: strings(row.facility_ids),
+        expiresAt: toIso(row.expires_at), createdAt: toIso(row.created_at),
       }));
     });
   }

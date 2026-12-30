@@ -1224,3 +1224,18 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - Follow-up [#52615129279](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52615129279) passed the quality job, then PostgreSQL integration exposed a test-only hash helper error: the synthetic-session fixture passed its value where the hash algorithm was required. Corrected it to use createHash("sha256").update(value).digest("hex").
 - Final run [#52615507267](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52615507267) passed both jobs in full. No production authorization policy or schema was weakened to accommodate the test correction.
 - PR [#61](https://github.com/yourgeekbro/Helixis-AI/pull/61) remains open and unmerged for review.
+
+
+## P58 — Organization Administrator Console — 2026-12-30
+- Replaced the placeholder organization workspace with a server-rendered access gate and a client-side management console at /organizations/{tenantId}. The page resolves the verified session, current tenant membership, active organization and effective permission set before providing organization data.
+- Added a server-side organization overview query for organization metadata and facility metadata. Only active facilities present in the current person's own facility grant are passed to the browser as invitation choices.
+- Extended the bounded membership listing with a server-computed isOwner marker derived from the organization owner identity and/or owner system role. The console marks the current membership using the server-resolved membership ID and does not offer self-removal or owner-removal controls; P57 API checks remain authoritative.
+- Added bounded invitation listing. The query derives EXPIRED status for past-due pending invitations and returns only normalized email, status, role IDs, facility IDs and dates; it never returns token digests or bearer tokens.
+- Added People & invitations interface with fixed system-managed role templates, facility-scope selection, member status/role/facility display, invitation status/revocation, and explicit one-time bearer token display/copy after creation. Invite creation UI is shown only when both organization.members.manage and organization.roles.manage are present.
+- Added Access history interface gated by organization.audit.read. It displays the P57 database append-only access event stream without describing it as a cryptographically anchored ledger.
+- All browser mutations use the existing P57 same-origin routes; all list requests call server authorization APIs. No browser-supplied role claims or facility scope are trusted.
+- Added PostgreSQL integration assertions for organization/facility overview metadata, invitation listing without token digest disclosure, revoked invitation status and owner detection. Added docs/organization-admin-console.md and updated the identity/access architecture notes.
+- Added feat/organization-access-lifecycle to the CI pull_request base-branch filter so the stacked P58 pull request receives both quality and PostgreSQL jobs.
+- P58 implementation committed to feat/organization-administrator-console; CI validation pending.
+- Invitation email delivery, recipient-facing acceptance UI, organization creation/approval, facility creation/reassignment, owner transfer, custom roles and membership reactivation remain unimplemented.
+- No live patient data, EHR/HIS connection, clinical endpoint, chart write, clinical recommendation or autonomous clinical decision capability is enabled.
