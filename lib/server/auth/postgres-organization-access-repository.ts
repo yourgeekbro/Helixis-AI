@@ -497,6 +497,7 @@ export class PostgresOrganizationAccessRepository implements
 
   async acceptOwnershipTransfer(input:{tenantId:string;transferId:string;actorIssuer:string;actorSubject:string}):
     Promise<"ACCEPTED"|"ORGANIZATION_INACTIVE"|"NOT_FOUND"|"TARGET_MISMATCH"|"OWNER_CHANGED"|"EXPIRED"|"ROLE_CONFIGURATION_INVALID">{
+    if (!/^[0-9a-f-]{36}$/i.test(input.transferId)) return "NOT_FOUND";
     return this.inTenant(input.tenantId,async(tx)=>{
       const orgResult=await tx.query<{status:string;owner_issuer:string;owner_subject:string}>(
         "SELECT status,owner_issuer,owner_subject FROM helixis_organizations WHERE tenant_id=$1 FOR UPDATE",[input.tenantId]);
