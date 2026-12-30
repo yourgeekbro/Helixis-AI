@@ -485,6 +485,94 @@ test("PostgreSQL tenant authorization enforces RLS, granular roles, facility sco
     );
     assert.equal(alertAfterVerification.rows[0].status,"ACKNOWLEDGED",
       "verification must not implicitly close or mutate the alert");
+    // P71: only the latest VERIFIED assessment and a third active operator can resolve.
+    await admin.query(
+      "INSERT INTO helixis_platform_operators(issuer,subject,status) VALUES ($1,'independent-reviewer-3','ACTIVE') ON CONFLICT DO NOTHING",
+      [owner.issuer],
+    );
+    const notVerifiedId = await admin.query(
+      "SELECT public.helixis_record_platform_governance_alert_verification($1,'NOT_VERIFIED',$2,'independent-reviewer-2','Synthetic negative assessment',NULL,NULL) AS verification_id",
+      [followupId.rows[0].followup_id,owner.issuer],
+    );
+    await assert.rejects(
+      () => admin.query("SELECT public.helixis_resolve_platform_governance_alert($1,$2,'independent-reviewer-3','Must not resolve negative assessment',NULL,NULL)",
+        [notVerifiedId.rows[0].verification_id,owner.issuer]),
+      /Only a VERIFIED remediation assessment/i,
+    );
+    const inconclusiveId = await admin.query(
+      "SELECT public.helixis_record_platform_governance_alert_verification($1,'INCONCLUSIVE',$2,'independent-reviewer-2','Synthetic inconclusive assessment',NULL,NULL) AS verification_id",
+      [followupId.rows[0].followup_id,owner.issuer],
+    );
+    await assert.rejects(
+      () => admin.query("SELECT public.helixis_resolve_platform_governance_alert($1,$2,'independent-reviewer-3','Must not resolve inconclusive assessment',NULL,NULL)",
+        [inconclusiveId.rows[0].verification_id,owner.issuer]),
+      /Only a VERIFIED remediation assessment/i,
+    );
+    await assert.rejects(
+      () => admin.query("SELECT public.helixis_resolve_platform_governance_alert($1,$2,'independent-reviewer-3','Stale verification',NULL,NULL)",
+        [verificationId.rows[0].verification_id,owner.issuer]),
+      /latest remediation assessment must be VERIFIED/i,
+    );
+    const finalVerification = await admin.query(
+      "SELECT public.helixis_record_platform_governance_alert_verification($1,'VERIFIED',$2,'independent-reviewer-2','Latest synthetic assessment confirms reported remediation',NULL,NULL) AS verification_id",
+      [followupId.rows[0].followup_id,owner.issuer],
+    );
+    await assert.rejects(
+      () => admin.query("SELECT public.helixis_resolve_platform_governance_alert($1,$2,'independent-reviewer','Reporter cannot resolve',NULL,NULL)",
+        [finalVerification.rows[0].verification_id,owner.issuer]),
+      /remediation reporter cannot resolve/i,
+    );
+    await assert.rejects(
+      () => admin.query("SELECT public.helixis_resolve_platform_governance_alert($1,$2,'independent-reviewer-2','Verifier cannot resolve',NULL,NULL)",
+        [finalVerification.rows[0].verification_id,owner.issuer]),
+      /independent verifier cannot also resolve/i,
+    );
+    await assert.rejects(
+      () => admin.query("SELECT public.helixis_resolve_platform_governance_alert($1,$2,'suspended-operator','Inactive resolver',NULL,NULL)",
+        [finalVerification.rows[0].verification_id,owner.issuer]),
+      /active platform operator is required/i,
+    );
+    const resolutionId = await admin.query(
+      "SELECT public.helixis_resolve_platform_governance_alert($1,$2,'independent-reviewer-3',$3,$4,$5) AS resolution_id",
+      [finalVerification.rows[0].verification_id,owner.issuer,
+        "Third-party operations owner accepted the independently verified remediation.",
+        "vault://governance/resolution/p71-001","a".repeat(64)],
+    );
+    const resolution = await admin.query(
+      "SELECT alert_id,followup_id,verification_id,resolution_type,resolver_issuer,resolver_subject,rationale,evidence_reference,evidence_sha256 " +
+      "FROM helixis_platform_governance_alert_resolutions WHERE resolution_id=$1",
+      [resolutionId.rows[0].resolution_id],
+    );
+    assert.equal(resolution.rows[0].alert_id,alertToAcknowledge.rows[0].alert_id);
+    assert.equal(resolution.rows[0].followup_id,followupId.rows[0].followup_id);
+    assert.equal(resolution.rows[0].verification_id,finalVerification.rows[0].verification_id);
+    assert.equal(resolution.rows[0].resolution_type,"REMEDIATION_VERIFIED");
+    assert.equal(resolution.rows[0].resolver_subject,"independent-reviewer-3");
+    assert.equal(resolution.rows[0].evidence_reference,"vault://governance/resolution/p71-001");
+    assert.equal(resolution.rows[0].evidence_sha256,"a".repeat(64));
+    await assert.rejects(
+      () => admin.query("UPDATE helixis_platform_governance_alert_resolutions SET rationale='tampered' WHERE resolution_id=$1",
+        [resolutionId.rows[0].resolution_id]),
+      /immutable/i,
+    );
+    await assert.rejects(
+      () => admin.query("DELETE FROM helixis_platform_governance_alert_resolutions WHERE resolution_id=$1",
+        [resolutionId.rows[0].resolution_id]),
+      /immutable/i,
+    );
+    await assert.rejects(
+      () => admin.query("SELECT public.helixis_resolve_platform_governance_alert($1,$2,'independent-reviewer-3','Duplicate resolution',NULL,NULL)",
+        [finalVerification.rows[0].verification_id,owner.issuer]),
+      /already has a resolution record/i,
+    );
+    const alertAfterResolution = await admin.query(
+      "SELECT status,acknowledgement_rationale FROM helixis_platform_governance_alert_outbox WHERE alert_id=$1",
+      [alertToAcknowledge.rows[0].alert_id],
+    );
+    assert.equal(alertAfterResolution.rows[0].status,"ACKNOWLEDGED",
+      "formal resolution is a separate ledger record and must not mutate the alert row");
+    assert.equal(alertAfterResolution.rows[0].acknowledgement_rationale,acknowledgedAlert.rows[0].acknowledgement_rationale);
+
     await admin.query("UPDATE helixis_platform_operators SET status='SUSPENDED' WHERE status='ACTIVE'");
     const noActiveOperators = await admin.query("SELECT count(*)::int AS count FROM helixis_platform_operators WHERE status='ACTIVE'");
     assert.equal(noActiveOperators.rows[0].count,0);
