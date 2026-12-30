@@ -1475,3 +1475,10 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - Extended PostgreSQL integration coverage for successful acknowledgement, actor attribution, rationale, replay denial, immutable alert/event history and application-runtime privilege denial.
 - No application runtime grants, alert dispatcher, notification provider, scheduler, delivery worker or production deployment is introduced. Acknowledgement does not imply delivery or remediation.
 - All fixtures are synthetic. No live clinical endpoint, patient data, EHR/HIS integration, chart writes or autonomous clinical decisions are enabled.
+
+
+### P68 CI correction — 2026-12-30
+
+- First CI run exposed a malformed escaped newline in the PostgreSQL integration test privilege assertions. Replaced it with a real source newline.
+- The acknowledgement scenario was initially positioned after the test suspended every active platform operator. Moved it before the suspension so the active-operator authorization precondition is tested correctly.
+- Initial CI failed before migration execution in that test file; migration-level behavior remains subject to the rerun.

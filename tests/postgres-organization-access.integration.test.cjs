@@ -513,7 +513,8 @@ test("PostgreSQL tenant authorization enforces RLS, granular roles, facility sco
     );
     assert.equal(runtimeGovernancePrivileges.rows[0].can_expire,false);
     assert.equal(runtimeGovernancePrivileges.rows[0].can_refresh,false);
-    assert.equal(runtimeGovernancePrivileges.rows[0].can_read_alerts,false);\n    assert.equal(runtimeGovernancePrivileges.rows[0].can_acknowledge,false);
+    assert.equal(runtimeGovernancePrivileges.rows[0].can_read_alerts,false);
+    assert.equal(runtimeGovernancePrivileges.rows[0].can_acknowledge,false);
 
     const pending = await repository.findMembership({
       issuer: owner.issuer, subject: owner.subject, tenantId: "tenant-one",
