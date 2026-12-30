@@ -1660,4 +1660,5 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - Migration 0023 is CI-only pending review and institutional DBA deployment. All test identities and evidence references remain synthetic.
 
 **Validation**
-- Pending PostgreSQL repository integration and lint/typecheck/unit/build CI. P72 is not complete until both required CI jobs pass.
+- CI run 52742079432 passed both required jobs: PostgreSQL repository integration, and lint/typecheck/unit tests/production build.
+- P72 is CI-validated on implementation commit `afc3a7ed7c92485147b2701dd05c3a0400f1bb4c`. PR #76 remains open for review; migration 0023 is not deployed and remains pending institutional DBA review.
