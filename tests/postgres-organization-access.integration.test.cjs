@@ -248,8 +248,13 @@ test("PostgreSQL tenant authorization enforces RLS, granular roles, facility sco
       displayName: "Synthetic Custom Reviewer", email: "custom-reviewer@example.test", emailVerified: true,
       authenticatedAt: new Date(Date.now() - 30000).toISOString(), expiresAt: expires,
     }, repository);
-    assert.equal(customAccepted.status, "ACCEPTED");
-    assert.deepEqual(customAccepted.membership.roleIds, ["custom-encounter-reviewer"]);
+    assert.equal(customAccepted.status, "ACTIVE");
+    assert.deepEqual(customAccepted.roleIds, ["custom-encounter-reviewer"]);
+    const customInvitationState = await admin.query(
+      "SELECT status FROM helixis_organization_invitations WHERE tenant_id=$1 AND invitation_id=$2",
+      ["tenant-one", customInvite.invitation.invitationId],
+    );
+    assert.equal(customInvitationState.rows[0].status, "ACCEPTED");
     assert.equal(await repository.retireCustomRole({
       tenantId: "tenant-one", actorMembershipId: ownerMembershipId,
       actorIssuer: owner.issuer, actorSubject: owner.subject, roleId: "custom-encounter-reviewer",
