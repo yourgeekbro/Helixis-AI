@@ -319,6 +319,12 @@ test("PostgreSQL tenant authorization enforces RLS, granular roles, facility sco
       { memberships: repository, roles: repository },
     );
     assert.equal(integrationOk.ok, true);
+    const nonManagerScopeChange = await repository.changeMembershipFacilities({
+      tenantId: "tenant-one", actorMembershipId: integrationOk.access.membership.membershipId,
+      actorIssuer: integrator.issuer, actorSubject: integrator.subject,
+      targetMembershipId: accepted.membershipId, grantFacilityIds: ["facility-one"], revokeFacilityIds: [],
+    });
+    assert.equal(nonManagerScopeChange.status, "PERMISSION_DENIED");
     const integrationClinical = await authorizeClinicalWorkspace(
       integrator, "tenant-one", "facility-one", "clinical.patient_context.read",
       { memberships: repository, roles: repository },
