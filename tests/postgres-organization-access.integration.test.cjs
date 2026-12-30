@@ -170,7 +170,7 @@ test("PostgreSQL tenant authorization enforces RLS, granular roles, facility sco
       [platformOperator.issuer, platformOperator.subject]);
     const reviewQueue = await repository.listOrganizationReviewQueue(platformOperator);
     assert.ok(reviewQueue.some((item) => item.tenantId === "tenant-one" && item.reviewDecision === "PENDING"));
-    assert.equal(await repository.reviewOrganization({ tenantId: "tenant-one", ...platformOperator,
+    assert.equal(await repository.reviewOrganization({ tenantId: "tenant-one", actorIssuer: platformOperator.issuer, actorSubject: platformOperator.subject,
       decision: "APPROVE", reason: "Synthetic institution verification passed." }), "UPDATED");
     const reviewAudit = await admin.query("SELECT event_type FROM helixis_platform_organization_review_events WHERE tenant_id='tenant-one'");
     assert.equal(reviewAudit.rows[0].event_type, "ORGANIZATION_APPROVED");
@@ -180,7 +180,7 @@ test("PostgreSQL tenant authorization enforces RLS, granular roles, facility sco
       name: "Synthetic Partner", type: "PARTNER", tenantId: "tenant-two", ownerRoleId: "role-owner",
     }, owner, repository, now);
     assert.equal(rejectedOrganization.status,"PENDING_REVIEW");
-    assert.equal(await repository.reviewOrganization({ tenantId: "tenant-two", ...platformOperator,
+    assert.equal(await repository.reviewOrganization({ tenantId: "tenant-two", actorIssuer: platformOperator.issuer, actorSubject: platformOperator.subject,
       decision: "REJECT", reason: "Synthetic verification evidence was insufficient." }), "UPDATED");
     const rejectedState = await repository.findMembership({
       issuer: owner.issuer, subject: owner.subject, tenantId: "tenant-two",
