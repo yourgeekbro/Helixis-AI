@@ -42,8 +42,8 @@ const stateOf=(type:ImportEvent["eventType"]):ImportLifecycleSnapshot["state"]=>
 })[type];
 const tenant=async(tx:SourceImportTransaction,id:string)=>{required(id,128,"TENANT_ID_INVALID");await tx.query("SELECT set_config('helixis.tenant_id',$1,true)",[id]);};
 const lock=async(tx:SourceImportTransaction,key:string)=>{await tx.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))",[key]);};
-export function sourceReceiptFingerprint(r:NormalizedSourceReceipt):string{return hash(withoutFingerprint(r as unknown as Record<string,unknown>,"receiptFingerprint"));}
-export function importEventFingerprint(e:ImportEvent):string{return hash(withoutFingerprint(e as unknown as Record<string,unknown>,"eventFingerprint"));}
+export function sourceReceiptFingerprint(r:NormalizedSourceReceipt):string{return "sha256:"+hash(withoutFingerprint(r as unknown as Record<string,unknown>,"receiptFingerprint"));}
+export function importEventFingerprint(e:ImportEvent):string{return "sha256:"+hash(withoutFingerprint(e as unknown as Record<string,unknown>,"eventFingerprint"));}
 /** Persists provenance metadata/digests only. The adapter has no payload-byte or network API. */
 export class PostgresSourceReceiptImportEventRepository implements SourceReceiptRepository,ImportEventRepository {
  constructor(private readonly database:SourceImportTransactionalDatabase){}
