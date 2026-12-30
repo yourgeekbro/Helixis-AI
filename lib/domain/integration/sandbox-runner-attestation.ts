@@ -50,7 +50,7 @@ export type SandboxAttestationDenial =
   | "RUNNER_NOT_TRUSTED" | "EXECUTION_MISMATCH" | "ARTIFACT_MISMATCH"
   | "EVIDENCE_DIGEST_MISMATCH" | "UNSAFE_EXECUTION_CLASSIFICATION"
   | "ATTESTATION_TIME_INVALID" | "ATTESTATION_EXPIRED" | "ATTESTATION_TTL_EXCEEDED"
-  | "ATTESTATION_REPLAY" | "NONCE_STORE_UNAVAILABLE";
+  | "ATTESTATION_REPLAY" | "NONCE_STORE_UNAVAILABLE" | "TRUST_STORE_UNAVAILABLE";
 
 export type SandboxAttestationVerification =
   | { valid: true; issuer: string; runnerId: string; keyId: string; executionId: string; evidenceDigest: string }
@@ -117,8 +117,10 @@ export async function verifySandboxAttestation(
     return fail("UNSAFE_EXECUTION_CLASSIFICATION");
 
   const issued = Date.parse(p.issuedAt), expires = Date.parse(p.expiresAt);
-  if (![issued, expires].every(Number.isFinite) || expires <= issued ||
-      issued > nowMs + expected.maxClockSkewMs) return fail("ATTESTATION_TIME_INVALID");
+  if (![issued, expires, expected.maxAttestationTtlMs, expected.maxClockSkewMs].every(Number.isFinite) ||
+      expected.maxAttestationTtlMs <= 0 || expected.maxClockSkewMs < 0 ||
+      expires <= issued || issued > nowMs + expected.maxClockSkewMs) return fail("ATTESTATION_TIME_INVALID");
+  if (issued < keyStart || issued >= keyEnd) return fail("TRUST_KEY_OUTSIDE_VALIDITY");
   if (expires <= nowMs) return fail("ATTESTATION_EXPIRED");
   if (expires - issued > expected.maxAttestationTtlMs) return fail("ATTESTATION_TTL_EXCEEDED");
 

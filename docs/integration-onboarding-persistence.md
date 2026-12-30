@@ -39,8 +39,8 @@ PostgreSQL integration tests cover tenant isolation, forced RLS, registration id
 
 - P74: Implemented in the P74 branch: durable institutional connection authorization and append-only suspension/revocation lifecycle, still separate from publisher certification.
 - P75: Implemented in the stacked P75 branch: deterministic combined preflight binds exact registration, artifact/manifest digest, institution-authorized capability subset, facility scope, certification, authorization and synthetic sandbox conformance. It is read-only and cannot activate production.
-- P76: Add trusted operational validation evidence and independently verify runner attestation/replay-protection status.
+- P76: Implemented in the P76 branch: transactional current-key/revocation lookup, Ed25519 runner-attestation verification and durable nonce consumption under the same issuer/key advisory lock used by revocation; compose this with P43 conformance and exact P73/P74 scope into a trusted operational binding.
 - P77: Add source receipt/import persistence with tenant-scoped idempotency and immutable event chaining.
 - P78: Add the final controlled release-readiness evaluator and operator evidence package. Production activation remains blocked unless every required gate is verified and the institution's external approval is recorded.
 
-P75 is a pure evaluator with no persistence or connector runtime. Its CI validation and PR merge are separate acceptance steps. Institutional identity provider, secret manager, trusted sandbox infrastructure, source endpoints, operational owners and approvals remain unselected/unprovided.
+P75 is a pure evaluator with no persistence or connector runtime. P76 uses the existing durable P45 platform trust-key and nonce tables; its final operational binding remains a service result for P78 to package. CI validation and PR merge are separate acceptance steps. Institutional identity provider, secret manager, trusted sandbox infrastructure, source endpoints, operational owners and approvals remain unselected/unprovided.
