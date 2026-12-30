@@ -56,3 +56,14 @@ test("returns only validated public answers for pinning into the HTTPS connectio
     { address: "2606:4700:4700::1111", family: 6 },
   ]);
 });
+
+test("calculates a positive remaining absolute request budget", () => {
+  const { remainingOidcRequestTimeoutMs } = require("../.test-dist/lib/server/auth/oidc-http-network-policy.js");
+  assert.equal(remainingOidcRequestTimeoutMs(9000, 2500), 6500);
+});
+
+test("rejects an expired or invalid absolute request deadline", () => {
+  const { remainingOidcRequestTimeoutMs } = require("../.test-dist/lib/server/auth/oidc-http-network-policy.js");
+  assert.throws(() => remainingOidcRequestTimeoutMs(1000, 1000), /OIDC_REQUEST_TIMEOUT/);
+  assert.throws(() => remainingOidcRequestTimeoutMs(Number.NaN, 0), /OIDC_REQUEST_DEADLINE_INVALID/);
+});
