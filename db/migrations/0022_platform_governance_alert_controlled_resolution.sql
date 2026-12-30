@@ -31,7 +31,7 @@ CREATE TRIGGER helixis_platform_governance_alert_resolutions_immutable
   FOR EACH ROW EXECUTE FUNCTION public.helixis_reject_platform_governance_alert_resolution_mutation();
 
 CREATE OR REPLACE FUNCTION public.helixis_reject_platform_governance_alert_verification_after_resolution()
-RETURNS trigger LANGUAGE plpgsql AS $
+RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
   IF EXISTS (SELECT 1 FROM public.helixis_platform_governance_alert_resolutions
     WHERE followup_id=NEW.followup_id) THEN
@@ -39,7 +39,7 @@ BEGIN
   END IF;
   RETURN NEW;
 END;
-$;
+$$;
 CREATE TRIGGER helixis_platform_governance_alert_verification_before_resolution_guard
   BEFORE INSERT ON public.helixis_platform_governance_alert_verifications
   FOR EACH ROW EXECUTE FUNCTION public.helixis_reject_platform_governance_alert_verification_after_resolution();
