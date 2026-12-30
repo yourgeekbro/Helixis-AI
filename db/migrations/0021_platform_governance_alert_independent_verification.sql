@@ -72,6 +72,10 @@ $$;
 
 GRANT SELECT ON public.helixis_platform_operators,public.helixis_platform_governance_alert_followups
   TO helixis_platform_governance_executor;
+-- PostgreSQL requires UPDATE privilege on a column for SELECT ... FOR UPDATE.
+-- Keep this column-scoped; the existing immutable-history trigger rejects any row update.
+GRANT UPDATE (followup_id) ON public.helixis_platform_governance_alert_followups
+  TO helixis_platform_governance_executor;
 GRANT INSERT ON public.helixis_platform_governance_alert_verifications
   TO helixis_platform_governance_executor;
 GRANT SELECT (verification_id) ON public.helixis_platform_governance_alert_verifications
