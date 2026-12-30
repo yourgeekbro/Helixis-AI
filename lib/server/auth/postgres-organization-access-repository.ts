@@ -466,6 +466,8 @@ export class PostgresOrganizationAccessRepository implements
         [input.tenantId,input.targetMembershipId]);
       if(!target.rows[0]||target.rows[0].status!=="ACTIVE"||
         (target.rows[0].issuer===input.actorIssuer&&target.rows[0].subject===input.actorSubject))return {status:"TARGET_INVALID"};
+      await tx.query("UPDATE helixis_organization_ownership_transfers SET status='EXPIRED',resolved_at=clock_timestamp() " +
+        "WHERE tenant_id=$1 AND status='PENDING' AND expires_at<=clock_timestamp()",[input.tenantId]);
       const pending=await tx.query<{transfer_id:string}>(
         "SELECT transfer_id FROM helixis_organization_ownership_transfers WHERE tenant_id=$1 AND status='PENDING' FOR UPDATE",
         [input.tenantId]);
