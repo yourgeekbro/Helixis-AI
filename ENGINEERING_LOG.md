@@ -1445,3 +1445,22 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - Expanded PostgreSQL integration tests for recertification transitions, independent review, overdue visibility, immutable events, emergency recovery with zero active platform operators, replay rejection and runtime privilege denial.
 - Validation: workflow run [#52702209544](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52702209544) passed both PostgreSQL repository integration and lint/typecheck/unit tests/production build on implementation commit `7548b19cdf59b2b26919d00b3fa051455625c3fb`. P66 is CI-validated on that commit; a fresh run will validate this engineering-log update.
 - No institutional recovery custodians, DBA grants, live clinical endpoints, patient data, EHR/HIS integration or chart writes are provisioned.
+
+
+## P67 — Platform Governance Monitoring, Expiry Automation and Operational Alerts — 2026-12-30
+
+- Added migration `0018_platform_governance_monitoring_alerts.sql`.
+- Added an institution-configured, DBA-managed minimum active-operator quorum policy. The health view reports `NOT_CONFIGURED`, `AT_OR_ABOVE` or `BELOW_THRESHOLD`; no universal quorum threshold is assumed and no automatic operator suspension occurs.
+- Added a read-only governance health view covering active operator count, configured quorum, overdue and due-soon recertifications, pending/expiring/expired recovery requests, and approved-but-expired recovery requests.
+- Added a controlled expiry function that marks only expired PENDING recovery requests as EXPIRED and writes an immutable database-session-attributed lifecycle event. APPROVED-but-expired requests remain visible and cannot be applied; they are not silently rewritten.
+- Added an idempotent metadata-only alert outbox for overdue recertifications, expiring/expired recovery requests, approved-but-expired recovery requests and quorum breaches. Stable deduplication keys prevent repeated refreshes from generating duplicate alerts.
+- Added a dedicated NOLOGIN governance executor. Expiry and alert-refresh functions are not executable by PUBLIC or the web/auth runtime; an institution must explicitly grant them to an approved DBA/operations group.
+- Expanded PostgreSQL integration tests for quorum health, expiry event immutability, alert generation/deduplication, quorum warnings and runtime privilege denial.
+- No scheduler, notification provider, delivery worker, operator auto-suspension, institutional policy threshold, DBA grant or production deployment is configured. Alert delivery is not implemented; the outbox is a durable integration boundary only.
+- No live clinical endpoint, patient data, EHR/HIS integration, chart writes or autonomous clinical decision capability is introduced.
+
+- P67 PostgreSQL integration cleanup hardening: check whether the per-run organization-auth role still exists before `DROP OWNED BY`; keep `DROP ROLE IF EXISTS` as the final cleanup step. This prevents teardown from failing when the role has already been removed. Awaiting CI validation.
+
+- P67 CI follow-up: migration `0018` now drops its named recovery-event decision constraint if it already exists before recreating it. PostgreSQL CI exposed a duplicate-constraint failure when the migration ran against a database where that named constraint was already present. Revalidation required.
+
+- P67 CI follow-up: PostgreSQL integration exposed a missing `SELECT` privilege on the alert outbox conflict-target column. The SECURITY DEFINER alert refresh function inserts with `ON CONFLICT (dedupe_key) DO NOTHING`; the governance executor now receives column-scoped `SELECT (dedupe_key)` in addition to INSERT. This is limited to deduplication and does not grant alert browsing. Revalidation required.
