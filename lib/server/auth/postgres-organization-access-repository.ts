@@ -124,6 +124,14 @@ export class PostgresOrganizationAccessRepository implements
         [organization.tenantId, organization.name, organization.type, organization.status,
           organization.owner.issuer, organization.owner.subject, organization.createdAt, organization.updatedAt],
       );
+      if (organization.status === "PENDING_REVIEW") {
+        await tx.query(
+          "INSERT INTO helixis_platform_organization_review_queue(tenant_id,name,organization_type,owner_issuer,owner_subject,created_at) " +
+          "VALUES ($1,$2,$3,$4,$5,$6)",
+          [organization.tenantId,organization.name,organization.type,organization.owner.issuer,
+            organization.owner.subject,organization.createdAt],
+        );
+      }
       const roleTemplates = Object.entries(SYSTEM_ROLE_PERMISSIONS) as [keyof typeof SYSTEM_ROLE_PERMISSIONS, readonly string[]][];
       for (const [systemRole, templatePermissions] of roleTemplates) {
         const permissions = [...templatePermissions];
