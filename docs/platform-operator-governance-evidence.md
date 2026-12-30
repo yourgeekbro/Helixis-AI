@@ -121,3 +121,8 @@ Migration `0021_platform_governance_alert_independent_verification.sql` adds a s
 - Verification does not close or mutate the alert and is not proof of evidence authenticity, delivery or clinical safety. Evidence bytes remain in an institution-approved external store.
 
 The PostgreSQL integration suite checks independent reviewer acceptance, self-verification denial, immutable history and unchanged alert status. The migration is CI-only pending review and institutional DBA deployment; no scheduler, notification delivery, clinical endpoint, patient-data access, EHR/HIS integration or chart-write capability is enabled.
+
+
+### P70 CI correction
+
+The first P70 PostgreSQL run exposed a fixture identity mismatch: the test attempted verification using `owner-1`, which is not provisioned as a platform operator. The verifier fixture now uses the already-active `independent-reviewer-2`, distinct from the `independent-reviewer` remediation reporter. The database's active-operator and non-self-verification controls remain unchanged. Fresh CI is required before P70 is complete.
