@@ -13,6 +13,7 @@ const {
   loadMigrationManifest,
   releaseMigrationLock,
   validateManifest,
+  verifyDatabaseSchema,
 } = require("../scripts/migrate.cjs");
 
 const databaseUrl = process.env.HELIXIS_TEST_DATABASE_URL;
@@ -123,6 +124,17 @@ test("migration runner validates, serializes and applies the complete PostgreSQL
       assert.equal(status.appliedCount, migrations.length);
       assert.equal(status.pendingCount, 0);
       assert.ok(status.entries.every((entry) => entry.status === "APPLIED"));
+
+      const verification = await verifyDatabaseSchema(client, migrations);
+      assert.deepEqual(verification.verifiedChecks, {
+        relations: 9,
+        columns: 8,
+        triggers: 3,
+        hardenedExecutorRoles: 3,
+        sourceReceiptAuthorizationBinding: true,
+        productionActivationBlock: true,
+        migrationLedger: migrations.length,
+      });
 
       const secondRun = await applyMigrations(client, {
         migrations,
@@ -277,6 +289,10 @@ test("migration runner validates, serializes and applies the complete PostgreSQL
       assert.deepEqual(history.rows.map((row) => [row.migration_id, row.sequence]), [
         ["0001_create_first_table.sql", 1],
       ]);
+      await assert.rejects(
+        () => verifyDatabaseSchema(client, migrations),
+        (error) => error.code === "MIGRATION_PENDING",
+      );
     });
   } finally {
     for (const name of ownedDatabases.reverse()) {
