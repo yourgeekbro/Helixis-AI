@@ -482,28 +482,28 @@ test("PostgreSQL tenant authorization enforces RLS, granular roles, facility sco
     assert.equal(integrationClinical.reason, "PRODUCT_PERMISSION_DENIED");
 
     const secondOrganization = await createOrganization({
-      name: "Synthetic Partner", type: "PARTNER", tenantId: "tenant-two", ownerRoleId: "role-owner",
+      name: "Synthetic Partner", type: "PARTNER", tenantId: "tenant-three", ownerRoleId: "role-owner",
     }, owner, repository, new Date().toISOString());
     assert.equal(secondOrganization.status, "PENDING_REVIEW");
-    await admin.query("UPDATE helixis_organizations SET status='ACTIVE' WHERE tenant_id='tenant-two'");
+    await admin.query("UPDATE helixis_organizations SET status='ACTIVE' WHERE tenant_id='tenant-three'");
     const secondMembership = await repository.findMembership({
-      issuer: owner.issuer, subject: owner.subject, tenantId: "tenant-two",
+      issuer: owner.issuer, subject: owner.subject, tenantId: "tenant-three",
     });
     assert.ok(secondMembership);
     assert.notEqual(secondMembership.membership.membershipId, ownerMembershipId);
     assert.equal((await repository.findMembership({
-      issuer: clinician.issuer, subject: clinician.subject, tenantId: "tenant-two",
+      issuer: clinician.issuer, subject: clinician.subject, tenantId: "tenant-three",
     })), null);
 
     const unscoped = await appPool.query("SELECT tenant_id FROM helixis_organizations");
     assert.deepEqual(unscoped.rows, []);
     const scopedToOtherTenant = await transaction(appPool, async (tx) => {
-      await tx.query("SELECT set_config('helixis.tenant_id',$1,true)", ["tenant-two"]);
+      await tx.query("SELECT set_config('helixis.tenant_id',$1,true)", ["tenant-three"]);
       return tx.query("SELECT tenant_id FROM helixis_organizations ORDER BY tenant_id");
     });
-    assert.deepEqual(scopedToOtherTenant.rows.map((row) => row.tenant_id), ["tenant-two"]);
+    assert.deepEqual(scopedToOtherTenant.rows.map((row) => row.tenant_id), ["tenant-three"]);
     const crossTenantMembership = await transaction(appPool, async (tx) => {
-      await tx.query("SELECT set_config('helixis.tenant_id',$1,true)", ["tenant-two"]);
+      await tx.query("SELECT set_config('helixis.tenant_id',$1,true)", ["tenant-three"]);
       return tx.query(
         "SELECT membership_id FROM helixis_organization_memberships " +
         "WHERE tenant_id='tenant-one' AND issuer=$1 AND subject=$2",
