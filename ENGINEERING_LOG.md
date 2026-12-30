@@ -1482,3 +1482,10 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - First CI run exposed a malformed escaped newline in the PostgreSQL integration test privilege assertions. Replaced it with a real source newline.
 - The acknowledgement scenario was initially positioned after the test suspended every active platform operator. Moved it before the suspension so the active-operator authorization precondition is tested correctly.
 - Initial CI failed before migration execution in that test file; migration-level behavior remains subject to the rerun.
+
+
+## P68 CI follow-up — cleanup syntax correction
+- The rerun exposed a second malformed literal `\\n` in the PostgreSQL integration test cleanup block, which prevented the test module from parsing and also caused the unit-test runner to fail when loading that file.
+- Replaced the literal backslash-n with a real source newline. No test behavior or migration logic was changed in this correction.
+- Commit: `e363d107e49a7dc8fc02e9c25d89c278aa531038`.
+- P68 remains unverified until PostgreSQL integration, lint, typecheck, unit tests, and production build all pass in CI.
