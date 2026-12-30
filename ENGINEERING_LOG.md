@@ -1582,3 +1582,54 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - Added only column-scoped `UPDATE (followup_id)` to the governance executor on the P69 follow-up table. The existing BEFORE UPDATE/DELETE immutable-history trigger remains in force; no table-wide UPDATE grant or application-runtime grant was added.
 - The prior CI run's active-operator fixture correction remains in place. The latest failing assertion is the database privilege requirement, not the active-operator check.
 - Required next validation: rerun PostgreSQL repository integration and lint/typecheck/unit/build. P70 remains incomplete until both jobs pass.
+
+
+## P70 validation and merge — 2026-12-30
+
+- PR #74 was merged to main at commit `7cc7602b60ffcc6654e49fd111c0faf4c388830d`.
+- CI run 52737907950 passed PostgreSQL repository integration and lint/typecheck/unit tests/production build.
+- The final PostgreSQL correction grants only column-scoped UPDATE on the P69 follow-up key to permit `SELECT ... FOR UPDATE`; immutable-history enforcement remains in place.
+- P70 is CI-validated. Migration 0021 remains undeployed pending institutional DBA review and deployment.
+
+## P71 — controlled governance-alert resolution — 2026-12-30
+
+**Goal**
+- Add a formal, auditable resolution record after independent verification without mutating the immutable acknowledged alert.
+
+**Changes**
+- Add migration `0022_platform_governance_alert_controlled_resolution.sql` with a separate append-only resolution ledger linked to the alert, remediation follow-up and P70 verification.
+- Permit resolution only from the latest `VERIFIED` assessment. A later `NOT_VERIFIED` or `INCONCLUSIVE` assessment invalidates an earlier VERIFIED assessment for resolution purposes.
+- Require a currently ACTIVE resolver distinct from both the remediation reporter and independent verifier.
+- Enforce one resolution record per alert and preserve paired optional evidence-reference/SHA-256 metadata.
+- Serialize resolution against P70 follow-up-locked assessment writes, and reject any new verification append after resolution. Keep the alert row and its ACKNOWLEDGED status unchanged. Deny PUBLIC/application-runtime function and table privileges.
+- Extend PostgreSQL integration tests for negative and inconclusive assessments, stale verification, actor separation, inactive resolver, immutable resolution history, duplicate resolution and unchanged alert state.
+
+**Safety and limitations**
+- Resolution is an institutional governance record based on an operator assessment, not proof of evidence authenticity, delivery, remediation quality or clinical safety.
+- No alert auto-closure, scheduler, notification delivery, production grant, clinical endpoint, patient data, EHR/HIS integration or chart write is enabled.
+- Migration remains CI-only pending review and institutional DBA deployment.
+
+**Validation**
+- Pending PostgreSQL integration and lint/typecheck/unit/build CI. P71 is not complete until both required jobs pass.
+
+
+### P71 CI correction — PostgreSQL migration setup — 2026-12-30
+
+- CI run 52739430332 passed the quality job but PostgreSQL integration stopped before P71 assertions: the test attempted to inspect the new resolution function's privileges before applying migration 0022.
+- Added migration 0022 to the PostgreSQL integration setup and added the resolution table to teardown ordering. The failure was test setup ordering; it did not exercise or invalidate the P71 SQL behavior.
+- A fresh run is required. P71 remains incomplete until PostgreSQL integration and lint/typecheck/unit/build both pass.
+
+
+### P71 CI failure diagnosis and SQL correction — 2026-12-30
+
+- CI run 52739662891: lint/typecheck/unit/build passed; PostgreSQL integration failed while applying migration 0022.
+- Root cause 1: the P71 verification-after-resolution trigger function used mismatched dollar-quote delimiters. Corrected the function body to use matching `$$` delimiters.
+- Root cause 2: the resolver locks the P69 follow-up row with `SELECT ... FOR UPDATE`, so PostgreSQL requires column-scoped UPDATE privilege on `followups.followup_id`, not on the P70 verification table. Corrected the grant to the P69 follow-up key; immutable-history trigger remains active and no application-runtime grant is added.
+- Correction committed as `1ea1581db9cc56b7ee98642236c4d891244df3e4`. A fresh full CI run is required; P71 remains incomplete until both required jobs pass.
+
+
+### P71 follow-up correction — 2026-12-30
+
+- CI run 52741061660 confirmed the verification-after-resolution trigger still had single-dollar delimiters; the earlier attempted edit had not changed the migration content. Corrected the exact function block and verified the updated file content before committing.
+- SQL correction commit: `e939bbae3595934e880f0f6f5bfe186afd8967be`. The prior follow-up-key column-scoped UPDATE grant is present in the migration.
+- Fresh PostgreSQL integration and quality/build CI are required. P71 remains incomplete until both pass.
