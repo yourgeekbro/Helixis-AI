@@ -17,7 +17,7 @@ const makeProvider=(overrides={})=>({
  configuration:{
   issuerUrl:"https://login.example.test/tenant-a/v2.0",
   clientId:"helixis-hospital-a",
-  redirectUri:"https://helixis.example.test/api/auth/oidc/callback/hospital-a-entra",
+  redirectUri:"https://helixis.example.test/api/auth/oidc/callback/tenant-a/hospital-a-entra",
   scopes:["openid","profile","email"],
   allowedSigningAlgorithms:["RS256"],
   maxAuthenticationAgeSeconds:600,
@@ -70,7 +70,7 @@ test("same provider IDs may be used by different tenants without cross-tenant re
    configuration:{
     issuerUrl:"https://login.example.test/tenant-b/v2.0",
     clientId:"helixis-hospital-b",
-    redirectUri:"https://helixis.example.test/api/auth/oidc/callback/hospital-a-entra",
+    redirectUri:"https://helixis.example.test/api/auth/oidc/callback/tenant-b/hospital-a-entra",
     scopes:["openid","profile"],
     allowedSigningAlgorithms:["RS256"],
     maxAuthenticationAgeSeconds:600,
@@ -90,10 +90,24 @@ test("rejects duplicate provider IDs and ambiguous same-tenant issuer registrati
   makeProvider(),
   makeProvider({
    providerId:"hospital-a-alternate",
-   clientId:"different-client",
+   configuration:{
+    ...makeProvider().configuration,
+    clientId:"different-client",
+    redirectUri:"https://helixis.example.test/api/auth/oidc/callback/tenant-a/hospital-a-alternate",
+   },
   }),
  ]);
  assert.ok(duplicateIssuer.includes("DUPLICATE_TENANT_ISSUER"));
+});
+
+test("binds each registered callback URI to both the tenant and provider identifiers",()=>{
+ const provider=makeProvider({
+  configuration:{
+   ...makeProvider().configuration,
+   redirectUri:"https://helixis.example.test/api/auth/oidc/callback/tenant-b/hospital-a-entra",
+  },
+ });
+ assert.ok(validateInstitutionOidcProvider(provider).includes("REDIRECT_URI_PROVIDER_SCOPE_MISMATCH"));
 });
 
 test("requires a secret-manager reference for confidential clients",()=>{

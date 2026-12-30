@@ -43,6 +43,7 @@ export type OidcProviderRegistryIssue =
   | "CLIENT_SECRET_REFERENCE_UNEXPECTED"
   | "CLIENT_SECRET_MUST_NOT_BE_STORED"
   | "OIDC_CONFIGURATION_INVALID"
+  | "REDIRECT_URI_PROVIDER_SCOPE_MISMATCH"
   | "DUPLICATE_TENANT_PROVIDER_ID"
   | "DUPLICATE_TENANT_ISSUER";
 
@@ -139,6 +140,26 @@ export function validateInstitutionOidcProvider(
       value.configuration as unknown as OidcClientConfiguration,
     );
     if (configurationIssues.length > 0) issues.push("OIDC_CONFIGURATION_INVALID");
+
+    if (
+      validTenantId(value.tenantId) &&
+      validProviderId(value.providerId) &&
+      typeof value.configuration.redirectUri === "string"
+    ) {
+      try {
+        const redirect = new URL(value.configuration.redirectUri);
+        const expectedPath =
+          "/api/auth/oidc/callback/" +
+          encodeURIComponent(value.tenantId) +
+          "/" +
+          encodeURIComponent(value.providerId);
+        if (redirect.pathname !== expectedPath || redirect.search || redirect.hash) {
+          issues.push("REDIRECT_URI_PROVIDER_SCOPE_MISMATCH");
+        }
+      } catch {
+        // The general OIDC configuration validator reports malformed URLs.
+      }
+    }
   }
 
   return [...new Set(issues)];

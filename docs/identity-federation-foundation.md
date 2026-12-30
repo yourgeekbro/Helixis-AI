@@ -7,7 +7,7 @@
 ## What this milestone establishes
 
 - A server-side `OidcProviderRegistry` contract resolves a provider only by the pair `(tenantId, providerId)`.
-- Provider records carry their tenant, display label, enabled/disabled status, OIDC client configuration and client-authentication method.
+- Provider records carry their tenant, display label, enabled/disabled status, OIDC client configuration and client-authentication method. The registered callback path is bound to both identifiers: `/api/auth/oidc/callback/{tenantId}/{providerId}`.
 - Confidential clients carry a secret-manager reference. A plaintext client secret is not part of the registry record.
 - Registry validation rejects malformed provider identifiers, invalid tenant/display metadata, unsupported client-authentication methods, invalid OIDC configuration, duplicate provider IDs within a tenant and ambiguous duplicate issuer registrations within a tenant.
 - The same provider identifier may be used by different tenants; each lookup remains tenant-scoped.
@@ -41,6 +41,6 @@ Provider registration and secret-reference changes require a trusted administrat
 
 ## Validation scope
 
-Unit tests use synthetic tenant IDs, issuer URLs, client IDs and secret references. They exercise tenant isolation, disabled-provider rejection, malformed identifiers/configuration, duplicate registrations, secret handling, registry failure and defensive copies.
+Unit tests use synthetic tenant IDs, issuer URLs, client IDs and secret references. They exercise tenant isolation, disabled-provider rejection, malformed identifiers/configuration, callback-to-tenant/provider binding, duplicate registrations, secret handling, registry failure and defensive copies.
 
 Passing these tests validates this registry contract only. It does not certify a live IdP integration, SAML compatibility, provider discovery network policy, institutional identity governance, production secrets management or clinical access readiness.
