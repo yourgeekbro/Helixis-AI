@@ -197,7 +197,8 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - Add ESLint and the matching Next.js ESLint configuration package as development dependencies.
 - Add a non-interactive ESLint configuration extending Next.js core-web-vitals and TypeScript rules.
 - Add GitHub Actions CI for dependency installation, lint, typecheck, and production build on pull requests and pushes to `main`.
-- Add standard Next.js / Node / environment exclusions in `.gitignore`.- Add the standard App Router TypeScript environment declaration file.
+- Add standard Next.js / Node / environment exclusions in `.gitignore`.
+- Add the standard App Router TypeScript environment declaration file.
 
 **Validation and outstanding caveats**
 - GitHub Actions run #3 passed on 2026-12-29: dependency installation, lint, TypeScript check, and production build all succeeded. [Run #3](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52478154502).
@@ -396,6 +397,7 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 **Outstanding institutional boundary**
 - A separate pre-membership security audit sink is not implemented: its provider, trust boundary, data minimization, retention, access, and monitoring must be selected by the institution. No tenant-scoped audit write is attempted for missing/invalid membership.
 - No route is registered. No live clinical data, EHR/HIS integration, chart writes, or autonomous clinical decisions.
+
 **Validation**
 - P21 full GitHub Actions quality and PostgreSQL integration runs are pending.
 
@@ -595,7 +597,8 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 
 **Safety and limitations**
 - The register is a template and repository test artifact, not an authoritative institutional record or an approval mechanism.
-- Do not embed patient data, clinical content, credentials, tokens, or raw audit payloads; store only references to controlled evidence.- No production integration, route, live patient data, EHR/HIS connection, chart write, or autonomous clinical decision. Clinical endpoint exposure remains blocked.
+- Do not embed patient data, clinical content, credentials, tokens, or raw audit payloads; store only references to controlled evidence.
+- No production integration, route, live patient data, EHR/HIS connection, chart write, or autonomous clinical decision. Clinical endpoint exposure remains blocked.
 
 **Validation**
 - P28 full CI validation pending. Do not mark complete until lint, typecheck, unit tests, production build, and PostgreSQL integration pass.
@@ -795,6 +798,7 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 
 **Validation**
 - PR #48 was subsequently merged externally. The observed workflow attempts were cancelled by branch concurrency, and no completed full validation result was established in this work session. Do not claim this continuation is CI-validated until a complete run passes.
+
 **Next**
 - Continue narrative reconciliation review as a P37 follow-on. Keep exact-match defaults and source preservation; do not infer clinical truth from a match.
 
@@ -994,6 +998,7 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - Added adversarial tests for capability escalation, undeclared/unexercised capabilities, revoked/expired authorization, artifact/receipt mismatch, broken event chains, replay failures, network violations and isolation/resource failures.
 - Added `docs/sandbox-integration-conformance.md` documenting the offline evidence model and future runner requirements.
 - Added the P43 branch to the CI pull-request target allow-list.
+
 **Critical limitation**
 - The evaluator consumes evidence; it does not execute, download, import or inspect connector artifacts. It cannot enforce resource/network isolation or authenticate runner attestations. Those require a future independently operated sandbox runtime, signed evidence, artifact provenance, secret broker and tamper-evident evidence custody.
 - Synthetic fixtures only. No live patient data, source-system connection, EHR/HIS access, chart writes, clinical endpoint or autonomous clinical decision.
@@ -1192,7 +1197,8 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - Enabled and forced PostgreSQL row-level security on every P56 tenant directory table. Each repository operation sets the tenant ID transaction-locally inside its transaction; the server repository does not trust browser-provided roles or an unverified tenant selector.
 - Added PostgresOrganizationAccessRepository implementing the organization creation, facility, membership, role and invitation repository contracts. Organization creation atomically creates a PENDING_REVIEW organization, owner membership and fixed role templates; pending organizations remain denied by the normal access resolver.
 - Facility creation atomically creates the facility and grants the creator membership its facility scope. Invitations re-resolve the active inviter from PostgreSQL, require organization member/role-management permissions, restrict facilities to the inviter's scope and block owner-role delegation.
-- Invitation acceptance validates the verified email, locks and consumes the invitation once, and atomically creates the membership and its role/facility grants. Only the token SHA-256 digest is stored; mismatch, expiry, replay and concurrent acceptance are handled without duplicate membership creation.- Added a shared PostgreSQL auth database adapter and getPostgresOrganizationAccessRepository server runtime factory. No HTTP endpoint was added.
+- Invitation acceptance validates the verified email, locks and consumes the invitation once, and atomically creates the membership and its role/facility grants. Only the token SHA-256 digest is stored; mismatch, expiry, replay and concurrent acceptance are handled without duplicate membership creation.
+- Added a shared PostgreSQL auth database adapter and getPostgresOrganizationAccessRepository server runtime factory. No HTTP endpoint was added.
 - Added PostgreSQL integration coverage for pending-organization denial, role template seeding, facility scope, cross-tenant RLS, independent clinical/integration grants, digest-only invitation storage, email mismatch non-consumption, replay and concurrent acceptance, and limited runtime privileges.
 - Added docs/postgres-tenant-authorization.md and updated the unified identity access foundation documentation.
 - P56 implementation complete and CI-validated in [run #52612442310](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52612442310): lint, TypeScript typecheck, all unit tests, production build and PostgreSQL repository integration all passed. The integration suite used a non-owner, non-superuser, NOBYPASSRLS runtime role with the documented grants. The migration and grants have not been applied to a deployed database. Organization admin APIs/UI, invitation email delivery/revocation, membership suspension/offboarding and membership audit events remain unimplemented.
@@ -1392,6 +1398,7 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 **Correction**
 - Corrected both delimiters in `db/migrations/0015_platform_operator_workflow_controls.sql`.
 - Commit: `a61993cf0a9996bf2f9c2d660a218707c880ae84`.
+
 **Validation status and limitations**
 - The SQL correction is committed; a fresh CI run is required. P64 remains unvalidated until the PostgreSQL integration job and lint/typecheck/build job both pass.
 - No operator allowlist mutation, runtime grants, clinical endpoint, patient data access, or production deployment is introduced.
@@ -1590,7 +1597,8 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - Add a formal, auditable resolution record after independent verification without mutating the immutable acknowledged alert.
 
 **Changes**
-- Add migration `0022_platform_governance_alert_controlled_resolution.sql` with a separate append-only resolution ledger linked to the alert, remediation follow-up and P70 verification.- Permit resolution only from the latest `VERIFIED` assessment. A later `NOT_VERIFIED` or `INCONCLUSIVE` assessment invalidates an earlier VERIFIED assessment for resolution purposes.
+- Add migration `0022_platform_governance_alert_controlled_resolution.sql` with a separate append-only resolution ledger linked to the alert, remediation follow-up and P70 verification.
+- Permit resolution only from the latest `VERIFIED` assessment. A later `NOT_VERIFIED` or `INCONCLUSIVE` assessment invalidates an earlier VERIFIED assessment for resolution purposes.
 - Require a currently ACTIVE resolver distinct from both the remediation reporter and independent verifier.
 - Enforce one resolution record per alert and preserve paired optional evidence-reference/SHA-256 metadata.
 - Serialize resolution against P70 follow-up-locked assessment writes, and reject any new verification append after resolution. Keep the alert row and its ACKNOWLEDGED status unchanged. Deny PUBLIC/application-runtime function and table privileges.
@@ -1789,6 +1797,7 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - Callers must perform server-side authorization and P76 trusted operational validation before persisting source receipts. P77 does not itself re-verify runner signatures or independently prove source coverage declarations.
 - All fixtures and digests are synthetic. Migration 0026 is CI-tested only and is not deployed. No live source connection, patient data, clinical endpoint, chart write or production activation is enabled.
 
+
 **P77 CI follow-up — 2026-12-30**
 - The migration syntax correction passed the earlier setup stage, and the PostgreSQL suite now reaches the P77 behavioral assertions. One negative idempotency test constructed a modified replay without recomputing its fingerprint, so the repository correctly rejected it at fingerprint validation before reaching the intended idempotency-conflict check.
 - Corrected the fixture to recompute the modified event fingerprint and assert the specific `SOURCE_IMPORT_IDEMPOTENCY_CONFLICT` path. This was a historical pending-validation note; P77 was subsequently validated and merged as recorded in the final validation section below.
@@ -1943,15 +1952,15 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 **Remaining operational gate**
 - The actual institution-approved backup/PITR restore, representative dataset lock/duration rehearsal and recovery drill have **not** been performed. These require the institution's DBA/security/clinical-governance approval and staging-equivalent infrastructure; deployment remains blocked until evidence is recorded.
 
-
 ## P79 — tenant-scoped OIDC provider registry foundation — 2026-12-30
 
 **Changes**
-- Add a server-side provider registry contract keyed only by the exact tenant ID and provider ID. Provider configuration is not selected using a browser-supplied issuer or discovery URL.
-- Add an immutable in-memory registry for local development and deterministic tests; validate issuer/client configuration, provider status, tenant/provider uniqueness and secret-reference handling.
+- Add a server-side provider registry contract keyed by the exact tenant ID and provider ID. Provider configuration is not selected using a browser-supplied issuer or discovery URL.
+- Add an immutable in-memory registry for local development and deterministic tests; validate issuer/client configuration, provider status, tenant/provider uniqueness, callback-path binding and secret-reference handling.
+- Bind each registered callback URI to both tenant and provider identifiers using the path `/api/auth/oidc/callback/{tenantId}/{providerId}`, avoiding ambiguous tenant routing.
 - Require a secret-manager reference for confidential clients and reject plaintext client secrets in registry records. Public `none` clients must not carry a secret reference.
 - Fail closed for missing/disabled providers, invalid request scope, registry failures, invalid records and tenant/provider mismatches.
-- Add synthetic tests for cross-tenant isolation, duplicate registrations, caller-supplied issuer URL rejection, secret handling, defensive copies and registry failure.
+- Add synthetic tests for cross-tenant isolation, duplicate registrations, caller-supplied issuer URL rejection, callback-path binding, secret handling, defensive copies and registry failure.
 - Document current limitations: the existing single-issuer OIDC routes remain unchanged; persistent provider storage, secret resolution, provider-admin workflows and SAML are future work.
 
 **Safety and deployment boundary**
@@ -1960,4 +1969,5 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - DBM-007 institutional recovery rehearsal remains pending and institutional database deployment remains blocked.
 
 **Validation**
-- Synthetic unit coverage is added in `tests/oidc-provider-registry.test.cjs`. Pull-request CI validation is pending; this milestone is not marked complete until lint, typecheck, unit tests, production build and PostgreSQL integration pass.
+- PR [#90](https://github.com/yourgeekbro/Helixis-AI/pull/90) implementation head `7855e3758de5d10ae1f897adb17eee30f1ee0883` passed lint, typecheck, unit tests, production build, PostgreSQL repository integration and the clean ordered migration-chain validation in [CI run #52801339475](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52801339475).
+- PostgreSQL tests used disposable CI databases only. Passing CI validates this registry contract; it does not authorize institutional database deployment or establish production IdP readiness.
