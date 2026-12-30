@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { ImportEvent, ImportLifecycleSnapshot, NormalizedSourceReceipt, SourceReceiptRepository,
- ImportEventRepository, validateSourceReceipt, validateImportEventTransition, nextImportLifecycleSnapshot } from "./source-receipts";
+ ImportEventRepository, validateSourceReceipt, validateImportEventTransition } from "./source-receipts";
 export interface SourceImportQueryResult { rows:Array<Record<string,unknown>>; }
 export interface SourceImportTransaction { query(sql:string,parameters?:unknown[]):Promise<SourceImportQueryResult>; }
 export interface SourceImportTransactionalDatabase { transaction<T>(work:(tx:SourceImportTransaction)=>Promise<T>):Promise<T>; }
@@ -35,11 +35,14 @@ const mapEvent=(r:Record<string,unknown>):ImportEvent=>({
  ...(r.reason_code?{reasonCode:String(r.reason_code)}:{}),...(r.validation_report_ref?{validationReportRef:String(r.validation_report_ref)}:{}),
  eventFingerprint:String(r.event_fingerprint),
 });
-const stateOf=(type:ImportEvent["eventType"]):ImportLifecycleSnapshot["state"]=>({
- RECEIPT_RECORDED:"RECEIVED",TRANSPORT_VALIDATION_PASSED:"TRANSPORT_VALIDATED",
- TRANSPORT_VALIDATION_FAILED:"TRANSPORT_REJECTED",IDENTITY_QUARANTINED:"IDENTITY_QUARANTINED",
- IMPORT_COMMITTED:"IMPORTED",IMPORT_REJECTED:"REJECTED",
-})[type];
+const stateOf=(type:ImportEvent["eventType"]):ImportLifecycleSnapshot["state"]=>{
+ const states:Record<ImportEvent["eventType"],ImportLifecycleSnapshot["state"]>={
+  RECEIPT_RECORDED:"RECEIVED",TRANSPORT_VALIDATION_PASSED:"TRANSPORT_VALIDATED",
+  TRANSPORT_VALIDATION_FAILED:"TRANSPORT_REJECTED",IDENTITY_QUARANTINED:"IDENTITY_QUARANTINED",
+  IMPORT_COMMITTED:"IMPORTED",IMPORT_REJECTED:"REJECTED",
+ };
+ return states[type];
+};
 const tenant=async(tx:SourceImportTransaction,id:string)=>{required(id,128,"TENANT_ID_INVALID");await tx.query("SELECT set_config('helixis.tenant_id',$1,true)",[id]);};
 const lock=async(tx:SourceImportTransaction,key:string)=>{await tx.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))",[key]);};
 export function sourceReceiptFingerprint(r:NormalizedSourceReceipt):string{return "sha256:"+hash(withoutFingerprint(r as unknown as Record<string,unknown>,"receiptFingerprint"));}
