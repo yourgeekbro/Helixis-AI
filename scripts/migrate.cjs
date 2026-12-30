@@ -248,9 +248,9 @@ function assertApplyConfirmation(target, confirmationTarget, confirmationApply) 
   if (target.isStandby) {
     fail("MIGRATION_TARGET_IS_STANDBY", "Refusing to apply migrations to a PostgreSQL standby.");
   }
-  if (!target.isSuperuser && !target.canCreateRoles) {
+  if (!target.isSuperuser) {
     fail("MIGRATION_ROLE_NOT_PRIVILEGED",
-      "Migration apply requires a separately approved superuser or CREATEROLE migration identity.");
+      "The current migration set transfers SECURITY DEFINER function ownership and hardens global roles; apply requires a separately approved PostgreSQL superuser migration identity.");
   }
 }
 
