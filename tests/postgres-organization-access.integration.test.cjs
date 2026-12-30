@@ -18,7 +18,7 @@ test("PostgreSQL tenant authorization enforces RLS, granular roles, facility sco
   const password = randomBytes(24).toString("hex");
   let appPool;
   const tables = [
-    "helixis_platform_organization_review_events", "helixis_platform_operators", "helixis_organization_ownership_transfers", "helixis_organization_access_events", "helixis_invitation_facilities", "helixis_invitation_roles",
+    "helixis_platform_organization_review_events", "helixis_platform_organization_review_queue", "helixis_platform_operators", "helixis_organization_ownership_transfers", "helixis_organization_access_events", "helixis_invitation_facilities", "helixis_invitation_roles",
     "helixis_organization_invitations", "helixis_membership_facilities",
     "helixis_membership_roles", "helixis_organization_memberships",
     "helixis_organization_roles", "helixis_organization_facilities", "helixis_organizations",
@@ -67,6 +67,7 @@ test("PostgreSQL tenant authorization enforces RLS, granular roles, facility sco
     await admin.query("GRANT UPDATE (status) ON helixis_organization_invitations TO " + role);
     await admin.query("GRANT SELECT,INSERT ON helixis_organization_access_events TO " + role);
     await admin.query("GRANT SELECT ON helixis_platform_operators TO " + role);
+    await admin.query("GRANT SELECT,INSERT,DELETE ON helixis_platform_organization_review_queue TO " + role);
     await admin.query("GRANT SELECT,INSERT ON helixis_platform_organization_review_events TO " + role);
     await admin.query("GRANT UPDATE (status,review_decision,review_reason,reviewed_at,reviewed_by_issuer,reviewed_by_subject,owner_issuer,owner_subject,updated_at) ON helixis_organizations TO " + role);
     await admin.query("GRANT SELECT,INSERT,UPDATE (status,resolved_at) ON helixis_organization_ownership_transfers TO " + role);
