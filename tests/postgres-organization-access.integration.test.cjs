@@ -55,6 +55,7 @@ test("PostgreSQL tenant authorization enforces RLS, granular roles, facility sco
     await admin.query(fs.readFileSync("db/migrations/0016_platform_operator_dba_provisioning.sql", "utf8"));
     await admin.query(fs.readFileSync("db/migrations/0017_platform_operator_recertification_recovery.sql", "utf8"));
     await admin.query(fs.readFileSync("db/migrations/0018_platform_governance_monitoring_alerts.sql", "utf8"));
+    await admin.query(fs.readFileSync("db/migrations/0019_platform_governance_alert_acknowledgement.sql", "utf8"));
     await admin.query("CREATE ROLE " + role + " LOGIN PASSWORD '" + password +
       "' NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS");
     await admin.query("GRANT USAGE ON SCHEMA public TO " + role);
