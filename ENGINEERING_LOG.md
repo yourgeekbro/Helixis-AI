@@ -1530,9 +1530,55 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - Migration remains CI-only pending review and institutional DBA deployment.
 
 **Validation**
-- Pending fresh GitHub Actions run for PostgreSQL integration, lint, typecheck, unit tests and production build. Do not mark P69 complete until both required CI jobs pass.
+- Validated by CI run 52735088749: PostgreSQL integration and lint/typecheck/unit tests/production build all passed. PR #73 was subsequently merged to main at commit `e6e3328bcfd0e9e09a93e07caf163fee3ed69ef9`.
 
 **Next**
 - P70 should extend governance alert lifecycle controls only after P69 passes CI; preserve the separation between reported follow-up and independently verified closure.
 
 - **P69 CI failure diagnosis and correction (2026-12-30):** The PostgreSQL integration test applied migrations only through 0019, so the P69 function/table were absent when the new assertions ran. Added migration 0020 to the integration setup and added the follow-up table to teardown ordering. This was a test harness omission, not a reason to weaken the SQL assertions. Fresh CI is required before P69 is complete.
+
+
+## P69 validation and merge — 2026-12-30
+
+- PostgreSQL repository integration passed in CI run 52735088749.
+- Lint, typecheck, unit tests and production build passed in the same run.
+- PR #73 was subsequently merged to main by the repository owner; merge commit: `e6e3328bcfd0e9e09a93e07caf163fee3ed69ef9`.
+- The P69 migration remains a reviewed, CI-tested schema change only; it has not been deployed by this work.
+
+## P70 — independent governance-alert remediation verification — 2026-12-30
+
+**Goal**
+- Distinguish operator-reported remediation from an independent assessment by another active platform operator.
+
+**Changes**
+- Add migration `0021_platform_governance_alert_independent_verification.sql` with an append-only verification ledger linked to a P69 `REMEDIATION_REPORTED` follow-up.
+- Support explicit `VERIFIED`, `NOT_VERIFIED` and `INCONCLUSIVE` outcomes, verifier issuer/subject, rationale and optional paired opaque evidence reference/SHA-256 digest.
+- Require a currently ACTIVE platform operator who is not the remediation reporter. Lock the follow-up row while recording the assessment.
+- Reject UPDATE and DELETE; expose the SECURITY DEFINER write function only through the dedicated NOLOGIN governance executor, with no PUBLIC or application-runtime grants.
+- Extend PostgreSQL integration tests for successful independent verification, self-verification denial, immutable history and the invariant that verification does not change alert status.
+
+**Safety and limitations**
+- Verification is an operator assessment under the institution's process, not cryptographic proof that evidence is authentic, proof of delivery, or a clinical safety determination.
+- A verification result does not close, suppress, or otherwise mutate the alert. No scheduler, notification delivery, clinical endpoint, patient data, EHR/HIS integration or chart write is enabled.
+- Evidence bytes remain outside PostgreSQL in an institution-approved evidence store. Migration remains CI-only pending review and institutional DBA deployment.
+
+**Validation**
+- Pending PostgreSQL integration and lint/typecheck/unit/build CI on the P70 implementation commit. Do not mark P70 complete until both required CI jobs pass.
+
+
+### P70 CI failure diagnosis and correction — 2026-12-30
+
+- CI run 52736126108: lint, typecheck, unit tests and production build passed; PostgreSQL repository integration failed.
+- Exact failure: `An active platform operator is required to verify reported remediation` at the P70 integration assertion.
+- Root cause: the P69 follow-up was submitted by `independent-reviewer`, but the P70 success fixture attempted to verify it as `owner-1`. The test fixture had not provisioned `owner-1` as a platform operator. This was not a reason to weaken the database's active-operator guard.
+- Corrected the P70 success fixture to use the already-provisioned active `independent-reviewer-2`, distinct from the P69 reporter. The explicit self-verification rejection continues to use `independent-reviewer`.
+- Required next validation: fresh PostgreSQL integration and lint/typecheck/unit/build CI. P70 remains incomplete until both pass.
+
+
+### P70 PostgreSQL privilege correction — 2026-12-30
+
+- CI run 52737237018: lint, typecheck, unit tests and production build passed; PostgreSQL integration failed in the tenant-authorization integration test when the P70 SECURITY DEFINER function attempted `SELECT ... FOR UPDATE` on the P69 follow-up row.
+- PostgreSQL requires both SELECT and UPDATE privilege for `SELECT ... FOR UPDATE`. P70 already granted table SELECT to the dedicated NOLOGIN governance executor, but did not grant the additional row-lock privilege.
+- Added only column-scoped `UPDATE (followup_id)` to the governance executor on the P69 follow-up table. The existing BEFORE UPDATE/DELETE immutable-history trigger remains in force; no table-wide UPDATE grant or application-runtime grant was added.
+- The prior CI run's active-operator fixture correction remains in place. The latest failing assertion is the database privilege requirement, not the active-operator check.
+- Required next validation: rerun PostgreSQL repository integration and lint/typecheck/unit/build. P70 remains incomplete until both jobs pass.

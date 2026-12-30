@@ -107,4 +107,22 @@ Migration `0020_platform_governance_alert_followup_evidence.sql` adds a separate
 - UPDATE and DELETE are rejected. The dedicated NOLOGIN governance executor owns the SECURITY DEFINER function; PUBLIC and application runtime receive no EXECUTE or table access.
 - A follow-up is an operator report, not independent verification, proof of remediation, proof of delivery or a clinical safety determination. Evidence bytes remain outside PostgreSQL in an institution-approved store.
 
-The PostgreSQL integration test covers successful recording, attribution, evidence metadata, immutable history, incomplete evidence rejection and inactive-operator rejection. CI validation is pending. The migration is not deployed and no scheduler, notification delivery, production grant, clinical endpoint or patient-data access is enabled.
+The PostgreSQL integration test covers successful recording, attribution, evidence metadata, immutable history, incomplete evidence rejection and inactive-operator rejection. CI passed in run 52735088749 (PostgreSQL integration and lint/typecheck/unit/build). PR #73 was merged to main at commit `e6e3328bcfd0e9e09a93e07caf163fee3ed69ef9`. The migration is not deployed and no scheduler, notification delivery, production grant, clinical endpoint or patient-data access is enabled.
+
+
+## P70 — independent governance-alert remediation verification
+
+Migration `0021_platform_governance_alert_independent_verification.sql` adds a separate append-only assessment ledger linked to P69 `REMEDIATION_REPORTED` follow-ups.
+
+- Only a currently ACTIVE platform operator other than the remediation reporter may record an assessment.
+- Results are explicit: `VERIFIED`, `NOT_VERIFIED` or `INCONCLUSIVE`. Each record captures verifier issuer/subject, rationale and optional paired opaque evidence reference/SHA-256 digest.
+- The follow-up row is locked while the assessment is appended. Verification history rejects UPDATE and DELETE.
+- A dedicated NOLOGIN governance executor owns the SECURITY DEFINER function. PUBLIC and application runtime receive no EXECUTE or table access.
+- Verification does not close or mutate the alert and is not proof of evidence authenticity, delivery or clinical safety. Evidence bytes remain in an institution-approved external store.
+
+The PostgreSQL integration suite checks independent reviewer acceptance, self-verification denial, immutable history and unchanged alert status. The migration is CI-only pending review and institutional DBA deployment; no scheduler, notification delivery, clinical endpoint, patient-data access, EHR/HIS integration or chart-write capability is enabled.
+
+
+### P70 CI correction
+
+The first P70 PostgreSQL run exposed a fixture identity mismatch: the test attempted verification using `owner-1`, which is not provisioned as a platform operator. The verifier fixture now uses the already-active `independent-reviewer-2`, distinct from the `independent-reviewer` remediation reporter. The database's active-operator and non-self-verification controls remain unchanged. Fresh CI is required before P70 is complete.
