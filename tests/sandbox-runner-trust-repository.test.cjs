@@ -10,7 +10,7 @@ function fakeDb(){
    state.keys.set(id,{issuer:p[0],key_id:p[1],public_key_pem:p[2],runner_ids:p[3],audiences:p[4],valid_from:p[5],valid_until:p[6],key_fingerprint:p[7]});return {rows:[{issuer:p[0]}]};
   }
   if(sql.includes("SELECT pg_advisory_xact_lock"))return {rows:[]};
-  if(sql.includes("SELECT k.issuer,k.key_id")){
+  if(sql.includes("SELECT k.issuer,k.key_id")&&sql.includes("WHERE k.issuer=$1 AND k.key_id=$2")){
    const k=state.keys.get(p[0]+":"+p[1]);
    if(!k)return {rows:[]};
    const is_revoked=state.events.some(e=>e.issuer===p[0]&&e.key_id===p[1]&&e.event_type==="REVOKED");
