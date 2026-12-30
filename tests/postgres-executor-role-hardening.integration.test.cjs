@@ -18,6 +18,7 @@ test("platform executor roles are stripped of elevated attributes, memberships a
   const createdRoles = [];
 
   try {
+    const databaseName = (await admin.query("SELECT current_database() AS name")).rows[0].name;
     await admin.query(
       `CREATE ROLE ${helperRole} LOGIN PASSWORD '${randomBytes(16).toString("hex")}'`,
     );
@@ -30,7 +31,7 @@ test("platform executor roles are stripped of elevated attributes, memberships a
       await admin.query(`GRANT ${role} TO ${helperRole}`);
       await admin.query(`GRANT CREATE ON SCHEMA public TO ${role}`);
       await admin.query(
-        `GRANT CREATE,TEMPORARY ON DATABASE ${(new URL(databaseUrl)).pathname.slice(1)} TO ${role}`,
+        `GRANT CREATE,TEMPORARY ON DATABASE "${databaseName.replace(/"/g, '""')}" TO ${role}`,
       );
       await admin.query(`ALTER ROLE ${role} SET search_path = public, pg_temp`);
     }
@@ -91,6 +92,10 @@ test("platform executor roles are stripped of elevated attributes, memberships a
       assert.equal(privileges.rows[0].public_schema_create, false, role + " public CREATE");
     }
   } finally {
+    for (const role of createdRoles) {
+      await admin.query(`DROP OWNED BY ${role}`);
+    }
+    await admin.query(`DROP OWNED BY ${helperRole}`);
     await admin.query(`DROP ROLE IF EXISTS ${helperRole}`);
     for (const role of createdRoles) {
       await admin.query(`DROP ROLE IF EXISTS ${role}`);
