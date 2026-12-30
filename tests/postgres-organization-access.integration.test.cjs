@@ -91,13 +91,17 @@ test("PostgreSQL tenant authorization enforces RLS, granular roles, facility sco
       "has_table_privilege(current_user,'public.helixis_platform_operator_provisioning_events','SELECT') AS can_read_events," +
       "has_table_privilege(current_user,'public.helixis_platform_operators','INSERT') AS can_enroll," +
       "has_function_privilege(current_user,'public.helixis_apply_institutionally_approved_operator_recovery(uuid,text)','EXECUTE') AS can_recover," +
-      "has_table_privilege(current_user,'public.helixis_platform_operator_recovery_custodians','SELECT') AS can_read_recovery_custodians",
+      "has_table_privilege(current_user,'public.helixis_platform_operator_recovery_custodians','SELECT') AS can_read_recovery_custodians," +
+      "has_function_privilege(current_user,'public.helixis_resolve_platform_governance_alert(uuid,text,text,text,text,text)','EXECUTE') AS can_resolve_alert," +
+      "has_table_privilege(current_user,'public.helixis_platform_governance_alert_resolutions','SELECT') AS can_read_alert_resolutions",
     );
     assert.equal(runtimeProvisioningPrivileges.rows[0].can_apply, false);
     assert.equal(runtimeProvisioningPrivileges.rows[0].can_read_events, false);
     assert.equal(runtimeProvisioningPrivileges.rows[0].can_enroll, false);
     assert.equal(runtimeProvisioningPrivileges.rows[0].can_recover, false);
     assert.equal(runtimeProvisioningPrivileges.rows[0].can_read_recovery_custodians, false);
+    assert.equal(runtimeProvisioningPrivileges.rows[0].can_resolve_alert, false);
+    assert.equal(runtimeProvisioningPrivileges.rows[0].can_read_alert_resolutions, false);
     const database = {
       async query(sql, parameters = []) {
         const result = await appPool.query(sql, parameters);
