@@ -2200,3 +2200,22 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 
 **Validation**
 - Static source/lockfile inspection only. No SAML runtime test or security test is claimed. PR CI validation will be recorded after it completes.
+
+
+## P89.2 — Node-SAML review follow-up and merged validation — 2026-12-31
+
+**Additional documentation/source review**
+- Rechecked the current npm documentation for the exact `@node-saml/node-saml@5.3.0` release and upstream `@xmldom/xmldom` 0.8.15 release notes.
+- Recorded that `getSamlResponseXml()` returns unverified original response XML and must not be used for identity or authorization decisions.
+- Recorded that the Node-SAML 5.x line may accept some non-profile inbound algorithm identifiers with deprecation warnings; Helixis must enforce an explicit inbound signature/digest/canonicalization/transform allowlist.
+- Recorded SHA-1 outbound signing defaults: any future outbound signing must explicitly configure approved signature and digest algorithms and reject invalid configuration.
+- Clarified that xmldom 0.8.15 contains fixes for published earlier 0.8.x parser issues, but this does not prove DTD/entity prohibition or eliminate the need for Helixis ingress limits and adversarial tests.
+
+**Validation**
+- PR #102 merged as `b6f631e4a166ba5e5c883a5810517cef746a6b61`.
+- Post-merge GitHub Actions CI run #52829243743 completed successfully.
+- CI validates repository checks only; no SAML runtime or adversarial security test is claimed.
+
+**Decision / boundary**
+- Node-SAML remains a leading candidate only; P89.2 remains open and P89.3/P89.4 remain blocked.
+- No dependency, runtime route, migration, provider record, secret, live IdP, clinical data or production configuration was changed. OIDC remains unchanged. DBM-007 remains pending.
