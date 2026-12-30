@@ -166,6 +166,7 @@ export async function validateTrustedSandboxOperationalEvidence(
     : new Map();
   const grantsValid = uniqueNonBlank(capabilityIds) &&
     authorization.capabilityGrants.every((grant) => {
+      if (!grant || typeof grant !== "object" || !nonBlank(grant.capabilityId)) return false;
       const declared = declarations.get(grant.capabilityId);
       return !!declared &&
         uniqueNonBlank(grant.scopes) && uniqueNonBlank(grant.resourceTypes) && uniqueNonBlank(grant.authMethods) &&
@@ -173,13 +174,20 @@ export async function validateTrustedSandboxOperationalEvidence(
         grant.resourceTypes.every((resource) => declared.resourceTypes.includes(resource)) &&
         grant.authMethods.every((method) => declared.authMethods.includes(method));
     });
-  const certificationValid = manifestValid && grantsValid &&
-    publisherCertificationMatches(certification,manifest,capabilityIds,input.now);
-  const authorizationValid = grantsValid && institutionalAuthorizationMatches(authorization,{
-    tenantId:e.tenantId,organizationRef:e.organizationRef,facilityRefs:e.facilityRefs,
-    publisherRef:e.publisherRef,integrationRef:e.integrationRef,connectorVersion:e.connectorVersion,
-    artifactDigest:e.artifactDigest,requiredCapabilityIds:capabilityIds,
-  },input.now);
+  let certificationValid = false;
+  let authorizationValid = false;
+  try {
+    certificationValid = manifestValid && grantsValid &&
+      publisherCertificationMatches(certification,manifest,capabilityIds,input.now);
+    authorizationValid = grantsValid && institutionalAuthorizationMatches(authorization,{
+      tenantId:e.tenantId,organizationRef:e.organizationRef,facilityRefs:e.facilityRefs,
+      publisherRef:e.publisherRef,integrationRef:e.integrationRef,connectorVersion:e.connectorVersion,
+      artifactDigest:e.artifactDigest,requiredCapabilityIds:capabilityIds,
+    },input.now);
+  } catch {
+    certificationValid = false;
+    authorizationValid = false;
+  }
   if (!certificationValid || !authorizationValid) {
     add("OPERATIONAL_SCOPE_INVALID");
     return {
