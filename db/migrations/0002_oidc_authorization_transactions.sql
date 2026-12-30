@@ -2,8 +2,8 @@
 -- Apply with a privileged migration role. This table contains no tenant ID:
 -- the user has not authenticated or selected an authorized tenant yet.
 --
--- PKCE verifier, nonce digest and redirect URI are encrypted by the
--- deployment-supplied OidcTransactionCipher before they reach this table.
+-- Raw OIDC nonce, its digest, PKCE verifier and redirect URI are encrypted
+-- together by the deployment-supplied OidcTransactionCipher before storage.
 -- state_digest is a one-way digest, never the raw browser state value.
 
 CREATE TABLE IF NOT EXISTS helixis_oidc_authorization_transactions (
