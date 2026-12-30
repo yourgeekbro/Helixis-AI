@@ -14,7 +14,7 @@ type Invitation = {
   invitationId: string; normalizedEmail: string; status: "PENDING" | "ACCEPTED" | "REVOKED" | "EXPIRED";
   roleIds: string[]; facilityIds: string[]; expiresAt: string; createdAt: string;
 };
-type ManagedRole = { roleId: string; name: string; permissions: string[]; systemManaged: boolean; status: "ACTIVE" | "RETIRED" };
+type ManagedRole = { roleId: string; name: string; permissions: string[]; systemRole?: string; systemManaged: boolean; status: "ACTIVE" | "RETIRED" };
 type AccessEvent = {
   eventId: string; eventType: string; actorIssuer: string; actorSubject: string;
   targetMembershipId: string | null; targetInvitationId: string | null;
@@ -561,7 +561,7 @@ export function OrganizationAdminConsole(props: Props) {
               <article className="org-member-row" key={member.membershipId}><div className="org-member-main"><div className="org-member-identity"><strong>{identityLabel(member.issuer, member.subject)}</strong><small>{member.roleIds.map(roleLabel).join(", ")}</small></div></div>
                 <div className="org-member-actions"><button type="button" className="org-secondary-button" onClick={() => beginRoleEdit(member)}>Manage roles</button></div>
                 {editingRoleMemberId === member.membershipId && <div className="org-scope-editor"><strong>Role assignments</strong><div className="org-facility-options">
-                  {roles.filter((role) => role.status === "ACTIVE" && role.systemManaged === false || role.status === "ACTIVE" && role.roleId !== "role-owner").map((role) =>
+                  {roles.filter((role) => role.status === "ACTIVE" && role.systemRole !== "ORGANIZATION_OWNER").map((role) =>
                     <label key={role.roleId} className="org-check-option"><input type="checkbox" checked={editRoleIds.includes(role.roleId)} onChange={() => toggleEditRole(role.roleId)} /><span>{role.name}</span></label>)}
                 </div><div className="org-row-actions"><button type="button" className="org-primary-button" disabled={busyId === member.membershipId || !editRoleIds.length} onClick={() => void saveMembershipRoles(member)}>Save roles</button>
                   <button type="button" onClick={() => setEditingRoleMemberId("")}>Cancel</button></div></div>}
