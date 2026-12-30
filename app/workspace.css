@@ -1,0 +1,168 @@
+/* Styles for routed views, shared interactions and responsive fixes. Builds on tokens in globals.css. */
+.bg-canvas{background:var(--canvas)}
+.text-balance{text-wrap:balance}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+body.scroll-locked{overflow:hidden}
+a.nav-item,a.profile-row,a.top-avatar,a.primary-btn,a.secondary-btn,a.text-btn{text-decoration:none}
+a.primary-btn,a.secondary-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px}
+a.top-avatar{display:grid;place-items:center;color:inherit}
+a.profile-row{color:inherit}
+:where(a,button,input,select,textarea,summary):focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+
+.topbar-left{display:flex;align-items:center;gap:10px;min-width:0}
+.page-actions{display:flex;gap:10px;flex-wrap:wrap}
+.sidebar-backdrop{display:none}
+
+/* Notifications */
+.notification-pop a{display:flex;align-items:center;gap:8px;padding:9px 0;color:var(--ink);text-decoration:none;font-size:12px;border-top:1px solid var(--line)}
+.notification-pop a:hover{color:var(--teal)}
+.notification-pop p{display:flex;align-items:center;gap:8px}
+
+/* Patient directory */
+.tool-selects{display:flex;gap:8px}
+.tool-selects select,.field select,.field textarea{height:38px;border:1px solid var(--line);border-radius:9px;background:#fff;color:var(--ink);font:inherit;font-size:13px;padding:0 10px}
+.search-box input[type=search]::-webkit-search-cancel-button{cursor:pointer}
+.patient-cell{display:flex;align-items:center;gap:12px;background:none;border:0;padding:0;font:inherit;color:inherit;text-align:left;cursor:pointer}
+.patient-table tbody tr{cursor:pointer}
+.patient-cards{display:none;list-style:none;margin:0;padding:0}
+.patient-card{display:flex;align-items:center;gap:12px;width:100%;padding:14px 18px;border:0;border-top:1px solid var(--line);background:#fff;font:inherit;color:var(--ink);text-align:left;cursor:pointer}
+.patient-card:hover{background:var(--canvas)}
+.patient-card-copy{display:flex;flex-direction:column;gap:3px;flex:1;min-width:0}
+.patient-card-copy b{font-size:14px}
+.patient-card-copy>span{font-size:12px;color:var(--muted)}
+.patient-card-meta{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:4px}
+.empty-state{padding:28px 18px;text-align:center;color:var(--muted);font-size:13px}
+
+/* Patient panel adapts to its own width (it sits in a two-column grid on tablets) */
+.patient-panel{container-type:inline-size;min-width:0}
+@container (max-width:580px){
+  .patient-table-wrap{display:none}
+  .patient-cards{display:block}
+  .table-tools{flex-wrap:wrap}
+  .table-tools .search-box{flex:1 1 100%}
+  .tool-selects{width:100%}
+  .tool-selects select{flex:1;min-width:0}
+}
+
+/* Text links that replaced the original <button> versions */
+.panel-footer a,.demo-banner a{display:inline-flex;align-items:center;gap:5px;color:#347e77;font-weight:600;text-decoration:none;white-space:nowrap}
+.panel-footer a{font-size:9px}
+.demo-banner a{font-size:10px;margin-left:auto}
+.panel-footer a:hover,.demo-banner a:hover{text-decoration:underline;text-underline-offset:2px}
+
+/* Queue & case lists */
+.queue-patient{display:block;font-size:12px;color:var(--muted);margin-top:2px}
+a.review-link{display:inline-flex;align-items:center;gap:5px;text-decoration:none}
+.all-clear{display:flex;align-items:center;gap:10px;padding:24px 20px;color:var(--teal);font-size:13px;font-weight:600}
+.severity-done{background:#e7f5f1;color:var(--teal)}
+.case-list{list-style:none;margin:0;padding:0}
+.case-row{display:flex;gap:12px;width:100%;padding:14px 20px;background:#fff;border:0;border-top:1px solid var(--line);border-left:3px solid transparent;font:inherit;color:var(--ink);text-align:left;cursor:pointer}
+.case-row:hover{background:var(--canvas)}
+.case-row.selected{background:#f1f8f7;border-left-color:var(--teal)}
+.case-row-copy{display:flex;flex-direction:column;gap:3px;min-width:0}
+.case-row-copy b{font-size:13px}
+.case-row-copy>span:last-child{font-size:12px;color:var(--muted)}
+
+.worklist-grid{display:grid;grid-template-columns:minmax(260px,360px) 1fr;gap:16px;align-items:start;margin-top:16px}
+.case-detail h2{margin:6px 0 4px}
+.link-btn{background:none;border:0;padding:0;font:inherit;color:var(--teal);font-weight:600;cursor:pointer;text-decoration:underline;text-underline-offset:2px}
+.source-compare{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:0 20px 20px}
+.source-card{display:flex;flex-direction:column;gap:6px;border:1px solid var(--line);border-radius:12px;padding:16px;background:var(--canvas)}
+.source-label{font-size:10px;letter-spacing:.12em;font-weight:700;color:var(--muted)}
+.source-card b{font-size:13px}
+.source-card p{margin:0;font-size:14px;line-height:1.5;color:var(--ink)}
+.source-time{font-size:12px;color:var(--muted)}
+
+.decision-form{display:flex;flex-direction:column;gap:14px;padding:20px;border-top:1px solid var(--line)}
+.decision-form fieldset{border:0;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.decision-form legend,.field>span{font-size:12px;font-weight:700;color:var(--ink);margin-bottom:6px}
+.radio-card{display:flex;align-items:center;gap:10px;padding:11px 14px;border:1px solid var(--line);border-radius:10px;font-size:13px;cursor:pointer}
+.radio-card.checked{border-color:var(--teal);background:#f1f8f7}
+.radio-card input{accent-color:var(--teal)}
+.radio-card em{font-style:normal;color:var(--muted)}
+.field{display:flex;flex-direction:column}
+.field textarea{height:auto;padding:10px;line-height:1.5;resize:vertical}
+.form-error{margin:0;font-size:13px;color:#b54708}
+.form-actions{display:flex;justify-content:flex-end;gap:10px;padding:0 20px 20px}
+.decision-form .form-actions{padding:0}
+.decision-recorded{display:flex;align-items:flex-start;gap:12px;margin:0 20px 20px;padding:16px;border-radius:12px;background:#f1f8f7;color:var(--teal)}
+.decision-recorded>div{flex:1;color:var(--ink)}
+.decision-recorded p{margin:4px 0;font-size:13px;line-height:1.5}
+.decision-recorded span{font-size:12px;color:var(--muted)}
+
+/* Briefs */
+.brief-composer{display:flex;align-items:flex-end;gap:12px;padding:16px 20px}
+.brief-composer .field{flex:1;max-width:420px}
+.brief-status{font-size:11px;font-weight:700;padding:4px 10px;border-radius:99px;background:#fff4e5;color:#b54708;white-space:nowrap}
+.brief-status.reviewed{background:#e7f5f1;color:var(--teal)}
+.claim-list{margin:0;padding:0 20px 16px 40px;display:flex;flex-direction:column;gap:14px}
+.claim-list p{margin:0 0 6px;font-size:14px;line-height:1.5;color:var(--ink)}
+.claim-meta{display:flex;align-items:center;gap:10px;font-size:12px;color:var(--muted)}
+.reviewed-note{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:var(--teal)}
+
+/* Evidence */
+.model-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:16px}
+.model-card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px}
+.model-card b{font-size:14px}
+.model-card p{margin:6px 0 0;font-size:13px;line-height:1.5;color:var(--muted)}
+.evidence-list{list-style:none;margin:0;padding:0}
+.evidence-row{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,2fr) auto;align-items:center;gap:16px;padding:14px 20px;border-top:1px solid var(--line)}
+.evidence-main{display:flex;flex-direction:column;gap:4px;min-width:0}
+.evidence-main b{font-size:14px}
+.evidence-meta{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:0}
+.evidence-meta dt{font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);font-weight:700}
+.evidence-meta dd{margin:2px 0 0;font-size:13px;color:var(--ink)}
+
+/* Audit */
+.activity-list{list-style:none;margin:0;padding:0 18px 8px}
+.chip-row{display:flex;flex-wrap:wrap;gap:8px;padding:0 20px 16px}
+.chip{height:32px;padding:0 14px;border-radius:99px;border:1px solid var(--line);background:#fff;font:inherit;font-size:12px;font-weight:600;color:var(--muted);cursor:pointer}
+.chip.active{background:var(--navy);border-color:var(--navy);color:#fff}
+
+/* Settings */
+.settings-grid{display:grid;grid-template-columns:1fr 1.4fr;gap:16px;align-items:start}
+.settings-panel{display:flex;flex-direction:column;gap:16px;padding:20px}
+.settings-panel h2{margin:0}
+.settings-list{margin:0;display:flex;flex-direction:column;gap:12px}
+.settings-list div{display:flex;justify-content:space-between;gap:12px;font-size:13px}
+.settings-list dt{color:var(--muted)}
+.settings-list dd{margin:0;font-weight:600}
+.toggle-row{display:flex;align-items:center;justify-content:space-between;gap:16px;padding-top:14px;border-top:1px solid var(--line);cursor:pointer}
+.toggle-row span{display:flex;flex-direction:column;gap:3px}
+.toggle-row b{font-size:13px}
+.toggle-row em{font-style:normal;font-size:12px;color:var(--muted);line-height:1.4}
+.toggle-row input{width:18px;height:18px;accent-color:var(--teal);flex-shrink:0}
+
+.drawer-inline-link{display:inline-block;margin-top:10px;font-size:12px;font-weight:700;color:#b54708}
+
+/* Responsive */
+@media(max-width:980px){
+  .worklist-grid{grid-template-columns:1fr}
+  .evidence-row{grid-template-columns:1fr auto}
+  .evidence-meta{grid-column:1 / -1;grid-row:2}
+  .settings-grid{grid-template-columns:1fr}
+}
+@media(max-width:700px){
+  .sidebar-backdrop{display:block;position:fixed;inset:0;z-index:45;background:rgba(16,44,58,.45)}
+  .sidebar.sidebar-open{z-index:46;overflow-y:auto}
+  .patient-table-wrap{display:none}
+  .patient-cards{display:block}
+  .table-tools{flex-direction:column;align-items:stretch}
+  .tool-selects{width:100%}
+  .tool-selects select{flex:1;min-width:0}
+  .search-box kbd{display:none}
+  .source-compare{grid-template-columns:1fr}
+  .model-grid{grid-template-columns:1fr}
+  .evidence-meta{grid-template-columns:1fr 1fr}
+  .brief-composer{flex-direction:column;align-items:stretch}
+  .brief-composer .field{max-width:none}
+  .page-actions,.page-actions .primary-btn{width:100%}
+  .breadcrumb-root{display:none}
+  .demo-banner a{margin-left:33px}
+  .activity-tag{display:none}
+  .panel-header p,.queue-content p,.metric-change{font-size:12px;line-height:1.45}
+  .form-actions .primary-btn,.decision-form .primary-btn{width:100%}
+  .patient-drawer{width:100%;max-width:100%}
+  .drawer-actions{flex-direction:column-reverse}
+  .drawer-actions>*{width:100%}
+}
