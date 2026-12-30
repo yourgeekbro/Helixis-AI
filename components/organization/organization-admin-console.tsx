@@ -230,6 +230,35 @@ export function OrganizationAdminConsole(props: Props) {
     }
   }
 
+
+  async function createCustomRole(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); setActionError(""); setNotice(""); setSubmitting(true);
+    try {
+      const response = await fetch(basePath + "/roles", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: newRoleName, permissions: newRolePermissions }) });
+      await readJson<{ status: string }>(response);
+      setNewRoleName(""); setNewRolePermissions([]); setNotice("Custom role created and recorded in access history."); await loadData();
+    } catch (error) { setActionError(errorLabel(error instanceof Error ? error.message : "ROLE_CREATE_FAILED")); }
+    finally { setSubmitting(false); }
+  }
+  function beginRoleEdit(member: Membership) {
+    setEditingRoleMemberId(member.membershipId); setEditRoleIds(member.roleIds);
+  }
+  function toggleEditRole(roleId: string) {
+    setEditRoleIds((current) => current.includes(roleId) ? current.filter((id) => id !== roleId) : [...current, roleId]);
+  }
+  async function saveMembershipRoles(member: Membership) {
+    setBusyId(member.membershipId); setActionError(""); setNotice("");
+    try {
+      const response = await fetch(basePath + "/memberships/" + encodeURIComponent(member.membershipId) + "/roles", {
+        method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ roleIds: editRoleIds }),
+      });
+      await readJson<{ status: string }>(response);
+      setEditingRoleMemberId(""); setNotice("Membership roles updated and audited."); await loadData();
+    } catch (error) { setActionError(errorLabel(error instanceof Error ? error.message : "ROLE_ASSIGNMENT_FAILED")); }
+    finally { setBusyId(""); }
+  }
+
   async function createFacility(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setActionError("");
@@ -499,6 +528,44 @@ export function OrganizationAdminConsole(props: Props) {
                 {invitation.status === "PENDING" && <button type="button" className="org-danger-link" disabled={busyId === invitation.invitationId} onClick={() => void revokeInvitation(invitation)}>Revoke invitation</button>}
               </article>)}
             </div> : <div className="org-empty-state">No invitations have been created yet.</div>}
+          </section>
+        </>}
+
+
+        {activeTab === "roles" && canManageRoles && <>
+          <div className="org-section-heading"><div><span className="org-section-kicker">GRANULAR AUTHORIZATION</span><h2>Roles and permissions</h2>
+            <p>System roles are fixed. Custom roles can contain only permissions currently held by your own membership. Platform operations permission cannot be delegated.</p></div>
+            <button className="org-secondary-button" type="button" onClick={() => void loadData()}>Refresh roles</button>
+          </div>
+          <section className="org-panel org-invite-panel">
+            <div className="org-panel-heading"><div><span className="org-section-kicker">DEFINE A CUSTOM ROLE</span><h3>Create organization role</h3></div><span className="org-step-label">Delegation constrained</span></div>
+            <form className="org-invite-form" onSubmit={createCustomRole}>
+              <label className="org-field"><span>Role name</span><input value={newRoleName} onChange={(event) => setNewRoleName(event.target.value)} maxLength={120} minLength={2} required placeholder="Clinical quality reviewer" /></label>
+              <div className="org-field org-facility-field"><span>Permissions</span><div className="org-facility-options">
+                {PERMISSION_OPTIONS.map((permission) => <label key={permission} className="org-check-option">
+                  <input type="checkbox" checked={newRolePermissions.includes(permission)} onChange={() => setNewRolePermissions((current) => current.includes(permission) ? current.filter((item) => item !== permission) : [...current, permission])} />
+                  <span>{permission}</span>
+                </label>)}
+              </div><small>Server-side checks reject permissions you do not hold, regardless of the client selection.</small></div>
+              <div className="org-invite-submit"><button type="submit" className="org-primary-button" disabled={submitting || !newRoleName.trim() || !newRolePermissions.length}>{submitting ? "Creating role…" : "Create custom role"}</button></div>
+            </form>
+          </section>
+          <section className="org-panel org-list-panel"><div className="org-panel-heading"><div><span className="org-section-kicker">ROLE DIRECTORY</span><h3>Organization roles <span className="org-count">{roles.length}</span></h3></div></div>
+            <div className="org-event-list">{roles.map((role) => <article className="org-event-row" key={role.roleId}>
+              <div className="org-event-mark" /><div className="org-event-main"><strong>{role.name} {role.systemManaged && <span className="org-self-tag">System managed</span>}</strong>
+                <small>{role.roleId} · {role.status}</small><small>{role.permissions.join(" · ")}</small></div>
+            </article>)}</div>
+          </section>
+          <section className="org-panel org-list-panel"><div className="org-panel-heading"><div><span className="org-section-kicker">MEMBERSHIP ROLE ASSIGNMENT</span><h3>Assign roles to members</h3></div></div>
+            <div className="org-member-list">{members.filter((member) => member.status === "ACTIVE" && !member.isOwner && member.membershipId !== currentMembershipId).map((member) =>
+              <article className="org-member-row" key={member.membershipId}><div className="org-member-main"><div className="org-member-identity"><strong>{identityLabel(member.issuer, member.subject)}</strong><small>{member.roleIds.map(roleLabel).join(", ")}</small></div></div>
+                <div className="org-member-actions"><button type="button" className="org-secondary-button" onClick={() => beginRoleEdit(member)}>Manage roles</button></div>
+                {editingRoleMemberId === member.membershipId && <div className="org-scope-editor"><strong>Role assignments</strong><div className="org-facility-options">
+                  {roles.filter((role) => role.status === "ACTIVE" && role.systemManaged === false || role.status === "ACTIVE" && role.roleId !== "role-owner").map((role) =>
+                    <label key={role.roleId} className="org-check-option"><input type="checkbox" checked={editRoleIds.includes(role.roleId)} onChange={() => toggleEditRole(role.roleId)} /><span>{role.name}</span></label>)}
+                </div><div className="org-row-actions"><button type="button" className="org-primary-button" disabled={busyId === member.membershipId || !editRoleIds.length} onClick={() => void saveMembershipRoles(member)}>Save roles</button>
+                  <button type="button" onClick={() => setEditingRoleMemberId("")}>Cancel</button></div></div>}
+              </article>)}</div>
           </section>
         </>}
 
