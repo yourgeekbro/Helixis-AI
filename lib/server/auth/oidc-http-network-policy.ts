@@ -49,7 +49,7 @@ function isPublicIpv4(address: string): boolean {
   return !denied.some(([network, prefix]) => inIpv4Cidr(value, network, prefix));
 }
 
-function ipv6Number(address: string): bigint | null {
+function ipv6Groups(address: string): number[] | null {
   if (address.includes("%")) return null;
   let input = address.toLowerCase();
 
@@ -75,25 +75,16 @@ function ipv6Number(address: string): bigint | null {
     ? [...left, ...Array(zeroCount).fill("0"), ...right]
     : left;
   if (parts.length !== 8 || parts.some((part) => !/^[0-9a-f]{1,4}$/.test(part))) return null;
-
-  let value = 0n;
-  for (const part of parts) value = (value << 16n) | BigInt(parseInt(part, 16));
-  return value;
-}
-
-function inIpv6Cidr(value: bigint, network: bigint, prefix: number): boolean {
-  const shift = BigInt(128 - prefix);
-  return (value >> shift) === (network >> shift);
+  return parts.map((part) => parseInt(part, 16));
 }
 
 function isPublicIpv6(address: string): boolean {
-  const value = ipv6Number(address);
-  if (value === null) return false;
+  const groups = ipv6Groups(address);
+  if (!groups) return false;
 
   // IPv4-mapped IPv6 must inherit the embedded IPv4 address policy.
-  const mappedPrefix = BigInt("0x00000000000000000000ffff");
-  if ((value >> 32n) === mappedPrefix) {
-    const embedded = Number(value & 0xffffffffn) >>> 0;
+  if (groups.slice(0, 5).every((part) => part === 0) && groups[5] === 0xffff) {
+    const embedded = groups[6] * 65536 + groups[7];
     const octets = [
       (embedded >>> 24) & 255,
       (embedded >>> 16) & 255,
@@ -103,16 +94,14 @@ function isPublicIpv6(address: string): boolean {
     return isPublicIpv4(octets.join("."));
   }
 
-  // Public IPv6 unicast is within 2000::/3. Deny special-purpose ranges
-  // inside that allocation space as well as transition/documentation ranges.
-  if ((value >> 125n) !== 1n) return false;
-  const denied: ReadonlyArray<readonly [bigint, number]> = [
-    [BigInt("0x20010000000000000000000000000000"), 23], // IETF protocol assignments
-    [BigInt("0x20010db8000000000000000000000000"), 32], // Documentation
-    [BigInt("0x20020000000000000000000000000000"), 16], // 6to4 transition
-    [BigInt("0x3fff0000000000000000000000000000"), 20], // Documentation
-  ];
-  return !denied.some(([network, prefix]) => inIpv6Cidr(value, network, prefix));
+  // Global unicast is 2000::/3. Explicitly reject special-purpose ranges
+  // inside that space, plus 6to4 and documentation allocations.
+  if ((groups[0] & 0xe000) !== 0x2000) return false;
+  if (groups[0] === 0x2001 && (groups[1] & 0xfe00) === 0x0000) return false; // IETF protocol assignments
+  if (groups[0] === 0x2001 && groups[1] === 0x0db8) return false; // Documentation
+  if (groups[0] === 0x2002) return false; // 6to4 transition
+  if (groups[0] === 0x3fff && (groups[1] & 0xf000) === 0x0000) return false; // Documentation
+  return true;
 }
 
 /** True only for a syntactically valid globally routable unicast IP address. */

@@ -61,7 +61,6 @@ const boundedOidcFetch: OidcCustomFetch = async (input, options) => {
       method: options.method || "GET",
       headers,
       family: selected.family,
-      autoSelectFamily: false,
       lookup: (_host, _lookupOptions, callback) => {
         callback(null, selected.address, selected.family);
       },
