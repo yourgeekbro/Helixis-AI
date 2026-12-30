@@ -1847,4 +1847,4 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - PR #83 merged to `main` at `a396c1eb6e3c6407c912829b5cabc79960333968`. Post-merge CI run 52774899013 passed PostgreSQL repository integration and lint/typecheck/unit/build.
 
 **Branch maintenance**
-- Final branch verification after PR #83: `main` is the only remaining repository branch. The four obsolete merged branches (`feat/authorized-claim-proof-read-service`, `feat/governance-audit-ledger-verification`, `feat/p74-durable-institution-connection-authorization` and `feat/versioned-governance-register-store`) have been deleted. No open pull requests remain.
+- Final cleanup verification after PR #83: the four obsolete merged feature branches (`feat/authorized-claim-proof-read-service`, `feat/governance-audit-ledger-verification`, `feat/p74-durable-institution-connection-authorization` and `feat/versioned-governance-register-store`) have been deleted; `main` was the only branch before this documentation correction branch was created. No other pull requests were open at that verification point. The follow-up factual correction is tracked in PR #84.
