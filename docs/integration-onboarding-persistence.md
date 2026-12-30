@@ -37,7 +37,7 @@ PostgreSQL integration tests cover tenant isolation, forced RLS, registration id
 
 ## Remaining P74–P78 sequence
 
-- P74: Persist institutional connection authorization and its suspension/revocation lifecycle, still separate from publisher certification.
+- P74: Implemented in the P74 branch: durable institutional connection authorization and append-only suspension/revocation lifecycle, still separate from publisher certification.
 - P75: Add the combined onboarding preflight that binds exact artifact, capability, facility scope, certification, authorization and sandbox conformance evidence.
 - P76: Add trusted operational validation evidence and independently verify runner attestation/replay-protection status.
 - P77: Add source receipt/import persistence with tenant-scoped idempotency and immutable event chaining.
