@@ -1497,3 +1497,9 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - This preserves the production boundary: no scheduler, dispatcher, notification provider, or runtime grants are added.
 - Commit: `930b5ee313e41647772cfd9615e12d8d5e2b6a88`.
 - P68 remains unverified until PostgreSQL integration and all other CI gates pass.
+
+
+### P68 PostgreSQL fixture correction
+- The first P68 integration run reached the acknowledgement assertion but found no PENDING alert. The P67 alert outbox is intentionally populated only by the explicit operations refresh function; it is not auto-populated by recertification writes.
+- Updated the synthetic PostgreSQL test to explicitly invoke `helixis_refresh_platform_governance_alerts()` after creating the overdue synthetic recertification, assert that at least one alert was emitted, and then acknowledge the generated PENDING alert.
+- This preserves the production boundary: no scheduler or automatic dispatcher is introduced. P68 remains incomplete until PostgreSQL integration and the full CI gate pass.
