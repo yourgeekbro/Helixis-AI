@@ -1692,5 +1692,6 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - All tests use synthetic identifiers and metadata. Migration 0024 is not deployed.
 
 **Validation**
-- Pending pull-request CI. P73 must not be marked complete until both PostgreSQL repository integration and lint/typecheck/unit tests/production build pass.
+- CI run 52744441576 passed both required gates: PostgreSQL repository integration, and lint/typecheck/unit tests/production build.
+- P73 is CI-validated on implementation commit `825a1e577d64b754817ef0c21435104ab655e5c5`. PR #77 remains open for review/merge; migration 0024 is not deployed.
 
