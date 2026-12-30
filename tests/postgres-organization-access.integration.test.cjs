@@ -174,8 +174,8 @@ test("PostgreSQL tenant authorization enforces RLS, granular roles, facility sco
       decision: "APPROVE", reason: "Synthetic institution verification passed." }), "UPDATED");
     const reviewAudit = await admin.query("SELECT event_type FROM helixis_platform_organization_review_events WHERE tenant_id='tenant-one'");
     assert.equal(reviewAudit.rows[0].event_type, "ORGANIZATION_APPROVED");
-    assert.equal(await repository.reviewOrganization({ tenantId: "tenant-one", actorIssuer: owner.issuer,
-      actorSubject: owner.subject, decision: "REJECT", reason: "Duplicate decision must be rejected." }), "INVALID_TRANSITION");
+    assert.equal(await repository.reviewOrganization({ tenantId: "tenant-one", actorIssuer: platformOperator.issuer,
+      actorSubject: platformOperator.subject, decision: "REJECT", reason: "Duplicate decision must be rejected." }), "INVALID_TRANSITION");
     const rejectedOrganization = await createOrganization({
       name: "Synthetic Partner", type: "PARTNER", tenantId: "tenant-two", ownerRoleId: "role-owner",
     }, owner, repository, now);
