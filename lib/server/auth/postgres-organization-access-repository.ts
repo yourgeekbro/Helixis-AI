@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { FacilityRecord, OrganizationMembership, OrganizationRole, OrganizationRecord } from "../../domain/identity/identity-model";
-import { SYSTEM_ROLE_PERMISSIONS, validateRolePermissions } from "../../domain/identity/identity-model";
+import { SYSTEM_ROLE_PERMISSIONS, validateRolePermissions, type Permission } from "../../domain/identity/identity-model";
+import { canDelegatePermissions, validateCustomRoleInput } from "../../domain/identity/custom-role-policy";
 import type { OrganizationCreationRepository, FacilityRepository } from "../../domain/identity/organization-lifecycle";
 import type { OrganizationMembershipRepository, OrganizationRoleRepository } from "./organization-access";
 import type { OrganizationInvitation, InvitationRepository } from "./invitations";
@@ -245,8 +246,8 @@ export class PostgresOrganizationAccessRepository implements
         [invitation.tenantId, invitation.roleIds],
       );
       if (!invitation.roleIds.length || roles.rows.length !== invitation.roleIds.length ||
-          roles.rows.some((role) => role.status !== "ACTIVE" || !role.system_managed ||
-            role.system_role === "ORGANIZATION_OWNER" || !validateRolePermissions(role.permissions))) {
+          roles.rows.some((role) => role.status !== "ACTIVE" || role.system_role === "ORGANIZATION_OWNER" || !validateRolePermissions(role.permissions) ||
+            !canDelegatePermissions(actorPermissions, role.permissions))) {
         return "ROLE_ASSIGNMENT_DENIED";
       }
       if (invitation.facilityIds.length) {
@@ -399,24 +400,26 @@ export class PostgresOrganizationAccessRepository implements
       tenantId: string;
       eventType: "INVITATION_CREATED" | "INVITATION_ACCEPTED" | "INVITATION_REVOKED" |
         "MEMBERSHIP_SUSPENDED" | "MEMBERSHIP_REVOKED" | "FACILITY_CREATED" |
-        "FACILITY_SUSPENDED" | "FACILITY_REACTIVATED" | "MEMBERSHIP_FACILITIES_CHANGED";
+        "FACILITY_SUSPENDED" | "FACILITY_REACTIVATED" | "MEMBERSHIP_FACILITIES_CHANGED" |
+        "ROLE_CREATED" | "ROLE_UPDATED" | "ROLE_RETIRED" | "MEMBERSHIP_ROLES_CHANGED";
       actorMembershipId: string;
       actorIssuer: string;
       actorSubject: string;
       targetMembershipId?: string;
       targetInvitationId?: string;
       targetFacilityId?: string;
+      targetRoleId?: string;
       eventData?: Record<string, unknown>;
     },
   ): Promise<void> {
     await tx.query(
       "INSERT INTO helixis_organization_access_events " +
       "(tenant_id,event_id,event_type,actor_membership_id,actor_issuer,actor_subject," +
-      "target_membership_id,target_invitation_id,target_facility_id,occurred_at,event_data) " +
-      "VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,clock_timestamp(),$10::jsonb)",
+      "target_membership_id,target_invitation_id,target_facility_id,target_role_id,occurred_at,event_data) " +
+      "VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,clock_timestamp(),$11::jsonb)",
       [input.tenantId, randomUUID(), input.eventType, input.actorMembershipId,
         input.actorIssuer, input.actorSubject, input.targetMembershipId ?? null,
-        input.targetInvitationId ?? null, input.targetFacilityId ?? null,
+        input.targetInvitationId ?? null, input.targetFacilityId ?? null, input.targetRoleId ?? null,
         JSON.stringify(input.eventData ?? {})],
     );
   }
