@@ -1952,3 +1952,22 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 **Remaining operational gate**
 - The actual institution-approved backup/PITR restore, representative dataset lock/duration rehearsal and recovery drill have **not** been performed. These require the institution's DBA/security/clinical-governance approval and staging-equivalent infrastructure; deployment remains blocked until evidence is recorded.
 
+## P79 — tenant-scoped OIDC provider registry foundation — 2026-12-30
+
+**Changes**
+- Add a server-side provider registry contract keyed by the exact tenant ID and provider ID. Provider configuration is not selected using a browser-supplied issuer or discovery URL.
+- Add an immutable in-memory registry for local development and deterministic tests; validate issuer/client configuration, provider status, tenant/provider uniqueness, callback-path binding and secret-reference handling.
+- Bind each registered callback URI to both tenant and provider identifiers using the path `/api/auth/oidc/callback/{tenantId}/{providerId}`, avoiding ambiguous tenant routing.
+- Require a secret-manager reference for confidential clients and reject plaintext client secrets in registry records. Public `none` clients must not carry a secret reference.
+- Fail closed for missing/disabled providers, invalid request scope, registry failures, invalid records and tenant/provider mismatches.
+- Add synthetic tests for cross-tenant isolation, duplicate registrations, caller-supplied issuer URL rejection, callback-path binding, secret handling, defensive copies and registry failure.
+- Document current limitations: the existing single-issuer OIDC routes remain unchanged; persistent provider storage, secret resolution, provider-admin workflows and SAML are future work.
+
+**Safety and deployment boundary**
+- No OIDC provider was selected or connected. No real issuer discovery, provider credentials, secret manager, paid hosting, institutional database or clinical system was used.
+- The registry does not authenticate users or grant membership, facility scope, roles or clinical/integration permissions. Verified identity remains exact issuer + subject; Helixis authorization remains separate.
+- DBM-007 institutional recovery rehearsal remains pending and institutional database deployment remains blocked.
+
+**Validation**
+- PR [#90](https://github.com/yourgeekbro/Helixis-AI/pull/90) implementation head `7855e3758de5d10ae1f897adb17eee30f1ee0883` passed lint, typecheck, unit tests, production build, PostgreSQL repository integration and the clean ordered migration-chain validation in [CI run #52801339475](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52801339475).
+- PostgreSQL tests used disposable CI databases only. Passing CI validates this registry contract; it does not authorize institutional database deployment or establish production IdP readiness.
