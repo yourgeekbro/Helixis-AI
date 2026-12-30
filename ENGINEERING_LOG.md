@@ -2117,4 +2117,24 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - No live identity provider, institutional database, clinical data or paid service is used. DBM-007 remains pending.
 
 **Validation**
-- Pending GitHub Actions on the final PR head.
+- Final P86 merge-commit CI run [#52823146946](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52823146946) passed lint, typecheck, unit tests, production build, PostgreSQL repository integration and ordered migration-chain validation.
+
+
+## P87 — adversarial OIDC transport integration tests — 2026-12-31
+
+**Goal**
+- Exercise the actual bounded OIDC HTTPS transport under adversarial timing and cancellation conditions without live DNS, an external identity provider, institutional infrastructure or paid services.
+
+**Changes**
+- Refactor the bounded transport into a factory with production-safe defaults and narrow dependency injection for deterministic tests. Production continues to use the existing eight-second deadline, public-address DNS resolver and Node HTTPS request implementation.
+- Add integration-style tests against the real transport logic using a fake DNS resolver and event-driven HTTPS request/response doubles.
+- Cover DNS time consumed from the absolute budget, DNS failure before any outbound request, slow-drip response expiry despite ongoing body activity, successful response completion, and caller abort.
+- Verify the transport passes only the remaining wall-clock budget to the HTTPS request and fails closed after DNS overruns the deadline.
+- Document the test boundary and why these tests intentionally avoid external network dependencies.
+
+**Security and operational boundary**
+- Test dependency injection is confined to the transport factory; default production behavior is unchanged.
+- No real IdP, DNS server, institutional network, clinical data, database migration or paid service is used. DBM-007 remains pending.
+
+**Validation**
+- Pending GitHub Actions on the P87 pull request.

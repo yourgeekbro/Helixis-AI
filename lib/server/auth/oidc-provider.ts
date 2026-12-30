@@ -27,16 +27,32 @@ const OIDC_HTTP_TIMEOUT_MS = 8000;
 type DiscoveryOptions = NonNullable<Parameters<typeof oidc.discovery>[4]>;
 type OidcCustomFetch = NonNullable<DiscoveryOptions[typeof oidc.customFetch]>;
 
-const boundedOidcFetch: OidcCustomFetch = async (input, options) => {
+export interface OidcFetchTestDependencies {
+  timeoutMs?: number;
+  resolveHost?: typeof resolvePublicOidcHost;
+  request?: typeof httpsRequest;
+  now?: () => number;
+}
+
+/** Creates the production OIDC transport with narrow deterministic test seams. */
+export function createBoundedOidcFetch(
+  dependencies: OidcFetchTestDependencies = {},
+): OidcCustomFetch {
+  const timeoutMs = dependencies.timeoutMs ?? OIDC_HTTP_TIMEOUT_MS;
+  const resolveHost = dependencies.resolveHost ?? resolvePublicOidcHost;
+  const makeRequest = dependencies.request ?? httpsRequest;
+  const now = dependencies.now ?? Date.now;
+
+  return async (input, options) => {
   const target = new URL(input);
   if (target.protocol !== "https:" || target.username || target.password || target.hash) {
     throw new Error("OIDC_ENDPOINT_MUST_USE_HTTPS");
   }
 
-  const deadlineAt = Date.now() + OIDC_HTTP_TIMEOUT_MS;
+  const deadlineAt = now() + timeoutMs;
   const hostname = target.hostname.replace(/^\[|\]$/g, "");
   const dnsBudgetMs = Math.min(3000, remainingOidcRequestTimeoutMs(deadlineAt));
-  const addresses = await resolvePublicOidcHost(hostname, undefined, dnsBudgetMs);
+  const addresses = await resolveHost(hostname, undefined, dnsBudgetMs);
   const remainingRequestMs = remainingOidcRequestTimeoutMs(deadlineAt);
   if (addresses.length === 0) throw new Error("OIDC_ENDPOINT_DNS_INVALID");
 
@@ -60,7 +76,7 @@ const boundedOidcFetch: OidcCustomFetch = async (input, options) => {
 
     const selected = addresses[0];
     const headers = Object.fromEntries(requestHeaders.entries());
-    const request = httpsRequest(target, {
+    const request = makeRequest(target, {
       method: options.method || "GET",
       headers,
       family: selected.family,
@@ -137,7 +153,10 @@ const boundedOidcFetch: OidcCustomFetch = async (input, options) => {
     if (requestBody !== undefined) request.write(requestBody);
     request.end();
   });
-};
+  };
+}
+
+const boundedOidcFetch = createBoundedOidcFetch();
 
 export interface OidcProviderMetadataValidation {
   ok: boolean;
