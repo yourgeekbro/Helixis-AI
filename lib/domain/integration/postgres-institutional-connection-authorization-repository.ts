@@ -418,6 +418,7 @@ export class PostgresInstitutionalConnectionAuthorizationRepository {
           !input.actor.organizationRefs.includes(current.organizationRef) ||
           !Array.isArray(input.actor.facilityRefs) ||
           !current.facilityRefs.every((facility) => input.actor.facilityRefs.includes(facility)) ||
+          !Array.isArray(input.actor.capabilities) ||
           !input.actor.capabilities.includes("INSTITUTION_CONNECTION_MANAGE")) {
         throw new Error("INSTITUTION_CONNECTION_AUTHORIZATION_ACTOR_SCOPE_DENIED");
       }
