@@ -25,3 +25,17 @@ This is a governance data foundation, not an active operator-management workflow
 - The schema does not provide cryptographic anchoring, retention automation, malware scanning, legal verification, or storage encryption. Those require approved infrastructure and controls.
 
 Migration 0014 is CI-tested only and is not deployed. No live patient data, EHR/HIS integration, clinical API, chart write, medical advice or autonomous clinical decision capability is enabled.
+
+
+## P64 — controlled operator workflow invariants
+
+Migration `0015_platform_operator_workflow_controls.sql` hardens the P62 governance foundation:
+
+- Operator change requests expire after seven days by default; expired requests cannot receive approvals.
+- Request details and reviewer decisions are immutable. Valid transitions are PENDING to APPROVED, REJECTED, CANCELLED or EXPIRED; APPROVED may transition to APPLIED only.
+- APPROVED requires two distinct active operator approvals; REJECTED requires a recorded rejection.
+- Approval insertion locks the request row, serializing concurrent reviewer decisions and preventing approvals after resolution or expiry.
+- Request creation and each reviewer decision automatically create append-only events with actor identity and rationale.
+- APPLIED records an externally completed operation; it does not mutate the operator allowlist.
+
+The workflow remains a database-enforced governance foundation. It adds no application grants or authenticated platform APIs. Institutional approval, a privileged global database role, operational alerting and DBA-run provisioning remain prerequisites before live use.
