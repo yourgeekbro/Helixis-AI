@@ -14,6 +14,7 @@ type Invitation = {
   invitationId: string; normalizedEmail: string; status: "PENDING" | "ACCEPTED" | "REVOKED" | "EXPIRED";
   roleIds: string[]; facilityIds: string[]; expiresAt: string; createdAt: string;
 };
+type ManagedRole = { roleId: string; name: string; permissions: string[]; systemManaged: boolean; status: "ACTIVE" | "RETIRED" };
 type AccessEvent = {
   eventId: string; eventType: string; actorIssuer: string; actorSubject: string;
   targetMembershipId: string | null; targetInvitationId: string | null;
@@ -27,6 +28,7 @@ type Props = {
   canManageFacilities: boolean; canManageMembers: boolean; canManageRoles: boolean; canReadAudit: boolean;
 };
 
+const PERMISSION_OPTIONS = ["organization.profile.manage","organization.members.manage","organization.facilities.manage","organization.roles.manage","organization.audit.read","billing.manage","integration.registry.read","integration.registry.manage","integration.connection.authorize","integration.credentials.rotate","integration.sync.read","integration.audit.read","integration.metadata.read","developer.sandbox.manage","clinical.patient_context.read","clinical.encounter.prepare","clinical.evidence.read","clinical.evidence.review","clinical.audit.read"] as const;
 const ROLE_OPTIONS = [
   { id: "organization-admin", label: "Organization administrator" },
   { id: "integration-admin", label: "Integration administrator" },
@@ -103,7 +105,12 @@ export function OrganizationAdminConsole(props: Props) {
   const [members, setMembers] = useState<Membership[]>([]);
   const [invitations, setInvitations] = useState<Invitation[]>([]);
   const [events, setEvents] = useState<AccessEvent[]>([]);
-  const [activeTab, setActiveTab] = useState<"members" | "facilities" | "audit">(
+  const [roles, setRoles] = useState<ManagedRole[]>([]);
+  const [newRoleName, setNewRoleName] = useState("");
+  const [newRolePermissions, setNewRolePermissions] = useState<string[]>([]);
+  const [editingRoleMemberId, setEditingRoleMemberId] = useState("");
+  const [editRoleIds, setEditRoleIds] = useState<string[]>([]);
+  const [activeTab, setActiveTab] = useState<"members" | "facilities" | "roles" | "audit">(
     canManageMembers ? "members" : canManageFacilities ? "facilities" : "audit",
   );
   const [loading, setLoading] = useState(true);
@@ -130,7 +137,7 @@ export function OrganizationAdminConsole(props: Props) {
     setLoading(true);
     setLoadError("");
     try {
-      const [memberData, invitationData, eventData] = await Promise.all([
+      const [memberData, invitationData, eventData, roleData] = await Promise.all([
         canManageMembers
           ? fetch(basePath + "/memberships?limit=100", { cache: "no-store" })
               .then(readJson<{ members: Membership[] }>)
@@ -143,16 +150,18 @@ export function OrganizationAdminConsole(props: Props) {
           ? fetch(basePath + "/access-events?limit=50", { cache: "no-store" })
               .then(readJson<{ events: AccessEvent[] }>)
           : Promise.resolve({ events: [] as AccessEvent[] }),
+        canManageRoles ? fetch(basePath + "/roles", { cache: "no-store" }).then(readJson<{roles:ManagedRole[]}>) : Promise.resolve({roles:[] as ManagedRole[]}),
       ]);
       setMembers(memberData.members);
       setInvitations(invitationData.invitations);
       setEvents(eventData.events);
+      setRoles(roleData.roles);
     } catch (error) {
       setLoadError(errorLabel(error instanceof Error ? error.message : "LOAD_FAILED"));
     } finally {
       setLoading(false);
     }
-  }, [basePath, canManageMembers, canReadAudit]);
+  }, [basePath, canManageMembers, canReadAudit, canManageRoles]);
 
   useEffect(() => { void loadData(); }, [loadData]);
 
@@ -390,6 +399,7 @@ export function OrganizationAdminConsole(props: Props) {
       <nav className="org-tabs" aria-label="Organization administration sections">
         {canManageMembers && <button type="button" className={activeTab === "members" ? "is-active" : ""} onClick={() => setActiveTab("members")}>People & invitations</button>}
         {canManageFacilities && <button type="button" className={activeTab === "facilities" ? "is-active" : ""} onClick={() => setActiveTab("facilities")}>Facilities</button>}
+        {canManageRoles && <button type="button" className={activeTab === "roles" ? "is-active" : ""} onClick={() => setActiveTab("roles")}>Roles & permissions</button>}
         {canReadAudit && <button type="button" className={activeTab === "audit" ? "is-active" : ""} onClick={() => setActiveTab("audit")}>Access history</button>}
       </nav>
 
