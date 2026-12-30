@@ -135,6 +135,7 @@ Migration `0022_platform_governance_alert_controlled_resolution.sql` adds a sepa
 - Resolution is allowed only against the latest P70 assessment for the remediation follow-up, and that assessment must be `VERIFIED`. Later `NOT_VERIFIED` or `INCONCLUSIVE` assessments make an earlier VERIFIED record stale for resolution.
 - A currently ACTIVE resolver must be different from both the remediation reporter and the independent verifier.
 - Each alert may have only one resolution record. The record captures its alert, follow-up and verification links, resolver issuer/subject, rationale, timestamp and optional paired opaque evidence reference/SHA-256 digest.
+- Resolution locks the P69 follow-up while checking the latest P70 assessment, serializing against concurrent verification writes. A trigger rejects any new assessment after resolution.
 - The original alert remains `ACKNOWLEDGED`; resolution is not an update to the alert row. Resolution history rejects UPDATE and DELETE.
 - A dedicated NOLOGIN governance executor owns the SECURITY DEFINER function. PUBLIC and application runtime receive no function execution or table access.
 - All test identities and evidence references are synthetic. The record is an institutional governance disposition, not proof of evidence authenticity, remediation quality or clinical safety.
