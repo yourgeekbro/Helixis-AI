@@ -1370,3 +1370,13 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 **Next**
 1. Inspect the fresh PostgreSQL integration result.
 2. If green, record P63 validation and proceed to P64 controlled platform-operator administration and institutional evidence-review workflow design.
+
+
+## P64 — Controlled Platform Operator Workflow Controls — 2026-12-30
+
+- Added migration `0015_platform_operator_workflow_controls.sql` to enforce seven-day default request expiry, immutable request details, valid state transitions, two-active-operator approval threshold and rejection evidence requirements.
+- Serialized approval decisions by locking the request row before validating requester separation, active operator status, pending state and expiry. This prevents late approvals and concurrent approval races.
+- Added append-only operator governance events automatically recording request submission and each reviewer decision, including actor identity and rationale. Approval records are immutable.
+- Expanded PostgreSQL integration coverage for event attribution/order, immutable request and approval data, invalid state transitions, post-resolution approval denial and expired-request denial.
+- Updated the governance documentation. No application grants, operator allowlist writes, self-service provisioning, institutional evidence upload, clinical endpoint or patient-data capability were introduced.
+- Validation is pending fresh CI on the P64 branch. P64 is not complete until PostgreSQL integration and lint/typecheck/build both pass.
