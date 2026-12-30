@@ -1239,3 +1239,9 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - P58 implementation committed to feat/organization-administrator-console; CI validation pending.
 - Invitation email delivery, recipient-facing acceptance UI, organization creation/approval, facility creation/reassignment, owner transfer, custom roles and membership reactivation remain unimplemented.
 - No live patient data, EHR/HIS connection, clinical endpoint, chart write, clinical recommendation or autonomous clinical decision capability is enabled.
+
+
+#### P58 CI correction — PostgreSQL owner marker query — 2026-12-30
+- Initial P58 run [#52680129621](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52680129621) passed lint, TypeScript typecheck, unit tests and production build. PostgreSQL integration failed in the newly extended membership listing because the owner-detection EXISTS clause used an incorrect SQL alias in its WHERE predicate.
+- Corrected all four owner-membership alias references in both bounded membership-list query variants to match the declared JOIN alias. No privileges, authorization checks or RLS policies were changed.
+- PostgreSQL and full CI rerun required.

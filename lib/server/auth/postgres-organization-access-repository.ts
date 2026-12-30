@@ -562,7 +562,7 @@ export class PostgresOrganizationAccessRepository implements
           "((m.issuer=o.owner_issuer AND m.subject=o.owner_subject) OR EXISTS(" +
           "SELECT 1 FROM helixis_membership_roles owner_mr JOIN helixis_organization_roles owner_r " +
           "ON owner_r.tenant_id=owner_mr.tenant_id AND owner_r.role_id=owner_mr.role_id " +
-          "WHERE owner_m.tenant_id=m.tenant_id AND owner_m.membership_id=m.membership_id " +
+          "WHERE owner_mr.tenant_id=m.tenant_id AND owner_mr.membership_id=m.membership_id " +
           "AND owner_r.system_role='ORGANIZATION_OWNER')) AS is_owner," +
           "ARRAY(SELECT mr.role_id FROM helixis_membership_roles mr " +
           "WHERE mr.tenant_id=m.tenant_id AND mr.membership_id=m.membership_id ORDER BY mr.role_id) AS role_ids," +
@@ -580,7 +580,7 @@ export class PostgresOrganizationAccessRepository implements
           "((m.issuer=o.owner_issuer AND m.subject=o.owner_subject) OR EXISTS(" +
           "SELECT 1 FROM helixis_membership_roles owner_mr JOIN helixis_organization_roles owner_r " +
           "ON owner_r.tenant_id=owner_mr.tenant_id AND owner_r.role_id=owner_mr.role_id " +
-          "WHERE owner_m.tenant_id=m.tenant_id AND owner_m.membership_id=m.membership_id " +
+          "WHERE owner_mr.tenant_id=m.tenant_id AND owner_mr.membership_id=m.membership_id " +
           "AND owner_r.system_role='ORGANIZATION_OWNER')) AS is_owner," +
           "ARRAY(SELECT mr.role_id FROM helixis_membership_roles mr " +
           "WHERE mr.tenant_id=m.tenant_id AND mr.membership_id=m.membership_id ORDER BY mr.role_id) AS role_ids," +
