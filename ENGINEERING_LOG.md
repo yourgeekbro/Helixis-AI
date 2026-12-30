@@ -2138,3 +2138,26 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 
 **Validation**
 - P87 pull request [#98](https://github.com/yourgeekbro/Helixis-AI/pull/98) was merged at `f325a54c38176feaeccdc22394ae9cae75bb5140`. Final merge-commit CI run [#52825427481](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52825427481) passed lint, typecheck, unit tests, production build, PostgreSQL repository integration and ordered migration-chain validation. Tests used synthetic DNS answers, in-memory HTTPS doubles and disposable CI PostgreSQL only; no institutional database or live IdP was used.
+
+
+## P88 — SAML federation architecture and security contract — 2026-12-31
+
+**Decision and scope**
+- Define the next federation protocol milestone as SAML 2.0 Service Provider (SP)-initiated sign-in alongside the existing tenant-scoped OIDC implementation. OIDC remains unchanged.
+- Keep P88 documentation-only: no SAML runtime, XML parser, cryptographic dependency, migration, route, provider UI, live IdP or production configuration.
+- Record the security profile, identity mapping, transaction/replay requirements, trust and certificate lifecycle, test plan, dependency-selection gate and follow-on implementation sequence in `docs/saml-federation-architecture.md`.
+
+**Security invariants**
+- Preserve exact Helixis identity key `(issuer, subject)`; SAML issuer is the validated IdP entity ID and subject is a deterministic collision-safe encoding of validated NameID value, format and qualifiers. Email and display name are not identity keys; no automatic OIDC/SAML email linking.
+- SAML authentication proves personal identity only. Helixis-owned membership, facility scope, roles and granular permissions remain authoritative; IdP groups/attributes do not grant access.
+- First profile is SP-initiated HTTP-Redirect AuthnRequest and HTTP-POST response only. Unsolicited/IdP-initiated responses, Artifact, SOAP, ECP, Single Logout and encrypted assertions remain out of scope.
+- Require hardened XML parsing, verified-node signature validation, pinned institution-approved certificates, modern algorithms, exact issuer/audience/recipient/destination/ACS/correlation checks, bounded time conditions, atomic replay protection, strict size/deadline limits and fail-closed behavior.
+- Certificate changes and provider enablement remain subject to institution control, recent MFA, independent approval and immutable audit.
+
+**Operational boundary**
+- No SAML library was selected or added. A maintained library must pass a separate security/dependency review before runtime implementation.
+- Tests and future implementation use synthetic fixtures and local infrastructure; no paid services are required.
+- No live IdP, clinical data, institutional database or migration deployment. DBM-007 remains pending and institutional database deployment remains blocked.
+
+**Validation**
+- Documentation-only review; automated CI pending on this pull request. P88 does not claim that Helixis currently supports SAML.
