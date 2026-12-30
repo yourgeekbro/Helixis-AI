@@ -1899,7 +1899,7 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - Add PostgreSQL adversarial coverage that pre-creates all three roles with unsafe attributes, broad memberships and grants, then verifies hardening.
 
 **Validation**
-- Pending pull-request CI. No institutional database was accessed; migration 0028 is not deployed.
+- PR #87 implementation head `c670ed843773db0eca0a9b74f67869c247abf3bb` passed PostgreSQL repository integration and lint/typecheck/unit tests/production build in CI run 52786077235. The log-only follow-up head is rechecked separately. No institutional database was accessed; migration 0028 is not deployed.
 
 ## DBM-004 — P77 source receipt authorization enforcement — 2026-12-30
 
@@ -1914,4 +1914,4 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - All test identities, records and digests are synthetic. The P73 production activation/resumption block is unchanged. Migrations 0028 and 0029 have not been deployed; production/source connectivity remains disabled.
 
 **Validation**
-- Pending pull-request CI.
+- PR #87 implementation head `c670ed843773db0eca0a9b74f67869c247abf3bb` passed PostgreSQL repository integration and lint/typecheck/unit tests/production build in CI run 52786077235. The log-only follow-up head is rechecked separately. No institutional database was accessed; migration 0029 is not deployed.
