@@ -874,7 +874,7 @@ export class PostgresOrganizationAccessRepository implements
         : await tx.query<{
           event_id: string; event_type: string; actor_issuer: string; actor_subject: string;
           target_membership_id: string | null; target_invitation_id: string | null;
-          target_facility_id: string | null; event_data: Record<string, unknown>; occurred_at: string | Date;
+          target_facility_id: string | null; target_role_id: string | null; event_data: Record<string, unknown>; occurred_at: string | Date;
         }>(
           "SELECT event_id,event_type,actor_issuer,actor_subject,target_membership_id,target_invitation_id,target_facility_id,event_data,occurred_at " +
           "FROM helixis_organization_access_events WHERE tenant_id=$1 " +
