@@ -1626,3 +1626,10 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - Root cause 1: the P71 verification-after-resolution trigger function used mismatched dollar-quote delimiters. Corrected the function body to use matching `$$` delimiters.
 - Root cause 2: the resolver locks the P69 follow-up row with `SELECT ... FOR UPDATE`, so PostgreSQL requires column-scoped UPDATE privilege on `followups.followup_id`, not on the P70 verification table. Corrected the grant to the P69 follow-up key; immutable-history trigger remains active and no application-runtime grant is added.
 - Correction committed as `1ea1581db9cc56b7ee98642236c4d891244df3e4`. A fresh full CI run is required; P71 remains incomplete until both required jobs pass.
+
+
+### P71 follow-up correction — 2026-12-30
+
+- CI run 52741061660 confirmed the verification-after-resolution trigger still had single-dollar delimiters; the earlier attempted edit had not changed the migration content. Corrected the exact function block and verified the updated file content before committing.
+- SQL correction commit: `e939bbae3595934e880f0f6f5bfe186afd8967be`. The prior follow-up-key column-scoped UPDATE grant is present in the migration.
+- Fresh PostgreSQL integration and quality/build CI are required. P71 remains incomplete until both pass.
