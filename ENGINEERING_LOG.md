@@ -1564,3 +1564,12 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 
 **Validation**
 - Pending PostgreSQL integration and lint/typecheck/unit/build CI on the P70 implementation commit. Do not mark P70 complete until both required CI jobs pass.
+
+
+### P70 CI failure diagnosis and correction — 2026-12-30
+
+- CI run 52736126108: lint, typecheck, unit tests and production build passed; PostgreSQL repository integration failed.
+- Exact failure: `An active platform operator is required to verify reported remediation` at the P70 integration assertion.
+- Root cause: the P69 follow-up was submitted by `independent-reviewer`, but the P70 success fixture attempted to verify it as `owner-1`. The test fixture had not provisioned `owner-1` as a platform operator. This was not a reason to weaken the database's active-operator guard.
+- Corrected the P70 success fixture to use the already-provisioned active `independent-reviewer-2`, distinct from the P69 reporter. The explicit self-verification rejection continues to use `independent-reviewer`.
+- Required next validation: fresh PostgreSQL integration and lint/typecheck/unit/build CI. P70 remains incomplete until both pass.
