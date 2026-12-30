@@ -399,6 +399,48 @@ test("PostgreSQL tenant authorization enforces RLS, granular roles, facility sco
         [alertToAcknowledge.rows[0].alert_id]),
       /immutable/i,
     );
+
+    // P69: append-only operator follow-up metadata is distinct from acknowledgement.
+    const followupId = await admin.query(
+      "SELECT public.helixis_record_platform_governance_alert_followup($1,$2,$3,$4,$5,$6,$7) AS followup_id",
+      [alertToAcknowledge.rows[0].alert_id,"REMEDIATION_REPORTED",
+        "https://identity.example.test","independent-reviewer",
+        "Synthetic follow-up reported; independent institutional verification remains outstanding.",
+        "vault://governance/followup/p69-001","e".repeat(64)],
+    );
+    const followup = await admin.query(
+      "SELECT followup_type,actor_issuer,actor_subject,rationale,evidence_reference,evidence_sha256 " +
+      "FROM helixis_platform_governance_alert_followups WHERE followup_id=$1",
+      [followupId.rows[0].followup_id],
+    );
+    assert.equal(followup.rows[0].followup_type,"REMEDIATION_REPORTED");
+    assert.equal(followup.rows[0].actor_subject,"independent-reviewer");
+    assert.equal(followup.rows[0].evidence_reference,"vault://governance/followup/p69-001");
+    assert.equal(followup.rows[0].evidence_sha256,"e".repeat(64));
+    await assert.rejects(
+      () => admin.query("UPDATE helixis_platform_governance_alert_followups SET rationale='tampered' WHERE followup_id=$1",
+        [followupId.rows[0].followup_id]),
+      /immutable/i,
+    );
+    await assert.rejects(
+      () => admin.query("DELETE FROM helixis_platform_governance_alert_followups WHERE followup_id=$1",
+        [followupId.rows[0].followup_id]),
+      /immutable/i,
+    );
+    await assert.rejects(
+      () => admin.query(
+        "SELECT public.helixis_record_platform_governance_alert_followup($1,'REMEDIATION_REPORTED',$2,$3,'No evidence digest','vault://missing-digest',NULL)",
+        [alertToAcknowledge.rows[0].alert_id,"https://identity.example.test","independent-reviewer"],
+      ),
+      /must be supplied together/i,
+    );
+    await assert.rejects(
+      () => admin.query(
+        "SELECT public.helixis_record_platform_governance_alert_followup($1,'INVESTIGATION_STARTED',$2,'suspended-operator','Inactive actor',NULL,NULL)",
+        [alertToAcknowledge.rows[0].alert_id,"https://identity.example.test"],
+      ),
+      /active platform operator is required/i,
+    );
     await admin.query("UPDATE helixis_platform_operators SET status='SUSPENDED' WHERE status='ACTIVE'");
     const noActiveOperators = await admin.query("SELECT count(*)::int AS count FROM helixis_platform_operators WHERE status='ACTIVE'");
     assert.equal(noActiveOperators.rows[0].count,0);
