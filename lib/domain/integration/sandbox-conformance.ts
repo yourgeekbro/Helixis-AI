@@ -62,6 +62,10 @@ export interface SandboxExpectedScope {
   integrationRef: string;
   connectorVersion: string;
   artifactDigest: string;
+  /** Optional exact P73 registration binding for aggregate preflight callers. */
+  registrationId?: string;
+  /** Capability IDs actually authorized by the institution; defaults to the full manifest for legacy callers. */
+  requiredCapabilityIds?: string[];
 }
 
 export interface SandboxConformancePolicy {
@@ -80,7 +84,8 @@ export type SandboxConformanceIssue =
   | "OBSERVED_RESOURCE_ESCALATION" | "OBSERVED_SCOPE_ESCALATION"
   | "OBSERVED_AUTH_METHOD_UNDECLARED" | "CERTIFIED_CAPABILITY_NOT_EXERCISED"
   | "AUTHORIZATION_SCOPE_MISMATCH" | "RECEIPT_INVALID" | "RECEIPT_SCOPE_MISMATCH"
-  | "IMPORT_EVENT_CHAIN_INVALID" | "REPLAY_SAFETY_NOT_DEMONSTRATED";
+  | "IMPORT_EVENT_CHAIN_INVALID" | "REPLAY_SAFETY_NOT_DEMONSTRATED"
+  | "REQUIRED_CAPABILITY_INVALID" | "OBSERVED_CAPABILITY_OUT_OF_SCOPE";
 
 export interface SandboxConformanceResult {
   valid: boolean;
@@ -106,14 +111,21 @@ export function evaluateSandboxConformance(
   const manifest = manifestInput as ConnectorCapabilityManifest;
   const certification = certificationInput as PublisherCertificationRecord;
   const authorization = authorizationInput as InstitutionalConnectionAuthorization;
-  if (!certification || !publisherCertificationMatches(certification, manifest,
-      manifest.capabilities.map((c) => c.capabilityId), now)) issues.push("CERTIFICATION_INVALID");
-  if (!authorization || !institutionalAuthorizationMatches(authorization, {
-    ...expected, requiredCapabilityIds: manifest.capabilities.map((c) => c.capabilityId),
+  const declaredCapabilityIds = manifest.capabilities.map((c) => c.capabilityId);
+  const requiredCapabilityIds = expected.requiredCapabilityIds ?? declaredCapabilityIds;
+  const requiredCapabilitySet = new Set(requiredCapabilityIds);
+  const requiredCapabilitiesValid = Array.isArray(requiredCapabilityIds) && requiredCapabilityIds.length > 0 &&
+    requiredCapabilitySet.size === requiredCapabilityIds.length &&
+    requiredCapabilityIds.every((id) => typeof id === "string" && id.trim().length > 0 && declaredCapabilityIds.includes(id));
+  if (!requiredCapabilitiesValid) issues.push("REQUIRED_CAPABILITY_INVALID");
+  if (!certification || !requiredCapabilitiesValid || !publisherCertificationMatches(certification, manifest,
+      requiredCapabilityIds, now)) issues.push("CERTIFICATION_INVALID");
+  if (!authorization || !requiredCapabilitiesValid || !institutionalAuthorizationMatches(authorization, {
+    ...expected, requiredCapabilityIds,
   }, now)) issues.push("AUTHORIZATION_INVALID");
 
   if (!evidenceInput || typeof evidenceInput !== "object" || Array.isArray(evidenceInput)) {
-    return { valid: false, issues: [...issues, "EXECUTION_EVIDENCE_INVALID"], checkedCapabilityIds: manifest.capabilities.map((c) => c.capabilityId), observedCapabilityIds: [] };
+    return { valid: false, issues: [...issues, "EXECUTION_EVIDENCE_INVALID"], checkedCapabilityIds: requiredCapabilityIds, observedCapabilityIds: [] };
   }
   const evidence = evidenceInput as SandboxExecutionEvidence;
   if (!evidence.executionId || !evidence.artifactDigest || !Array.isArray(evidence.observedOperations) ||
@@ -142,6 +154,7 @@ export function evaluateSandboxConformance(
   const observed = new Set<string>();
   for (const operation of evidence.observedOperations ?? []) {
     observed.add(operation.capabilityId);
+    if (!requiredCapabilitySet.has(operation.capabilityId)) issues.push("OBSERVED_CAPABILITY_OUT_OF_SCOPE");
     const capability = declared.get(operation.capabilityId);
     if (!capability) { issues.push("OBSERVED_CAPABILITY_UNDECLARED"); continue; }
     if (operation.protocol !== capability.protocol) issues.push("OBSERVED_PROTOCOL_MISMATCH");
@@ -155,12 +168,13 @@ export function evaluateSandboxConformance(
         !operation.resourceTypes.every((v) => grant.resourceTypes.includes(v)) ||
         !grant.authMethods.includes(operation.authMethod as never)) issues.push("AUTHORIZATION_SCOPE_MISMATCH");
   }
-  const certified = certification?.certifiedCapabilityIds ?? [];
-  for (const id of certified) if (!observed.has(id)) issues.push("CERTIFIED_CAPABILITY_NOT_EXERCISED");
+  for (const id of requiredCapabilityIds) if (!observed.has(id)) issues.push("CERTIFIED_CAPABILITY_NOT_EXERCISED");
 
   if (validateSourceReceipt(evidence.receipt).length) issues.push("RECEIPT_INVALID");
   if (evidence.receipt?.tenantId !== expected.tenantId ||
-      evidence.receipt?.integrationRegistrationId === "" ||
+      (expected.registrationId !== undefined
+        ? evidence.receipt?.integrationRegistrationId !== expected.registrationId
+        : evidence.receipt?.integrationRegistrationId === "") ||
       evidence.receipt?.connectionAuthorizationId !== authorization?.authorizationId ||
       evidence.receipt?.publisherRef !== expected.publisherRef ||
       evidence.receipt?.integrationRef !== expected.integrationRef ||
@@ -187,7 +201,7 @@ export function evaluateSandboxConformance(
   return {
     valid: issues.length === 0,
     issues: [...new Set(issues)],
-    checkedCapabilityIds: manifest.capabilities.map((c) => c.capabilityId),
+    checkedCapabilityIds: [...requiredCapabilityIds],
     observedCapabilityIds: [...observed].sort(),
   };
 }
