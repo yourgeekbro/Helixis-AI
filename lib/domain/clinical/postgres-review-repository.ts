@@ -56,7 +56,7 @@ export class PostgresReviewDecisionRepository implements ReviewDecisionRepositor
           (tenant_id, decision_id, medication_group_key, idempotency_key,
            request_fingerprint, supersedes_decision_id, decision_data)
          VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb)
-         ON CONFLICT (tenant_id, idempotency_key) DO NOTHING
+         ON CONFLICT DO NOTHING
          RETURNING decision_data, request_fingerprint`,
         [
           input.tenantId,

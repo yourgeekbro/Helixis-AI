@@ -745,3 +745,100 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 1. Open the focused test-correction PR and inspect all CI jobs, including the dedicated PostgreSQL integration job.
 2. If CI passes, retain the correction; if it fails, inspect the failing job logs and fix the underlying issue.
 3. Resume concrete OIDC implementation only after the pilot institution identifies its IdP, authoritative membership source, MFA/assurance and session policies.
+
+
+### 2026-12-29 — Provider-neutral OIDC transaction-store conformance harness
+
+**Goal**
+- Add executable, reusable contract tests for the atomic one-time OIDC authorization transaction store before any provider-specific integration is selected.
+
+**Changes**
+- Added `tests/helpers/oidc-transaction-store-contract.cjs`, a reusable suite for unknown state, one-time consumption, concurrent callback consumption, and expiry behavior.
+- Added `tests/oidc-transaction-store-contract.test.cjs` with a test-only in-memory reference fixture and duplicate-digest coverage.
+- Added `docs/oidc-transaction-store-conformance.md` describing how a future real persistence adapter must run the same suite and what the harness does not prove.
+- No runtime authentication, OIDC adapter, login route, database store, or production configuration was added.
+
+**Security/domain decisions**
+- Consumption must be atomic across concurrent requests and across application processes; a process-local map or mutex is not an acceptable production implementation.
+- Expired transactions are rejected at the supplied server time. The real store must implement atomic consume and expiry semantics in its persistence layer.
+- Test fixture values are synthetic and the in-memory fixture is isolated under `tests/`; it must never be used by application code.
+
+**Validation**
+- CI is the validation source for this repository. The PR must report the unit-test suite and dedicated PostgreSQL integration job separately.
+- No local dependency install or test run is claimed in this environment.
+
+**Known limitations**
+- The harness does not test cryptographic randomness, PKCE exchange, nonce verification, ID-token signature/claim validation, session management, or tenant membership.
+- No institution-selected IdP, authoritative membership source, MFA/assurance policy, or session policy has been supplied; provider-specific implementation remains gated on those decisions.
+
+**Next**
+1. Run the conformance harness in CI.
+2. When a real transaction-store adapter is selected, run this same suite against its ephemeral integration database and add encryption, retention, isolation, and failure-mode tests.
+3. Continue with provider-neutral session-security contracts only after reviewing the institution's required session lifecycle.
+
+
+### 2026-12-29 — PR #16 CI failure triage and corrections
+
+**CI evidence**
+- Run [#52504789273](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52504789273) failed in both required jobs.
+- Quality job: lint and typecheck passed; unit tests failed and production build was skipped. The four nested OIDC transaction-store tests were cancelled because the parent test did not await the promises returned by `t.test()`.
+- PostgreSQL job: the concurrent idempotency case raised SQLSTATE `23505` on `helixis_review_decisions_pk`. The insert handled only the idempotency unique constraint, while both concurrent requests used the same decision primary key.
+- Node.js 20 action deprecation was a warning and was not the cause of either job failure.
+
+**Corrections prepared**
+- Made the reusable OIDC contract helper asynchronous, await all nested test results, and await the helper in its parent test.
+- Changed the review repository insert to untargeted `ON CONFLICT DO NOTHING`, so any unique conflict falls through to the idempotency-key lookup. A primary-key collision without a matching idempotency row remains an explicit error rather than silently returning another decision.
+
+**Validation status**
+- Corrections are committed to the PR #16 branch; CI rerun is required. Do not claim the fixes pass until both the general quality job and dedicated PostgreSQL integration job complete successfully.
+- No production OIDC authentication or provider integration was added.
+
+
+### 2026-12-29 — P16 validation and P17 PostgreSQL OIDC transaction persistence
+
+**P16 validation update**
+- Corrected PR #16 CI run [#50](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52506220283) completed successfully.
+- Both required jobs passed: lint, typecheck, unit tests, production build, and the dedicated PostgreSQL repository integration suite.
+- PR #16 remains open and unmerged; no merge was performed as part of this work.
+
+**P17 goal**
+- Implement the existing OIDC transaction-store contract with durable PostgreSQL storage and atomic one-time callback consumption, without selecting an institutional identity provider or inventing production key management.
+
+**Changes on `feat/postgres-oidc-transaction-store`**
+- Added `PostgresOidcAuthorizationTransactionStore`. It encrypts the nonce digest, PKCE verifier, and redirect URI through an injected `OidcTransactionCipher`; only the state digest and expiry/creation timestamps remain queryable.
+- The adapter consumes a transaction with one PostgreSQL `DELETE .. RETURNING` statement, so only one concurrent callback can retrieve a given transaction across processes. Expired transactions are consumed and rejected.
+- Added migration `db/migrations/0002_oidc_authorization_transactions.sql` with unique state-digest storage, encrypted payload columns, key identifier, expiry index, and no public privileges.
+- Added a PostgreSQL integration suite that runs the shared conformance harness against PostgreSQL 16, verifies encrypted-at-rest payload behavior using an ephemeral test-only AES-GCM cipher, and checks restricted runtime-role permissions.
+- Added `docs/postgres-oidc-transaction-store.md` with the storage model, deployment requirements, and explicit limitations.
+- Expanded the PostgreSQL CI command to run both the review-decision and OIDC transaction-store integration suites; added the stacked branch to the pull-request workflow filter.
+
+**Security decisions and boundaries**
+- No tenant column/RLS is applied to this table: authorization transactions are created before authentication and before a tenant is known. The table instead requires a dedicated, narrowly privileged authentication-service database role.
+- The production cipher is intentionally an injected interface, not an in-repository default. Deployment must provide vetted authenticated encryption backed by approved KMS/secret management, unique nonce handling, key rotation, and decryption of still-live transactions.
+- The test cipher is ephemeral and test-only; it is not a production implementation.
+- No OIDC provider, discovery, token exchange, callback route, login/session, membership directory, or live patient data was added.
+
+**Validation status**
+- P17 validation is pending GitHub Actions. The required checks are the general quality job and PostgreSQL 16 integration job. Do not claim success until both pass.
+- No local dependency install, test, or build is claimed.
+
+**Known limitations / next**
+1. Review the implementation and run both CI jobs, including process-level concurrent consume tests against PostgreSQL.
+2. Before deployment, supply and review the production KMS-backed cipher, retention/cleanup policy, and dedicated runtime database role.
+3. Keep provider-specific authentication and session work gated on institutional IdP, membership authority, MFA/assurance, and session-policy decisions.
+
+
+### 2026-12-29 — P17 CI failure analysis and test correction
+
+**CI evidence**
+- Initial P17 run [#52508733552](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52508733552): lint, typecheck, unit tests, and production build passed.
+- PostgreSQL OIDC contract cases for unknown state, one-time consumption, concurrent consumption, and expiry all passed. The additional duplicate-digest assertion failed because it attempted to re-save the same digest *after* the test had correctly consumed and deleted its row. This was a test-order defect, not a store defect.
+
+**Corrections**
+- Moved duplicate-digest rejection assertion before successful consumption, while the original row still exists.
+- Strengthened the cipher boundary to require authenticated associated data. The adapter binds ciphertext to the state digest and canonical creation/expiry timestamps; this prevents valid ciphertext or timestamp metadata from being transplanted between rows without authentication failure.
+- Updated the test-only AES-GCM adapter to authenticate the associated data and updated the persistence documentation.
+- The first PostgreSQL run therefore remains failed overall; a fresh CI run is required before claiming P17 validation.
+
+**Security note**
+- The cipher remains injected. The test-only ephemeral AES-GCM implementation is not a production key-management solution. Institutional KMS, key lifecycle, retention, and runtime-role provisioning remain deployment gates.
