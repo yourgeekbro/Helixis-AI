@@ -108,6 +108,9 @@ export function OrganizationAdminConsole(props: Props) {
   const [roles, setRoles] = useState<ManagedRole[]>([]);
   const [newRoleName, setNewRoleName] = useState("");
   const [newRolePermissions, setNewRolePermissions] = useState<string[]>([]);
+  const [editingRoleId, setEditingRoleId] = useState("");
+  const [editingRoleName, setEditingRoleName] = useState("");
+  const [editingRolePermissions, setEditingRolePermissions] = useState<string[]>([]);
   const [editingRoleMemberId, setEditingRoleMemberId] = useState("");
   const [editRoleIds, setEditRoleIds] = useState<string[]>([]);
   const [activeTab, setActiveTab] = useState<"members" | "facilities" | "roles" | "audit">(
@@ -241,6 +244,33 @@ export function OrganizationAdminConsole(props: Props) {
     } catch (error) { setActionError(errorLabel(error instanceof Error ? error.message : "ROLE_CREATE_FAILED")); }
     finally { setSubmitting(false); }
   }
+
+  function beginRoleDefinitionEdit(role: ManagedRole) {
+    setEditingRoleId(role.roleId); setEditingRoleName(role.name); setEditingRolePermissions(role.permissions);
+  }
+  async function saveRoleDefinition() {
+    setBusyId(editingRoleId); setActionError(""); setNotice("");
+    try {
+      const response = await fetch(basePath + "/roles/" + encodeURIComponent(editingRoleId), {
+        method: "PATCH", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: editingRoleName, permissions: editingRolePermissions }),
+      });
+      await readJson<{ status: string }>(response);
+      setEditingRoleId(""); setNotice("Custom role updated and recorded in access history."); await loadData();
+    } catch (error) { setActionError(errorLabel(error instanceof Error ? error.message : "ROLE_UPDATE_FAILED")); }
+    finally { setBusyId(""); }
+  }
+  async function retireRole(role: ManagedRole) {
+    if (!window.confirm("Retire " + role.name + "? Roles still assigned to a member or pending invitation cannot be retired.")) return;
+    setBusyId(role.roleId); setActionError(""); setNotice("");
+    try {
+      const response = await fetch(basePath + "/roles/" + encodeURIComponent(role.roleId), { method: "DELETE" });
+      await readJson<{ status: string }>(response);
+      setNotice("Custom role retired and recorded in access history."); await loadData();
+    } catch (error) { setActionError(errorLabel(error instanceof Error ? error.message : "ROLE_RETIRE_FAILED")); }
+    finally { setBusyId(""); }
+  }
+
   function beginRoleEdit(member: Membership) {
     setEditingRoleMemberId(member.membershipId); setEditRoleIds(member.roleIds);
   }
@@ -554,6 +584,8 @@ export function OrganizationAdminConsole(props: Props) {
             <div className="org-event-list">{roles.map((role) => <article className="org-event-row" key={role.roleId}>
               <div className="org-event-mark" /><div className="org-event-main"><strong>{role.name} {role.systemManaged && <span className="org-self-tag">System managed</span>}</strong>
                 <small>{role.roleId} · {role.status}</small><small>{role.permissions.join(" · ")}</small></div>
+              {!role.systemManaged && role.status === "ACTIVE" && <div className="org-row-actions"><button type="button" onClick={() => beginRoleDefinitionEdit(role)}>Edit</button><button type="button" className="org-danger-link" disabled={busyId === role.roleId} onClick={() => void retireRole(role)}>Retire</button></div>}
+              {editingRoleId === role.roleId && <div className="org-scope-editor"><label className="org-field"><span>Role name</span><input value={editingRoleName} onChange={(event) => setEditingRoleName(event.target.value)} maxLength={120} /></label><div className="org-facility-options">{PERMISSION_OPTIONS.map((permission) => <label key={permission} className="org-check-option"><input type="checkbox" checked={editingRolePermissions.includes(permission)} onChange={() => setEditingRolePermissions((current) => current.includes(permission) ? current.filter((item) => item !== permission) : [...current, permission])} /><span>{permission}</span></label>)}</div><div className="org-row-actions"><button type="button" className="org-primary-button" disabled={busyId === role.roleId || !editingRoleName.trim() || !editingRolePermissions.length} onClick={() => void saveRoleDefinition()}>Save role</button><button type="button" onClick={() => setEditingRoleId("")}>Cancel</button></div></div>}
             </article>)}</div>
           </section>
           <section className="org-panel org-list-panel"><div className="org-panel-heading"><div><span className="org-section-kicker">MEMBERSHIP ROLE ASSIGNMENT</span><h3>Assign roles to members</h3></div></div>
