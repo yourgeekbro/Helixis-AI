@@ -7,6 +7,7 @@ const { Client } = require("pg");
 const {
   acquireMigrationLock,
   applyMigrations,
+  assertApplyConfirmation,
   getConnectionTarget,
   getMigrationStatus,
   loadMigrationManifest,
@@ -68,6 +69,15 @@ test("migration runner validates, serializes and applies the complete PostgreSQL
     await withClient(connectionUrl(successDatabase), async (client) => {
       const { migrations } = loadMigrationManifest();
       const target = await getConnectionTarget(client);
+
+      assert.throws(
+        () => assertApplyConfirmation({
+          ...target,
+          isSuperuser: false,
+          canCreateRoles: false,
+        }, target.confirmation, "YES"),
+        (error) => error.code === "MIGRATION_ROLE_NOT_PRIVILEGED",
+      );
 
       await assert.rejects(
         () => applyMigrations(client, {
