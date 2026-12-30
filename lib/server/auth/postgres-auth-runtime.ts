@@ -1,9 +1,11 @@
 import { Pool } from "pg";
-import { loadOidcRuntimeConfiguration } from "./oidc-runtime-config";
+import { loadOidcInfrastructureConfiguration, loadOidcRuntimeConfiguration } from "./oidc-runtime-config";
 import {
   Aes256GcmTransactionProtector, PostgresAuthRepository,
   type AuthTransactionalDatabase,
 } from "./postgres-auth-repository";
+import type { OidcInfrastructureConfiguration } from "./oidc-runtime-config";
+import { PostgresOidcProviderRegistry } from "./postgres-oidc-provider-registry";
 
 let pool: Pool | undefined;
 
@@ -24,13 +26,15 @@ function getPool(connectionString: string): Pool {
   return pool;
 }
 
-/** Provider-neutral OIDC settings; issuer/client settings are still institution supplied. */
+/** Legacy single-provider configuration retained for the original OIDC routes. */
 export function getOidcRuntime() {
   return loadOidcRuntimeConfiguration();
 }
 
-/** Shared server-only database adapter for auth and tenant authorization repositories. */
-export function getPostgresAuthDatabase(runtime = getOidcRuntime()): AuthTransactionalDatabase {
+/** Shared server-only PostgreSQL adapter; infrastructure does not require one global IdP. */
+export function getPostgresAuthDatabase(
+  runtime: OidcInfrastructureConfiguration = loadOidcInfrastructureConfiguration(),
+): AuthTransactionalDatabase {
   const poolInstance = getPool(runtime.databaseUrl);
   return {
     async query<Row = Record<string, unknown>>(sql: string, parameters: unknown[] = []) {
@@ -61,9 +65,17 @@ export function getPostgresAuthDatabase(runtime = getOidcRuntime()): AuthTransac
   };
 }
 
-export function getPostgresAuthRepository(runtime = getOidcRuntime()): PostgresAuthRepository {
+export function getPostgresAuthRepository(
+  runtime: OidcInfrastructureConfiguration = loadOidcInfrastructureConfiguration(),
+): PostgresAuthRepository {
   return new PostgresAuthRepository(
     getPostgresAuthDatabase(runtime),
     new Aes256GcmTransactionProtector(runtime.transactionEncryptionKey),
   );
+}
+
+export function getPostgresOidcProviderRegistry(
+  runtime: OidcInfrastructureConfiguration = loadOidcInfrastructureConfiguration(),
+): PostgresOidcProviderRegistry {
+  return new PostgresOidcProviderRegistry(getPostgresAuthDatabase(runtime));
 }

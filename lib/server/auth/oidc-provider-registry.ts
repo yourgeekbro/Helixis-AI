@@ -41,6 +41,7 @@ export type OidcProviderRegistryIssue =
   | "CLIENT_AUTHENTICATION_INVALID"
   | "CLIENT_SECRET_REFERENCE_REQUIRED"
   | "CLIENT_SECRET_REFERENCE_UNEXPECTED"
+  | "CLIENT_SECRET_REFERENCE_INVALID"
   | "CLIENT_SECRET_MUST_NOT_BE_STORED"
   | "OIDC_CONFIGURATION_INVALID"
   | "REDIRECT_URI_PROVIDER_SCOPE_MISMATCH"
@@ -74,9 +75,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 function validTenantId(value: unknown): value is string {
   return typeof value === "string" &&
     value === value.trim() &&
-    value.length > 0 &&
-    value.length <= 128 &&
-    !/[\u0000-\u001f\u007f]/.test(value);
+    /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(value);
 }
 
 function validProviderId(value: unknown): value is string {
@@ -123,14 +122,10 @@ export function validateInstitutionOidcProvider(
     if (secretReference !== undefined && secretReference !== null) {
       issues.push("CLIENT_SECRET_REFERENCE_UNEXPECTED");
     }
-  } else if (
-    typeof secretReference !== "string" ||
-    secretReference !== secretReference.trim() ||
-    secretReference.length === 0 ||
-    secretReference.length > 512 ||
-    /[\u0000-\u001f\u007f]/.test(secretReference)
-  ) {
+  } else if (typeof secretReference !== "string" || !secretReference.trim()) {
     issues.push("CLIENT_SECRET_REFERENCE_REQUIRED");
+  } else if (!/^env:HELIXIS_OIDC_PROVIDER_SECRET_[A-Z0-9_]{1,100}$/.test(secretReference)) {
+    issues.push("CLIENT_SECRET_REFERENCE_INVALID");
   }
 
   if (!isRecord(value.configuration)) {

@@ -62,3 +62,16 @@ The personal identity is not an organization membership. Until authoritative mem
 No identity provider is selected, no real issuer/client registration exists, and no deployment secrets are configured by this PR. The operator must register the exact callback URI with the chosen IdP and supply the values above through the deployment secret manager. Institutional approval is still required for account provisioning, MFA assurance mapping, session policy, retention, and the production runtime database role.
 
 P55 does not implement provider-specific self-registration, refresh-token rotation, WebAuthn enrolment, MFA recovery, tenant membership persistence, organization provisioning, protected clinical APIs, clinical data integration, chart writes or autonomous clinical decisions.
+
+
+## Tenant-scoped provider registrations (P80)
+
+Legacy `/api/auth/oidc/start` and `/api/auth/oidc/callback` routes remain for compatibility. Institution-scoped sign-in uses `/api/auth/oidc/start/{tenantId}/{providerId}` and callback `/api/auth/oidc/callback/{tenantId}/{providerId}`. An institution may distribute `/sign-in?tenantId={tenantId}&providerId={providerId}`.
+
+The new routes resolve the exact tenant/provider pair from `helixis_oidc_provider_registrations`, require ENABLED status, resolve the secret reference and build runtime configuration only from the persisted record. Issuer/discovery URLs are never accepted from browser input. The transaction binds callback URI, tenant, provider, nonce and PKCE verifier.
+
+The PostgreSQL registry is forced-RLS and read-only to the authentication runtime. The runtime sets `helixis.oidc_provider_tenant_id` transaction-locally and performs an exact parameterized lookup. Provider rows are provisioned by approved institutional DBA procedures; the application cannot create or change registrations.
+
+Client secrets are never stored in the registry. The current zero-cost resolver supports only `env:HELIXIS_OIDC_PROVIDER_SECRET_{NAME}` references, with the value injected by an approved deployment secret-management process. A managed secret-store adapter may replace it later.
+
+A successful OIDC login creates only a personal session keyed by verified issuer + subject. Tenant membership, facility scope, roles and clinical/integration permissions remain separate Helixis authorization checks. P80 does not implement SAML, provider-admin UI/API or live provider connectivity.

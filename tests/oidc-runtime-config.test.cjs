@@ -55,3 +55,55 @@ test("only allow-listed OIDC AMR values are accepted for MFA evidence",()=>{
  const env=validEnv();env.HELIXIS_OIDC_MFA_AMR_VALUES="otp,hwk";
  assert.deepEqual(loadOidcRuntimeConfiguration(env).acceptedMfaAmrValues,["otp","hwk"]);
 });
+
+test("loads infrastructure without requiring a global issuer/client",()=>{
+ const {loadOidcInfrastructureConfiguration}=require("../.test-dist/lib/server/auth/oidc-runtime-config.js");
+ const env=validEnv();
+ delete env.HELIXIS_OIDC_ISSUER_URL;
+ delete env.HELIXIS_OIDC_CLIENT_ID;
+ delete env.HELIXIS_OIDC_CLIENT_SECRET;
+ delete env.HELIXIS_OIDC_REDIRECT_URI;
+ const infrastructure=loadOidcInfrastructureConfiguration(env);
+ assert.equal(infrastructure.appOrigin,"https://helixis.example.test");
+ assert.equal(infrastructure.databaseUrl,env.HELIXIS_DATABASE_URL);
+});
+
+test("builds a provider runtime only when callback exactly matches tenant and provider",()=>{
+ const {
+  loadOidcInfrastructureConfiguration,
+  buildInstitutionOidcRuntimeConfiguration,
+ }=require("../.test-dist/lib/server/auth/oidc-runtime-config.js");
+ const infrastructure=loadOidcInfrastructureConfiguration(validEnv());
+ const input={
+  tenantId:"tenant-a",providerId:"hospital-a-entra",
+  clientAuthentication:"client_secret_basic",clientSecret:"synthetic-secret",
+  configuration:{
+   issuerUrl:"https://identity.example.test/tenant-a",
+   clientId:"helixis-hospital-a",
+   redirectUri:"https://helixis.example.test/api/auth/oidc/callback/tenant-a/hospital-a-entra",
+   scopes:["openid","profile","email"],allowedSigningAlgorithms:["RS256"],maxAuthenticationAgeSeconds:600,
+  },
+ };
+ const runtime=buildInstitutionOidcRuntimeConfiguration(input,infrastructure);
+ assert.equal(runtime.issuerUrl,input.configuration.issuerUrl);
+ assert.equal(runtime.clientSecret,"synthetic-secret");
+ assert.equal(runtime.databaseUrl,infrastructure.databaseUrl);
+ input.configuration.redirectUri="https://helixis.example.test/api/auth/oidc/callback/tenant-b/hospital-a-entra";
+ assert.throws(()=>buildInstitutionOidcRuntimeConfiguration(input,infrastructure),/REDIRECT_URI_PROVIDER_SCOPE_MISMATCH/);
+});
+
+test("requires a secret for confidential provider runtime and forbids one for public PKCE",()=>{
+ const {loadOidcInfrastructureConfiguration,buildInstitutionOidcRuntimeConfiguration}=require("../.test-dist/lib/server/auth/oidc-runtime-config.js");
+ const infrastructure=loadOidcInfrastructureConfiguration(validEnv());
+ const input={
+  tenantId:"tenant-a",providerId:"hospital-a-entra",
+  configuration:{
+   issuerUrl:"https://identity.example.test/tenant-a",clientId:"client",
+   redirectUri:"https://helixis.example.test/api/auth/oidc/callback/tenant-a/hospital-a-entra",
+   scopes:["openid"],allowedSigningAlgorithms:["RS256"],maxAuthenticationAgeSeconds:600,
+  },
+  clientAuthentication:"client_secret_basic",
+ };
+ assert.throws(()=>buildInstitutionOidcRuntimeConfiguration(input,infrastructure),/CLIENT_SECRET_REQUIRED/);
+ assert.throws(()=>buildInstitutionOidcRuntimeConfiguration({...input,clientAuthentication:"none",clientSecret:"unexpected"},infrastructure),/PUBLIC_CLIENT_MUST_NOT_HAVE_SECRET/);
+});

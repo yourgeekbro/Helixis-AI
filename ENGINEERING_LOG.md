@@ -1971,3 +1971,24 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 **Validation**
 - PR [#90](https://github.com/yourgeekbro/Helixis-AI/pull/90) implementation head `7855e3758de5d10ae1f897adb17eee30f1ee0883` passed lint, typecheck, unit tests, production build, PostgreSQL repository integration and the clean ordered migration-chain validation in [CI run #52801339475](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52801339475).
 - PostgreSQL tests used disposable CI databases only. Passing CI validates this registry contract; it does not authorize institutional database deployment or establish production IdP readiness.
+
+## P80 — persistent institution-controlled OIDC federation — 2026-12-30
+
+**Changes**
+- Add migration `0030_oidc_provider_registry.sql` and manifest sequence 32 for a persistent tenant-scoped OIDC provider registry linked to existing organizations.
+- New provider rows default to DISABLED. Enforce tenant/provider and tenant/issuer uniqueness, supported authentication modes, environment-secret references, scopes/algorithm constraints and callback URI shape.
+- Enable and FORCE RLS on provider registrations. The application reads only an exact tenant/provider record in a transaction-local lookup scope; the application role receives SELECT only after institutional DBA provisioning.
+- Add a PostgreSQL provider registry adapter, an environment-backed client-secret resolver and provider-specific runtime configuration.
+- Add tenant/provider-specific OIDC Authorization Code + PKCE start and callback routes. Callback URI, transaction, tenant ID and provider ID must agree before session creation.
+- Add institution-specific sign-in links while preserving the legacy single-provider route for compatibility.
+- Keep client secret values outside PostgreSQL, Git, browser requests and logs. The zero-cost environment resolver can later be replaced by a managed secret-store adapter.
+- Update migration verification, runbooks, OIDC runtime documentation and synthetic unit/PostgreSQL integration coverage.
+
+**Security and operational boundary**
+- Provider registration is institution-controlled through approved DBA provisioning. No public registration/admin API or browser-controlled issuer/discovery URL is introduced.
+- Provider lookup and successful authentication do not grant membership, facility scope, roles or clinical/integration permissions. Helixis authorization remains separate.
+- No SAML adapter, live external identity-provider connection, institutional database, production credential or paid hosting is used.
+- DBM-007 institutional recovery rehearsal remains pending and institutional database deployment remains blocked. Migration 0030 is CI-only and has not been applied outside disposable PostgreSQL tests.
+
+**Validation**
+- P80 validation is pending until the final branch head passes lint, typecheck, unit tests, production build, PostgreSQL integration and the complete ordered migration-chain test.
