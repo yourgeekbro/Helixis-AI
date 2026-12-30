@@ -1847,4 +1847,25 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - PR #83 merged to `main` at `a396c1eb6e3c6407c912829b5cabc79960333968`. Post-merge CI run 52774899013 passed PostgreSQL repository integration and lint/typecheck/unit/build.
 
 **Branch maintenance**
-- Final cleanup verification after PR #83: the four obsolete merged feature branches (`feat/authorized-claim-proof-read-service`, `feat/governance-audit-ledger-verification`, `feat/p74-durable-institution-connection-authorization` and `feat/versioned-governance-register-store`) have been deleted; `main` was the only branch before this documentation correction branch was created. No other pull requests were open at that verification point. The follow-up factual correction is tracked in PR #84.
+- The repository inventory contains four merged feature branches awaiting deletion: `feat/authorized-claim-proof-read-service`, `feat/governance-audit-ledger-verification`, `feat/p74-durable-institution-connection-authorization` and `feat/versioned-governance-register-store`. `main` is retained. Branch deletion must be completed through a GitHub control with delete-branch permission; the available repository connection in this session does not expose that operation.
+
+
+## Database migration audit — 2026-12-30
+
+**Scope and baseline**
+- Completed a source-level audit of all 28 SQL migration files on baseline `main` commit `a396c1eb6e3c6407c912829b5cabc79960333968`, the migration-related package scripts, PostgreSQL CI workflow, selected PostgreSQL integration tests, and P73–P77 persistence code.
+- No staging, production, or live database was accessed. No migration was executed.
+- The complete findings and implementation sequence are recorded in [`docs/database-migration-audit.md`](database-migration-audit.md).
+
+**Principal findings**
+- The migration directory contains 28 SQL files but only 26 distinct numeric prefixes (`0002` and `0005` are duplicated).
+- Migrations `0002_oidc_authorization_transactions.sql` and `0008_oidc_sessions.sql` define incompatible versions of the same OIDC transaction table. Their isolated tests do not exercise the sequential migration path; the auth-runtime PostgreSQL test is not part of `npm run test:postgres`.
+- No canonical migration runner, manifest, checksum/version ledger, or runner advisory lock is present. The current test command applies selected files independently rather than validating the full schema chain.
+- Executor-role bootstrap migrations do not explicitly reset all powerful role attributes on the existing-role path, although those roles own or execute SECURITY DEFINER functions.
+- P77's source-receipt trigger does not bind the receipt artifact digest to the P74 authorization artifact, does not verify the latest P73 registration lifecycle state, and uses a different advisory-lock key from P74 authorization lifecycle changes.
+- Migration transaction, backup/restore, and failure-recovery execution policy still needs to be implemented and rehearsed.
+
+**Disposition**
+- Database migration deployment is **blocked** pending the high-severity schema, role-hardening, receipt-scope/concurrency, runner, and full-chain test work.
+- Approved next engineering sequence: resolve OIDC schema lineage; correct role and receipt enforcement; implement a checksummed, advisory-locked, transaction-per-migration runner; test the complete chain on disposable PostgreSQL 16; then rehearse backup/restore and recovery.
+- Existing production activation restrictions remain unchanged. CI validation does not authorize migration deployment or clinical/source-system activation.
