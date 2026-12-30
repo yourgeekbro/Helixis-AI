@@ -1274,3 +1274,17 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - Updated facility administration, organization access lifecycle and unified identity architecture documentation.
 - All fixtures remain synthetic. Migration 0011 and runtime grants are CI-tested only and have not been applied to deployed infrastructure. No clinical data, EHR/HIS route, chart write or autonomous clinical decision capability is enabled.
 - P59 validation: initial run [#52685392214](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52685392214) passed PostgreSQL integration but exposed an outdated unit-test fixture that omitted the verified principal now required by facility creation. Updated the fixture to supply issuer/subject and assert IANA time-zone validation; no authorization check was relaxed. The corrected run [#52685566450](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52685566450) passed both jobs. The subsequent facility-list visibility hardening was validated by final run [#52685736692](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52685736692): lint, TypeScript typecheck, unit tests, production build and PostgreSQL integration all passed. Vercel independently reported a `build-rate-limit` restriction on this branch; no deployment is claimed. Migration 0011 and its grants remain unapplied to deployed infrastructure.
+
+
+## P60 — Granular Role and Permission Administration — 2026-12-30
+
+- Added tenant-scoped custom role create, update and retire operations, plus membership role assignment. All mutation paths re-resolve actor identity, active organization/membership and permissions inside the PostgreSQL transaction.
+- Custom roles may contain only permissions currently held by the acting role administrator. The platform operations permission is excluded from custom roles. Predefined system roles remain immutable; the organization owner role cannot be assigned through invitations or membership role changes.
+- Membership role assignment requires both organization role-management and member-management permissions, blocks self/owner changes, rejects inactive/retired roles and records only actual role-set deltas.
+- Invitation creation and acceptance now support custom roles while preserving system-role protection and actor permission delegation for custom roles.
+- Added protected role directory/create/update/retire and membership-role assignment API routes, and a Roles & Permissions tab in the organization console.
+- Added migration `0012_granular_role_administration.sql` to extend the tenant-RLS append-only access ledger with role target linkage and role lifecycle/assignment event types. Added narrow, documented runtime grants for role-column updates and membership-role deletion; no broad table update/delete or audit mutation grants.
+- Added synthetic PostgreSQL integration coverage for custom role creation, forbidden platform permission, custom-role invitation acceptance and retirement protection for in-use roles.
+- Facility grants remain independent from role permissions; role assignment does not grant facility access. Existing facility-scope authorization remains separately enforced.
+- Validation: pending GitHub Actions. Migration 0012 and its runtime grants are not applied to deployed infrastructure. No live clinical data, EHR/HIS integration, clinical endpoint, chart writing or autonomous clinical decision capability is enabled.
+- References: P60 branch `feat/granular-role-permission-administration`; PR and final CI evidence to be added after validation.
