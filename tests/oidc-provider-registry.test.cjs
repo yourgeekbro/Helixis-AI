@@ -13,7 +13,7 @@ const makeProvider=(overrides={})=>({
  displayName:"Hospital A Microsoft Entra",
  status:"ENABLED",
  clientAuthentication:"client_secret_basic",
- clientSecretReference:"secrets/helixis/tenant-a/oidc-client",
+ clientSecretReference:"env:HELIXIS_OIDC_PROVIDER_SECRET_HOSPITAL_A",
  configuration:{
   issuerUrl:"https://login.example.test/tenant-a/v2.0",
   clientId:"helixis-hospital-a",
@@ -113,6 +113,11 @@ test("binds each registered callback URI to both the tenant and provider identif
 test("requires a secret-manager reference for confidential clients",()=>{
  const provider=makeProvider({clientSecretReference:undefined});
  assert.ok(validateInstitutionOidcProvider(provider).includes("CLIENT_SECRET_REFERENCE_REQUIRED"));
+});
+
+test("rejects unsupported secret-reference schemes",()=>{
+ const provider=makeProvider({clientSecretReference:"secrets/helixis/tenant-a/oidc-client"});
+ assert.ok(validateInstitutionOidcProvider(provider).includes("CLIENT_SECRET_REFERENCE_INVALID"));
 });
 
 test("public PKCE clients do not accept a secret reference",()=>{

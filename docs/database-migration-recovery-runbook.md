@@ -8,7 +8,7 @@ staging-equivalent environment. It is not evidence that a backup or restore
 has been performed.
 
 **No staging, production or institutional database was accessed during this
-engineering work.** The complete 31-migration chain and rollback behavior
+engineering work.** The complete 32-migration chain and rollback behavior
 were validated only against disposable PostgreSQL 16 CI databases. An
 institution's DBA, security owner and clinical governance owner must approve
 the actual target, change window, backup/PITR method, restore test, role

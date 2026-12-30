@@ -8,17 +8,19 @@ const content: Record<Mode, { title: string; description: string; notice: string
   "verify-email": { title:"Verify your email", description:"Email verification is required before organization creation or invitation acceptance.", notice:"Email verification is managed by the configured identity provider.", primary:"Verification unavailable", secondary:"Return to sign in", secondaryHref:"/sign-in" },
   "accept-invitation": { title:"Accept an organization invitation", description:"Accepting an invitation requires a verified email matching the invitation and creates scoped organization membership.", notice:"Invitation acceptance requires a verified account and a durable organization invitation service.", primary:"Invitation acceptance unavailable", secondary:"Sign in to continue", secondaryHref:"/sign-in" },
 };
-export function AuthStatusPage({ mode, oidcConfigured = false }: { mode: Mode; oidcConfigured?: boolean }) {
+export function AuthStatusPage({ mode, oidcStartHref }: { mode: Mode; oidcStartHref?: string }) {
   const item = content[mode];
-  const canUseOidc = mode === "sign-in" && oidcConfigured;
+  const startHref = mode === "sign-in" && typeof oidcStartHref === "string"
+    ? oidcStartHref
+    : undefined;
   return <main className="auth-page">
     <div className="auth-card">
       <Link className="portal-brand auth-brand" href="/">helixis<span>.</span></Link>
       <div className="portal-eyebrow">HELIXIS ACCOUNT</div>
       <h1>{item.title}</h1><p>{item.description}</p>
-      {canUseOidc ? <>
-        <div className="auth-blocked" role="status"><strong>Institutional sign-in enabled</strong><span>Authentication is delegated to the configured OpenID Connect provider. Helixis never receives or stores your identity-provider password.</span></div>
-        <Link className="portal-button auth-sso-button" href="/api/auth/oidc/start">Continue with institutional sign-in</Link>
+      {startHref ? <>
+        <div className="auth-blocked" role="status"><strong>Institutional sign-in enabled</strong><span>Authentication is delegated to your organization&apos;s configured OpenID Connect provider. Helixis never receives or stores your identity-provider password.</span></div>
+        <Link className="portal-button auth-sso-button" href={startHref}>Continue with institutional sign-in</Link>
       </> : <>
         <div className="auth-blocked" role="status"><strong>{mode === "sign-up" ? "Self-registration unavailable" : mode === "sign-in" ? "Identity provider not configured" : "Identity provider action required"}</strong><span>{item.notice}</span></div>
         <fieldset disabled className="auth-fields" aria-label="Authentication form unavailable">

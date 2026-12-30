@@ -109,7 +109,7 @@ copied into engineering logs.
 After a complete apply, run `npm run migrate:verify` against the same
 explicitly selected database. Verification checks that the ledger is a
 complete checksum-valid manifest prefix with no pending migrations; required
-OIDC, tenant, governance and source-import relations/columns exist; the
+OIDC transaction and provider-registry, tenant, governance and source-import relations/columns exist; the provider registry has forced row-level security enabled; the
 P73/P74/P77 lifecycle and receipt triggers are enabled; platform executor
 roles retain the approved non-login, non-superuser, non-BYPASSRLS profile
 with no schema/database CREATE rights or memberships; the OIDC row-format

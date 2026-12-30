@@ -44,3 +44,8 @@ Provider registration and secret-reference changes require a trusted administrat
 Unit tests use synthetic tenant IDs, issuer URLs, client IDs and secret references. They exercise tenant isolation, disabled-provider rejection, malformed identifiers/configuration, callback-to-tenant/provider binding, duplicate registrations, secret handling, registry failure and defensive copies.
 
 Passing these tests validates this registry contract only. It does not certify a live IdP integration, SAML compatibility, provider discovery network policy, institutional identity governance, production secrets management or clinical access readiness.
+
+
+## P80 follow-on
+
+The persistent tenant-scoped provider registry, read-only PostgreSQL adapter, institution-specific OIDC start/callback routes and environment-backed secret-reference resolver are described in [persistent-oidc-provider-registry.md](persistent-oidc-provider-registry.md). The P79 in-memory registry remains useful for isolated unit tests; application sign-in uses the persistent registry.

@@ -325,6 +325,7 @@ async function verifyDatabaseSchema(client, migrations) {
     "helixis_oidc_authorization_transactions",
     "helixis_web_sessions",
     "helixis_organizations",
+    "helixis_oidc_provider_registrations",
     "helixis_platform_governance_alert_resolutions",
     "helixis_integration_registrations",
     "helixis_institution_connection_authorizations",
@@ -351,6 +352,14 @@ async function verifyDatabaseSchema(client, migrations) {
     ["helixis_oidc_authorization_transactions", "redirect_uri"],
     ["helixis_oidc_authorization_transactions", "encryption_key_id"],
     ["helixis_oidc_authorization_transactions", "encrypted_payload"],
+    ["helixis_oidc_provider_registrations", "tenant_id"],
+    ["helixis_oidc_provider_registrations", "provider_id"],
+    ["helixis_oidc_provider_registrations", "issuer_url"],
+    ["helixis_oidc_provider_registrations", "client_id"],
+    ["helixis_oidc_provider_registrations", "redirect_uri"],
+    ["helixis_oidc_provider_registrations", "client_authentication"],
+    ["helixis_oidc_provider_registrations", "client_secret_reference"],
+    ["helixis_oidc_provider_registrations", "status"],
     ["helixis_source_receipts", "artifact_digest"],
     ["helixis_source_receipts", "connection_authorization_id"],
   ];
@@ -369,6 +378,18 @@ async function verifyDatabaseSchema(client, migrations) {
   if (missingColumns.length) {
     fail("MIGRATION_SCHEMA_CHECK_FAILED",
       "Required columns are missing: " + missingColumns.join(", "));
+  }
+
+  const providerRegistryRls = await client.query(
+    "SELECT c.relrowsecurity, c.relforcerowsecurity " +
+    "FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace " +
+    "WHERE n.nspname='public' AND c.relname='helixis_oidc_provider_registrations'",
+  );
+  if (providerRegistryRls.rows.length !== 1 ||
+      !providerRegistryRls.rows[0].relrowsecurity ||
+      !providerRegistryRls.rows[0].relforcerowsecurity) {
+    fail("MIGRATION_SCHEMA_CHECK_FAILED",
+      "OIDC provider registry must enforce row-level security.");
   }
 
   const requiredTriggers = [
@@ -488,6 +509,7 @@ async function verifyDatabaseSchema(client, migrations) {
       hardenedExecutorRoles: executorRoles.length,
       executorRolePrivilegesAndMemberships: true,
       oidcStorageFormatConstraint: true,
+      oidcProviderRegistryRls: true,
       sourceReceiptAuthorizationBinding: true,
       productionActivationBlock: true,
       migrationLedger: status.appliedCount,

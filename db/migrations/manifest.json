@@ -259,6 +259,15 @@
         "0025_institutional_connection_authorization_persistence.sql",
         "0026_durable_source_receipts_import_events.sql"
       ]
+    },
+    {
+      "id": "0030_oidc_provider_registry.sql",
+      "filename": "0030_oidc_provider_registry.sql",
+      "sequence": 32,
+      "dependsOn": [
+        "0009_tenant_authorization.sql",
+        "0027_oidc_transaction_schema_compatibility.sql"
+      ]
     }
   ]
 }
