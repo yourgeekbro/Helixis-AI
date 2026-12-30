@@ -71,7 +71,7 @@ Positive findings:
 
 - Node-SAML creates the DOM parser with explicit `error` and `fatalError` callbacks that reject parsing. This is relevant because xmldom 0.8.15 reports some malformed constructs as recoverable parser errors.
 - The reviewed path does not configure an external entity resolver, schema loader, or XInclude processor.
-- The exact xmldom 0.8.15 version includes fixes for the published 0.8.x parser issues affecting earlier releases, including malformed end-tag acceptance and parser denial-of-service cases.
+- The exact xmldom 0.8.15 version includes fixes for the published 0.8.x parser issues affecting earlier releases, including malformed end-tag acceptance, XML-injection, quadratic-time parsing and namespace/attribute resource-exhaustion cases. The upstream 0.8.15 release notes list the fixes; this is evidence of patched known issues, not proof that DTD/entity or all resource-exhaustion risks are eliminated.
 
 Residual requirements:
 
@@ -99,6 +99,7 @@ Positive findings:
 - Transform counting deliberately counts Transform elements by local name, regardless of namespace, because xml-crypto executes transforms without checking their namespace; more than two are rejected.
 - After cryptographic verification, Node-SAML returns `getSignedReferences()[0]`. The response path builds the assertion profile from verified XML rather than re-reading an untrusted assertion from the original document.
 - The response path rejects multiple assertions and separately verifies the assertion when `wantAssertionsSigned` is enabled.
+- The current 5.3.0 package documentation explicitly warns that `getSamlResponseXml()` returns the original, unverified Response document. Helixis must not use that method or inspect unsigned Response-level fields as authenticated when only the Assertion is signed; consume only fields proven to be covered by the verified signature and independently enforce the P88 response profile.
 - The exact xml-crypto 6.4.0 dependency is above the fixed version 6.0.1 for the critical multiple-reference signature-verification bypass disclosed in 2025.
 
 Residual requirements:
@@ -141,6 +142,8 @@ Important behavior:
 ### 5. Algorithms and processing limits
 
 - The package exposes outbound `signatureAlgorithm` and `digestAlgorithm` options. The reviewed constructor options do not expose an equivalent inbound signature/digest allowlist.
+- The current 5.3.0 package documentation says some non-profile inbound signature algorithm identifiers (including RSA-SHA224 and a bare `RSA-SHA256` identifier) can still verify in 5.x with deprecation warnings; the next major release is intended to reject them. Therefore, a deprecation warning is not enforcement and the current parser/verifier must be wrapped by a strict allowlist over the verified signature structure.
+- The same documentation lists SHA-1 as the default for outbound `signatureAlgorithm` and `digestAlgorithm`. If Helixis ever signs AuthnRequests or metadata, both values must be explicitly configured to approved modern algorithms (for example SHA-256); never rely on defaults or accept an unrecognized spelling that can fall back to SHA-1.
 - xml-crypto supports multiple XML signature algorithms; relying on its supported set is not equivalent to the narrow P88 modern-algorithm policy.
 - The Redirect binding has `maxRedirectMessageBytes`, but `validatePostResponseAsync` decodes the supplied Base64 response and parses it without a corresponding internal POST response-size limit.
 - Parsing and XML signature verification are synchronous CPU work in the Node.js process. The library does not provide an absolute wall-clock processing deadline for POST validation.
@@ -186,3 +189,22 @@ This is not changed by P89.2 and is not attributed to Node-SAML. It must be reco
 | Independent security review and residual-risk acceptance | Pending |
 
 **No library selection is made in P89.2.** P89.3 interface work and P89.4 final dependency decision remain blocked on the unresolved P89.2 gates. OIDC remains unchanged. No dependency, application route, migration, provider record, secret, live IdP or production setting was added or changed. No live patient data or institutional infrastructure was used. DBM-007 remains pending.
+
+
+## P89.2 follow-up — current package documentation and post-merge validation
+
+A follow-up review of the current npm package documentation for the exact 5.3.0 release identified additional operational warnings that must be treated as explicit Helixis requirements:
+
+- **Unverified response accessor:** `getSamlResponseXml()` returns the response XML as received, not necessarily the signed/verified response. It is deprecated. Never use it for identity, authorization, issuer, status, timestamp, or destination decisions. Use only the verified assertion/profile and separately validate any required response-level field against signature coverage.
+- **Inbound algorithm compatibility:** the 5.x line may still accept non-profile algorithm identifiers with deprecation warnings; the next major version plans stricter rejection. Helixis must reject unsupported signature, digest, canonicalization and transform algorithms itself. Warnings are not a security control.
+- **Outbound signing defaults:** the package documents SHA-1 defaults for outbound signing options. If outbound request or metadata signing is enabled, Helixis must set explicit approved signature and digest algorithms and test invalid/misspelled configuration fails closed at startup.
+- **Encrypted assertions:** package documentation describes legacy encrypted assertion/name identifier support and migration behavior. P88 explicitly excludes encrypted assertions; Helixis must not configure `decryptionPvk`, and fixtures must prove encrypted assertion input is rejected.
+- **XML parser fixes:** the exact `@xmldom/xmldom@0.8.15` release includes published fixes for malformed end-tag handling, parser denial-of-service and XML injection issues in earlier 0.8.x versions. These fixes do not establish DTD prohibition, schema validation, or safe resource bounds for Helixis' complete SAML ingress path.
+
+### Post-merge repository validation
+
+- PR #102 merged as `b6f631e4a166ba5e5c883a5810517cef746a6b61`.
+- Post-merge GitHub Actions CI run #52829243743 completed successfully.
+- This validates the documentation change against repository lint/typecheck/unit/build and PostgreSQL/migration CI gates; it does not validate SAML runtime behavior or close any P89.2 security gate.
+
+The package remains a candidate only. The full dependency advisory/source review, parser adversarial tests, strict algorithm/field adapter, durable atomic replay store, ingress limits, exact-version fixture suite and independent security review remain open.
