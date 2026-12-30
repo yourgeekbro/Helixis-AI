@@ -8,9 +8,12 @@
 import {
   PublisherCertificationRecord,
   ConnectorCapabilityManifest,
+  publisherCertificationMatches,
+  validateConnectorCapabilityManifest,
 } from "./connector-certification";
 import {
   InstitutionalConnectionAuthorization,
+  institutionalAuthorizationMatches,
 } from "./connection-authorization";
 import {
   SandboxExpectedScope,
@@ -154,8 +157,36 @@ export async function validateTrustedSandboxOperationalEvidence(
   }
 
   const capabilityIds = Array.isArray(authorization.capabilityGrants)
-    ? authorization.capabilityGrants.map((grant) => grant.capabilityId)
+    ? authorization.capabilityGrants.map((grant) =>
+        grant && typeof grant === "object" ? grant.capabilityId : "")
     : [];
+  const manifestValid = validateConnectorCapabilityManifest(manifest).valid;
+  const declarations = manifestValid
+    ? new Map(manifest.capabilities.map((capability) => [capability.capabilityId, capability]))
+    : new Map();
+  const grantsValid = uniqueNonBlank(capabilityIds) &&
+    authorization.capabilityGrants.every((grant) => {
+      const declared = declarations.get(grant.capabilityId);
+      return !!declared &&
+        uniqueNonBlank(grant.scopes) && uniqueNonBlank(grant.resourceTypes) && uniqueNonBlank(grant.authMethods) &&
+        grant.scopes.every((scope) => declared.scopes.includes(scope)) &&
+        grant.resourceTypes.every((resource) => declared.resourceTypes.includes(resource)) &&
+        grant.authMethods.every((method) => declared.authMethods.includes(method));
+    });
+  const certificationValid = manifestValid && grantsValid &&
+    publisherCertificationMatches(certification,manifest,capabilityIds,input.now);
+  const authorizationValid = grantsValid && institutionalAuthorizationMatches(authorization,{
+    tenantId:e.tenantId,organizationRef:e.organizationRef,facilityRefs:e.facilityRefs,
+    publisherRef:e.publisherRef,integrationRef:e.integrationRef,connectorVersion:e.connectorVersion,
+    artifactDigest:e.artifactDigest,requiredCapabilityIds:capabilityIds,
+  },input.now);
+  if (!certificationValid || !authorizationValid) {
+    add("OPERATIONAL_SCOPE_INVALID");
+    return {
+      valid:false,status:"BLOCKED",issues,attestation:{valid:false,reason:"ATTESTATION_INVALID"},
+      conformance:null,binding:null,evaluatedAt:input.now,
+    };
+  }
   let conformance: SandboxConformanceResult;
   try {
     conformance = evaluateSandboxConformance(
