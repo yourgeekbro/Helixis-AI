@@ -794,118 +794,51 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - No production OIDC authentication or provider integration was added.
 
 
-### 2026-12-29 — PR #16 corrected CI verification
+### 2026-12-29 — P16 validation and P17 PostgreSQL OIDC transaction persistence
 
-**Validation evidence**
-- Corrected head commit: `64f39c0f6ab031f5d6a0c80b4cc18e8c000f8c13`.
-- GitHub Actions run [#50](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52506220283) completed successfully.
-- `Lint, typecheck, and build`: success. Lint, typecheck, unit tests, and production build all completed.
-- `PostgreSQL repository integration`: success. PostgreSQL integration tests completed, including concurrent idempotency coverage.
-- Vercel reported the PR preview deployment as Ready.
-- PR [#16](https://github.com/yourgeekbro/Helixis-AI/pull/16) remains open and unmerged. No merge was performed by this work.
+**P16 validation update**
+- Corrected PR #16 CI run [#50](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52506220283) completed successfully.
+- Both required jobs passed: lint, typecheck, unit tests, production build, and the dedicated PostgreSQL repository integration suite.
+- PR #16 remains open and unmerged; no merge was performed as part of this work.
 
-**Outcome**
-- Awaiting nested test registrations resolves the cancelled OIDC contract tests.
-- Untargeted `ON CONFLICT DO NOTHING` resolves the duplicate-primary-key race without treating an unrelated primary-key collision as a successful idempotent retry; a matching idempotency-key record is still required before returning an existing decision.
-- The OIDC transaction-store fixture remains test-only. No runtime authentication, provider integration, or persistent OIDC transaction store has been added.
+**P17 goal**
+- Implement the existing OIDC transaction-store contract with durable PostgreSQL storage and atomic one-time callback consumption, without selecting an institutional identity provider or inventing production key management.
 
-**Next gate**
-- Do not implement provider-specific authentication or session lifecycle behavior until the pilot institution supplies its IdP, authoritative membership source, MFA/assurance policy, session lifecycle/logout/revocation requirements, and operational ownership.
-- Safe independent work can continue on clinical evidence persistence and data-integrity design, using synthetic data and without connecting to a live EHR/HIS.
+**Changes on `feat/postgres-oidc-transaction-store`**
+- Added `PostgresOidcAuthorizationTransactionStore`. It encrypts the nonce digest, PKCE verifier, and redirect URI through an injected `OidcTransactionCipher`; only the state digest and expiry/creation timestamps remain queryable.
+- The adapter consumes a transaction with one PostgreSQL `DELETE .. RETURNING` statement, so only one concurrent callback can retrieve a given transaction across processes. Expired transactions are consumed and rejected.
+- Added migration `db/migrations/0002_oidc_authorization_transactions.sql` with unique state-digest storage, encrypted payload columns, key identifier, expiry index, and no public privileges.
+- Added a PostgreSQL integration suite that runs the shared conformance harness against PostgreSQL 16, verifies encrypted-at-rest payload behavior using an ephemeral test-only AES-GCM cipher, and checks restricted runtime-role permissions.
+- Added `docs/postgres-oidc-transaction-store.md` with the storage model, deployment requirements, and explicit limitations.
+- Expanded the PostgreSQL CI command to run both the review-decision and OIDC transaction-store integration suites; added the stacked branch to the pull-request workflow filter.
 
+**Security decisions and boundaries**
+- No tenant column/RLS is applied to this table: authorization transactions are created before authentication and before a tenant is known. The table instead requires a dedicated, narrowly privileged authentication-service database role.
+- The production cipher is intentionally an injected interface, not an in-repository default. Deployment must provide vetted authenticated encryption backed by approved KMS/secret management, unique nonce handling, key rotation, and decryption of still-live transactions.
+- The test cipher is ephemeral and test-only; it is not a production implementation.
+- No OIDC provider, discovery, token exchange, callback route, login/session, membership directory, or live patient data was added.
 
-### 2026-12-29 — P12 clinical evidence persistence foundation
+**Validation status**
+- P17 validation is pending GitHub Actions. The required checks are the general quality job and PostgreSQL 16 integration job. Do not claim success until both pass.
+- No local dependency install, test, or build is claimed.
 
-**Goal**
-- Establish a tenant- and subject-scoped PostgreSQL persistence schema for source provenance, medication assertions, and coverage records without connecting to live systems.
-
-**Changes**
-- Added `db/migrations/0002_clinical_evidence.sql` with source, assertion, and coverage tables; composite tenant/subject foreign keys; temporal/coverage constraints; forced RLS; and append-only triggers.
-- Added `tests/postgres-clinical-evidence.integration.test.cjs` with synthetic rows and a temporary non-owner, non-superuser, non-BYPASSRLS role.
-- Added `docs/clinical-evidence-persistence.md` documenting the schema, controls, and limitations.
-- Expanded the PostgreSQL test command and CI PR-base filter to include this milestone.
-
-**Domain/security decisions**
-- Source assertions and coverage remain separate append-only records. Reconciliation does not overwrite source evidence.
-- Composite foreign keys bind evidence to both tenant and opaque subject reference.
-- Raw source text/document content is excluded until encryption, key management, retention, and access controls are reviewed.
-- All fixtures are synthetic. No patient registry, source connector, EHR/HIS connection, chart write, or clinical decision logic is added.
-
-**Validation**
-- GitHub Actions must pass lint, typecheck, unit tests, production build, and PostgreSQL integration. No local test/build is claimed.
-
-**Known limitations**
-- No runtime repository/driver or migration deployment process exists for these tables; subject/source reference generation is not implemented.
-- Evidence-to-review foreign keys, lifecycle-event persistence, raw source storage, encryption/key rotation, retention, export, and recovery remain future work.
-
-**Next**
-1. Inspect both CI jobs, especially PostgreSQL RLS, foreign-key, constraint, and append-only behavior.
-2. Add a typed repository only after subject-reference and encryption/key-management boundaries are agreed.
-3. Design claim-proof persistence after the evidence repository contract is established.
+**Known limitations / next**
+1. Review the implementation and run both CI jobs, including process-level concurrent consume tests against PostgreSQL.
+2. Before deployment, supply and review the production KMS-backed cipher, retention/cleanup policy, and dedicated runtime database role.
+3. Keep provider-specific authentication and session work gated on institutional IdP, membership authority, MFA/assurance, and session-policy decisions.
 
 
-### 2026-12-29 — P12 PostgreSQL validation completed
+### 2026-12-29 — P17 CI failure analysis and test correction
 
 **CI evidence**
-- GitHub Actions run [#57](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52516296833) completed with conclusion `success`.
-- Quality job passed lint, TypeScript typecheck, unit tests, and production build.
-- PostgreSQL integration job passed service initialization, dependency installation, and `npm run test:postgres`.
-- The run validates the current P12 head `54a8462e2174e8b9f1d43782fc28faf3c4044f70`.
+- Initial P17 run [#52508733552](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52508733552): lint, typecheck, unit tests, and production build passed.
+- PostgreSQL OIDC contract cases for unknown state, one-time consumption, concurrent consumption, and expiry all passed. The additional duplicate-digest assertion failed because it attempted to re-save the same digest *after* the test had correctly consumed and deleted its row. This was a test-order defect, not a store defect.
 
-**Result and boundary**
-- The P12 schema/integration test slice is CI-validated for the behaviors exercised by the synthetic fixtures: tenant isolation, source-reference tenant/subject binding, interval and coverage checks, and append-only/runtime permission enforcement.
-- This is not a production security certification and does not establish suitability for live patient data.
-- PR [#19](https://github.com/yourgeekbro/Helixis-AI/pull/19) remains open and unmerged, stacked on PR #16. No merge was performed.
+**Corrections**
+- Moved duplicate-digest rejection assertion before successful consumption, while the original row still exists.
+- Strengthened the cipher boundary to require authenticated associated data. The adapter binds ciphertext to the state digest and canonical creation/expiry timestamps; this prevents valid ciphertext or timestamp metadata from being transplanted between rows without authentication failure.
+- Updated the test-only AES-GCM adapter to authenticate the associated data and updated the persistence documentation.
+- The first PostgreSQL run therefore remains failed overall; a fresh CI run is required before claiming P17 validation.
 
-**Next engineering step**
-- Review and specify a typed server-side evidence repository contract, preserving transaction-local tenant scoping and opaque subject references. Keep source content out of persistence; do not add live data connectors or patient identity mapping.
-
-
-### 2026-12-29 — P13 typed evidence repository adapter
-
-**Changes**
-- Added `PostgresMedicationEvidenceRepository` with atomic source/assertion/coverage append and tenant/subject-scoped read operations.
-- The adapter sets transaction-local tenant context, uses explicit tenant/subject predicates, and validates assertion/coverage references before opening a transaction.
-- Deliberately excludes `MedicationAssertion.sourceText` from persistence and read reconstruction; P12 stores metadata only.
-- Added unit tests for tenant scoping, invalid reference rejection, coverage validation, raw-text exclusion, and database-row mapping.
-- Added `docs/typed-clinical-evidence-repository.md` with deployment requirements and limitations.
-
-**Limitations**
-- Driver-neutral adapter only; no PostgreSQL driver, pool, migration runner, secrets, tenant-membership mapping, or opaque subject-reference resolver is configured.
-- No live patient data or EHR/HIS connector. Do not use for production clinical records until identity, encryption, retention, access, and operational controls are reviewed.
-
-**Validation**
-- CI is required for this milestone; record results after all quality and PostgreSQL jobs finish.
-
-
-### 2026-12-29 — P13 validation gate
-
-- P13 typed evidence repository adapter and unit tests are committed on the P12 branch after the successful P12 run #57.
-- Added a dedicated stacked validation PR so GitHub Actions evaluates the complete tree containing P12 and P13 together.
-- P13 is not considered validated until both the quality/build job and PostgreSQL integration job complete successfully on that validation PR.
-
-
-### 2026-12-29 — P14 claim-proof persistence foundation
-
-**Changes**
-- Added `db/migrations/0003_claim_proofs.sql` for tenant/opaque-subject scoped immutable claim-proof snapshots and relational assertion references.
-- Added `PostgresClaimProofRepository`, which verifies claim/proof identity, exact cited-reference correspondence, and same-tenant/subject assertion existence before atomically appending a proof snapshot and its evidence links.
-- Added focused adapter tests and `docs/claim-proof-persistence.md`.
-- Preserves all five proof outcomes; persistence does not modify evidence or convert a human review decision into proof.
-
-**Limitations**
-- Driver-neutral adapter and migration only; no deployed database service, API, auth middleware, migration runner, encryption/key management, retention, backup/recovery, or monitoring.
-- No raw source text, live patient data, EHR/HIS connector, chart write, or autonomous clinical decision.
-
-**Validation**
-- P14 is not yet CI-validated. Run lint, typecheck, unit tests, production build, and PostgreSQL integration tests before treating the slice as validated.
-- PostgreSQL integration test files share the same ephemeral CI database; the `test:postgres` script runs them with concurrency 1 to prevent migrations and teardown from racing across test processes.
-
-
-
-### 2026-12-29 — P14 CI run #63 failure triage
-
-- Lint and TypeScript typecheck passed.
-- Unit tests exposed a test-fixture accounting bug: the missing-evidence case counted the required transaction-local tenant-context SELECT as an insert.
-- Corrected the test to increment its insert counter only for SQL containing `INSERT INTO`; repository behavior was unchanged.
-- PostgreSQL integration job was still running when this failure was triaged. P14 remains unvalidated until both required jobs pass on the corrected head.
+**Security note**
+- The cipher remains injected. The test-only ephemeral AES-GCM implementation is not a production key-management solution. Institutional KMS, key lifecycle, retention, and runtime-role provisioning remain deployment gates.
