@@ -251,6 +251,53 @@ test("PostgreSQL tenant authorization enforces RLS, granular roles, facility sco
     assert.equal(wrongProduct.ok, false);
     assert.equal(wrongProduct.reason, "PRODUCT_PERMISSION_DENIED");
 
+    const scopeUpdated = await repository.changeMembershipFacilities({
+      tenantId: "tenant-one", actorMembershipId: ownerMembershipId,
+      actorIssuer: owner.issuer, actorSubject: owner.subject,
+      targetMembershipId: accepted.membershipId,
+      grantFacilityIds: ["facility-two"], revokeFacilityIds: ["facility-one"],
+    });
+    assert.equal(scopeUpdated.status, "UPDATED");
+    assert.deepEqual(scopeUpdated.addedFacilityIds, ["facility-two"]);
+    assert.deepEqual(scopeUpdated.removedFacilityIds, ["facility-one"]);
+    const reassigned = await repository.findMembership({
+      issuer: clinician.issuer, subject: clinician.subject, tenantId: "tenant-one",
+    });
+    assert.deepEqual(reassigned.membership.facilityIds, ["facility-two"]);
+    assert.equal((await authorizeClinicalWorkspace(
+      clinician, "tenant-one", "facility-one", "clinical.patient_context.read",
+      { memberships: repository, roles: repository },
+    )).ok, false);
+    assert.equal((await authorizeClinicalWorkspace(
+      clinician, "tenant-one", "facility-two", "clinical.patient_context.read",
+      { memberships: repository, roles: repository },
+    )).ok, true);
+
+    assert.equal(await repository.changeFacilityStatus({
+      tenantId: "tenant-one", actorMembershipId: ownerMembershipId,
+      actorIssuer: owner.issuer, actorSubject: owner.subject,
+      facilityId: "facility-two", action: "SUSPEND",
+    }), "UPDATED");
+    assert.equal((await resolveOrganizationAccess(
+      clinician, "tenant-one", "facility-two", repository, repository,
+    )).ok, false);
+    assert.deepEqual((await repository.findMembership({
+      issuer: clinician.issuer, subject: clinician.subject, tenantId: "tenant-one",
+    })).membership.facilityIds, ["facility-two"]);
+    assert.equal(await repository.changeFacilityStatus({
+      tenantId: "tenant-one", actorMembershipId: ownerMembershipId,
+      actorIssuer: owner.issuer, actorSubject: owner.subject,
+      facilityId: "facility-two", action: "REACTIVATE",
+    }), "UPDATED");
+    assert.equal((await resolveOrganizationAccess(
+      clinician, "tenant-one", "facility-two", repository, repository,
+    )).ok, true);
+    assert.equal(await repository.changeFacilityStatus({
+      tenantId: "tenant-one", actorMembershipId: ownerMembershipId,
+      actorIssuer: owner.issuer, actorSubject: owner.subject,
+      facilityId: "facility-two", action: "REACTIVATE",
+    }), "INVALID_TRANSITION");
+
     const concurrentInvite = await createOrganizationInvitation({
       invitationId: "invite-integration-1", email: "integrator@example.test",
       roleIds: ["integration-admin"], facilityIds: ["facility-one"],
