@@ -45,7 +45,7 @@ jobs:
   postgres-integration:
     name: PostgreSQL repository integration
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     services:
       postgres:
         image: postgres:16
@@ -76,3 +76,6 @@ jobs:
 
       - name: Run PostgreSQL integration tests
         run: npm run test:postgres
+
+      - name: Validate clean ordered migration chain
+        run: npm run test:migrations
