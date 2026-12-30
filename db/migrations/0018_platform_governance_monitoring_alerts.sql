@@ -126,7 +126,8 @@ CREATE OR REPLACE FUNCTION public.helixis_refresh_platform_governance_alerts(
   p_recovery_expiring_within INTERVAL DEFAULT INTERVAL '24 hours'
 )
 RETURNS INTEGER LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public AS $$
-DECLARE emitted_count INTEGER;
+DECLARE emitted_count INTEGER := 0;
+  inserted_count INTEGER;
 BEGIN
   IF p_recovery_expiring_within IS NULL OR p_recovery_expiring_within <= INTERVAL '0'
      OR p_recovery_expiring_within > INTERVAL '30 days' THEN
@@ -138,6 +139,8 @@ BEGIN
   FROM public.helixis_platform_operator_recertifications r
   WHERE r.status IN ('PENDING','ATTESTED') AND r.due_at < clock_timestamp()
   ON CONFLICT (dedupe_key) DO NOTHING;
+  GET DIAGNOSTICS inserted_count = ROW_COUNT; emitted_count := emitted_count + inserted_count;  ON CONFLICT (dedupe_key) DO NOTHING;
+  GET DIAGNOSTICS inserted_count = ROW_COUNT; emitted_count := emitted_count + inserted_count;
   INSERT INTO public.helixis_platform_governance_alert_outbox(alert_type,severity,dedupe_key,subject_reference,summary)
   SELECT 'RECOVERY_REQUEST_EXPIRING','WARNING','RECOVERY_REQUEST_EXPIRING:'||r.recovery_request_id::TEXT,
     r.recovery_request_id::TEXT,'A pending institutional recovery request is approaching its expiry.'
@@ -145,18 +148,21 @@ BEGIN
   WHERE r.status='PENDING' AND r.expires_at > clock_timestamp()
     AND r.expires_at <= clock_timestamp()+p_recovery_expiring_within
   ON CONFLICT (dedupe_key) DO NOTHING;
+  GET DIAGNOSTICS inserted_count = ROW_COUNT; emitted_count := emitted_count + inserted_count;
   INSERT INTO public.helixis_platform_governance_alert_outbox(alert_type,severity,dedupe_key,subject_reference,summary)
   SELECT 'RECOVERY_REQUEST_EXPIRED','CRITICAL','RECOVERY_REQUEST_EXPIRED:'||r.recovery_request_id::TEXT,
     r.recovery_request_id::TEXT,'A pending institutional recovery request has passed its expiry and requires controlled closure.'
   FROM public.helixis_platform_operator_recovery_requests r
   WHERE r.status='EXPIRED' OR (r.status='PENDING' AND r.expires_at <= clock_timestamp())
   ON CONFLICT (dedupe_key) DO NOTHING;
+  GET DIAGNOSTICS inserted_count = ROW_COUNT; emitted_count := emitted_count + inserted_count;
   INSERT INTO public.helixis_platform_governance_alert_outbox(alert_type,severity,dedupe_key,subject_reference,summary)
   SELECT 'APPROVED_RECOVERY_EXPIRED','CRITICAL','APPROVED_RECOVERY_EXPIRED:'||r.recovery_request_id::TEXT,
     r.recovery_request_id::TEXT,'An approved recovery request has expired before DBA application; it cannot be applied.'
   FROM public.helixis_platform_operator_recovery_requests r
   WHERE r.status='APPROVED' AND r.expires_at <= clock_timestamp()
   ON CONFLICT (dedupe_key) DO NOTHING;
+  GET DIAGNOSTICS inserted_count = ROW_COUNT; emitted_count := emitted_count + inserted_count;
   INSERT INTO public.helixis_platform_governance_alert_outbox(alert_type,severity,dedupe_key,subject_reference,summary)
   SELECT 'OPERATOR_QUORUM_BELOW_POLICY','CRITICAL',
     'OPERATOR_QUORUM_BELOW_POLICY:'||o.active_operator_count::TEXT||':'||p.minimum_active_operators::TEXT,
@@ -165,7 +171,6 @@ BEGIN
   CROSS JOIN public.helixis_platform_governance_quorum_policy p
   WHERE p.policy_id=TRUE AND o.active_operator_count < p.minimum_active_operators
   ON CONFLICT (dedupe_key) DO NOTHING;
-  GET DIAGNOSTICS emitted_count = ROW_COUNT;
   RETURN emitted_count;
 END;
 $$;
