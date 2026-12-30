@@ -23,7 +23,34 @@ test("PostgreSQL OIDC transactions are encrypted, one-time and web sessions are 
  }
  try{
   await admin.query(`CREATE ROLE ${role} LOGIN PASSWORD '${password}' NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS`);
+  await admin.query(fs.readFileSync("db/migrations/0002_oidc_authorization_transactions.sql","utf8"));
+  const legacyStateDigest=sha("preserved-legacy-oidc-transaction");
+  const legacyNonce=Buffer.from("legacy-nonce-envelope");
+  const legacyTag=Buffer.from("legacy-authentication-tag");
+  const legacyCiphertext=Buffer.from("legacy-encrypted-payload");
+  await admin.query(
+   `INSERT INTO helixis_oidc_authorization_transactions
+    (state_digest,created_at,expires_at,encryption_key_id,encryption_nonce,encryption_auth_tag,encrypted_payload)
+    VALUES ($1,$2,$3,$4,$5,$6,$7)`,
+   [legacyStateDigest,"2026-12-30T08:00:00.000Z","2026-12-30T08:05:00.000Z",
+    "legacy-kms-key-v1",legacyNonce,legacyTag,legacyCiphertext],
+  );
   await admin.query(fs.readFileSync("db/migrations/0008_oidc_sessions.sql","utf8"));
+  await admin.query(fs.readFileSync("db/migrations/0027_oidc_transaction_schema_compatibility.sql","utf8"));
+  const preservedLegacy=await admin.query(
+   `SELECT encryption_key_id,encryption_nonce,encryption_auth_tag,encrypted_payload,
+           nonce_digest,sealed_transaction,redirect_uri
+      FROM helixis_oidc_authorization_transactions WHERE state_digest=$1`,
+   [legacyStateDigest],
+  );
+  assert.equal(preservedLegacy.rows.length,1);
+  assert.equal(preservedLegacy.rows[0].encryption_key_id,"legacy-kms-key-v1");
+  assert.deepEqual(preservedLegacy.rows[0].encryption_nonce,legacyNonce);
+  assert.deepEqual(preservedLegacy.rows[0].encryption_auth_tag,legacyTag);
+  assert.deepEqual(preservedLegacy.rows[0].encrypted_payload,legacyCiphertext);
+  assert.equal(preservedLegacy.rows[0].nonce_digest,null);
+  assert.equal(preservedLegacy.rows[0].sealed_transaction,null);
+  assert.equal(preservedLegacy.rows[0].redirect_uri,null);
   await admin.query(`GRANT USAGE ON SCHEMA public TO ${role}`);
   await admin.query(`GRANT SELECT,INSERT,DELETE ON helixis_oidc_authorization_transactions TO ${role}`);
   await admin.query(`GRANT SELECT,INSERT ON helixis_web_sessions TO ${role}`);
@@ -44,11 +71,15 @@ test("PostgreSQL OIDC transactions are encrypted, one-time and web sessions are 
    createdAt:"2026-12-30T09:00:00.000Z",expiresAt:"2026-12-30T09:05:00.000Z",
   };
   await repository.save(tx);
-  const stored=await admin.query("SELECT sealed_transaction,nonce_digest FROM helixis_oidc_authorization_transactions WHERE state_digest=$1",[stateDigest]);
+  const stored=await admin.query("SELECT sealed_transaction,nonce_digest,encryption_key_id,encryption_nonce,encryption_auth_tag,encrypted_payload FROM helixis_oidc_authorization_transactions WHERE state_digest=$1",[stateDigest]);
   assert.equal(stored.rows.length,1);
   assert.equal(stored.rows[0].sealed_transaction.includes(nonce),false);
   assert.equal(stored.rows[0].sealed_transaction.includes(verifier),false);
   assert.equal(stored.rows[0].nonce_digest,sha(nonce));
+  assert.equal(stored.rows[0].encryption_key_id,null);
+  assert.equal(stored.rows[0].encryption_nonce,null);
+  assert.equal(stored.rows[0].encryption_auth_tag,null);
+  assert.equal(stored.rows[0].encrypted_payload,null);
 
   const concurrent=await Promise.all(Array.from({length:8},()=>repository.consume(stateDigest,"2026-12-30T09:00:01.000Z")));
   assert.equal(concurrent.filter(Boolean).length,1);
