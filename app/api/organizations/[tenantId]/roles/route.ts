@@ -21,12 +21,13 @@ export async function POST(request:NextRequest,{params}:{params:Promise<{tenantI
  let body:unknown;try{body=await request.json();}catch{return jsonApiError("REQUEST_INVALID",400);}
  if(!body||typeof body!=="object"||Array.isArray(body))return jsonApiError("REQUEST_INVALID",400);
  const value=body as Record<string,unknown>;
- if(!validateCustomRoleInput({name:value.name,permissions:value.permissions}))return jsonApiError("ROLE_INPUT_INVALID",400);
+ const roleInput={name:value.name,permissions:value.permissions};
+ if(!validateCustomRoleInput(roleInput))return jsonApiError("ROLE_INPUT_INVALID",400);
  try {
   const result=await resolved.context.repository.createCustomRole({tenantId,
    actorMembershipId:resolved.context.access.membership.membershipId,actorIssuer:resolved.context.principal.issuer,
-   actorSubject:resolved.context.principal.subject,roleId:"custom-"+randomUUID(),name:value.name,
-   permissions:value.permissions as Permission[]});
+   actorSubject:resolved.context.principal.subject,roleId:"custom-"+randomUUID(),name:roleInput.name,
+   permissions:roleInput.permissions});
   const statuses:Record<string,number>={CREATED:201,ORGANIZATION_INACTIVE:403,ACTOR_MEMBERSHIP_INACTIVE:403,
    PERMISSION_DENIED:403,DELEGATION_DENIED:403,ROLE_INPUT_INVALID:400,ROLE_ID_CONFLICT:409};
   return NextResponse.json(result==="CREATED"?{status:result}:{error:result},{status:statuses[result]??500,
