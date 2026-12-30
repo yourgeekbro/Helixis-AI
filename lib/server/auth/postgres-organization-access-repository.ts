@@ -1102,7 +1102,7 @@ export class PostgresOrganizationAccessRepository implements
           target_membership_id: string | null; target_invitation_id: string | null;
           target_facility_id: string | null; target_role_id: string | null; event_data: Record<string, unknown>; occurred_at: string | Date;
         }>(
-          "SELECT event_id,event_type,actor_issuer,actor_subject,target_membership_id,target_invitation_id,target_facility_id,event_data,occurred_at " +
+          "SELECT event_id,event_type,actor_issuer,actor_subject,target_membership_id,target_invitation_id,target_facility_id,target_role_id,event_data,occurred_at " +
           "FROM helixis_organization_access_events WHERE tenant_id=$1 " +
           "ORDER BY occurred_at DESC,event_id DESC LIMIT $2",
           [input.tenantId, limit],
