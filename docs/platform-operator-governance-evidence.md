@@ -126,3 +126,17 @@ The PostgreSQL integration suite checks independent reviewer acceptance, self-ve
 ### P70 CI correction
 
 The first P70 PostgreSQL run exposed a fixture identity mismatch: the test attempted verification using `owner-1`, which is not provisioned as a platform operator. The verifier fixture now uses the already-active `independent-reviewer-2`, distinct from the `independent-reviewer` remediation reporter. The database's active-operator and non-self-verification controls remain unchanged. Fresh CI is required before P70 is complete.
+
+
+## P71 — controlled governance-alert resolution
+
+Migration `0022_platform_governance_alert_controlled_resolution.sql` adds a separate append-only resolution ledger.
+
+- Resolution is allowed only against the latest P70 assessment for the remediation follow-up, and that assessment must be `VERIFIED`. Later `NOT_VERIFIED` or `INCONCLUSIVE` assessments make an earlier VERIFIED record stale for resolution.
+- A currently ACTIVE resolver must be different from both the remediation reporter and the independent verifier.
+- Each alert may have only one resolution record. The record captures its alert, follow-up and verification links, resolver issuer/subject, rationale, timestamp and optional paired opaque evidence reference/SHA-256 digest.
+- The original alert remains `ACKNOWLEDGED`; resolution is not an update to the alert row. Resolution history rejects UPDATE and DELETE.
+- A dedicated NOLOGIN governance executor owns the SECURITY DEFINER function. PUBLIC and application runtime receive no function execution or table access.
+- All test identities and evidence references are synthetic. The record is an institutional governance disposition, not proof of evidence authenticity, remediation quality or clinical safety.
+
+Migration 0022 is CI-only pending review and institutional DBA deployment. No scheduler, notification delivery, clinical endpoint, patient-data access, EHR/HIS integration or chart-write capability is enabled.
