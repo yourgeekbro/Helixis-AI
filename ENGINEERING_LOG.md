@@ -1303,3 +1303,15 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - Runtime grants are narrowly documented in migration 0013 and tested using a non-owner PostgreSQL runtime role. Migration 0013, platform operator provisioning and runtime grants are not applied/configured in deployed infrastructure. No live patient data, EHR/HIS integration, clinical endpoint, chart write or autonomous clinical decision capability is enabled.
 - Validation: final implementation run [#52688738587](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52688738587) passed lint, TypeScript typecheck, unit tests, production build and PostgreSQL repository integration, including organization approval/rejection and ownership-transfer assertions. Vercel reports a `build-rate-limit` restriction; no deployment is claimed.
 - References: [PR #65](https://github.com/yourgeekbro/Helixis-AI/pull/65); [final implementation CI run #52688738587](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52688738587).
+
+
+## P62 — Platform Operator Governance and Institutional Verification Evidence — 2026-12-30
+
+- Added migration `0014_platform_operator_governance_evidence.sql` with metadata-only institutional evidence records, issuer/source reference, SHA-256 digest, expiry, review decision metadata and distinct-submitter/reviewer enforcement.
+- Added append-only institutional evidence lifecycle events with immutable update/delete rejection.
+- Added platform operator change request and approval records for a future controlled enrollment/suspension/reactivation workflow. Requesters cannot approve their own requests; approvals require active platform operators and are unique per reviewer identity.
+- Kept platform operator allowlist mutation DBA-only. Migration 0014 adds no application grants and no self-service operator provisioning endpoint. The two-reviewer approval records are a governance foundation only; no production application workflow or automatic allowlist mutation is implemented.
+- Evidence document bytes are not stored. Only opaque references and integrity digests are modeled; no upload, arbitrary URL fetch, document store, malware scanning or authenticity verification is claimed. Patient data, clinical documents, credentials and secrets are prohibited from these metadata fields.
+- Added `docs/platform-operator-governance-evidence.md` describing the schema, separation of duties, deployment limitations and future requirements.
+- Migration 0014 remains CI-only pending institutional DBA review and approved infrastructure. No live patient data, EHR/HIS integration, clinical API, chart write, medical advice or autonomous clinical decision capability is enabled.
+- References: P62 implementation PR and final CI evidence to be added after validation.
