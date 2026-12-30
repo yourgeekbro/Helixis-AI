@@ -1888,3 +1888,30 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 **Validation**
 - PR #86 implementation head `b7695c6fb43f92d196301ad18f43d2a66cbcf918` passed PostgreSQL repository integration and lint/typecheck/unit tests/production build in CI run 52782670697.
 - The engineering-log-only follow-up head is rechecked separately. Migration 0027 is CI-tested only and has not been deployed.
+
+## DBM-003 — platform executor-role hardening — 2026-12-30
+
+**Changes**
+- Add migration `0028_harden_platform_executor_roles.sql` for the three platform SECURITY DEFINER executor roles.
+- Explicitly enforce NOLOGIN, NOSUPERUSER, NOCREATEDB, NOCREATEROLE, NOINHERIT, NOREPLICATION and NOBYPASSRLS; clear role-level settings.
+- Remove role memberships in both directions, and revoke broad direct database/schema creation grants while preserving the narrow object grants needed by the owned functions.
+- Fail closed if an expected executor role is missing or unsafe attributes, membership, or broad creation privileges remain.
+- Add PostgreSQL adversarial coverage that pre-creates all three roles with unsafe attributes, broad memberships and grants, then verifies hardening.
+
+**Validation**
+- Pending pull-request CI. No institutional database was accessed; migration 0028 is not deployed.
+
+## DBM-004 — P77 source receipt authorization enforcement — 2026-12-30
+
+**Changes**
+- Add migration `0029_enforce_source_receipt_authorization_binding.sql` to replace the P77 source receipt trigger without rewriting migration 0026.
+- Require the latest P73 registration state to be REGISTERED or ACTIVE and the latest P74 authorization state to be AUTHORIZED and effective/unexpired at the receipt timestamp.
+- Compare the exact P77 receipt artifact digest with the digest stored in the exact P74 authorization.
+- Serialize receipt insertion against P73 registration transitions and P74 authorization events using their exact shared advisory-lock keys.
+- Add adversarial PostgreSQL tests for a wrong artifact digest, suspended/revoked/retired registrations, and a receipt racing an in-flight authorization revocation.
+
+**Safety and deployment boundary**
+- All test identities, records and digests are synthetic. The P73 production activation/resumption block is unchanged. Migrations 0028 and 0029 have not been deployed; production/source connectivity remains disabled.
+
+**Validation**
+- Pending pull-request CI.
