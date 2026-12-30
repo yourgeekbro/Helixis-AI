@@ -23,7 +23,7 @@ The provider version is checked before and after discovery. If the registration 
 - The registered token-endpoint client-authentication method. OIDC's default of `client_secret_basic` is used only when the metadata omits the optional method list.
 - PKCE S256 capability. An explicit list that omits S256 is an issue. If the optional metadata field is absent, the check emits a warning instead of rejecting the provider; Helixis still sends S256 in every authorization request.
 
-The discovery request and subsequent OIDC HTTP calls use an eight-second timeout, reject redirects and non-HTTPS targets, and enforce a one-megabyte response-body limit. Institution deployment egress rules must additionally constrain which networks the application can reach.
+The discovery request and subsequent OIDC HTTP calls use an eight-second timeout, reject redirects and non-HTTPS targets, and enforce a one-megabyte response-body limit. P84 also resolves each request hostname, rejects the request if any DNS answer is not a public unicast address, and pins the selected public address into the HTTPS connection so a DNS change cannot redirect the connection to a private address. Request bodies use identity encoding to keep response-size accounting unambiguous. Institution deployment egress rules must still constrain which networks the application can reach; application checks are defense in depth, not a substitute for network segmentation.
 
 ## What this does not prove
 
