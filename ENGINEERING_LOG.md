@@ -1458,3 +1458,5 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - Expanded PostgreSQL integration tests for quorum health, expiry event immutability, alert generation/deduplication, quorum warnings and runtime privilege denial.
 - No scheduler, notification provider, delivery worker, operator auto-suspension, institutional policy threshold, DBA grant or production deployment is configured. Alert delivery is not implemented; the outbox is a durable integration boundary only.
 - No live clinical endpoint, patient data, EHR/HIS integration, chart writes or autonomous clinical decision capability is introduced.
+
+- P67 PostgreSQL integration cleanup hardening: check whether the per-run organization-auth role still exists before `DROP OWNED BY`; keep `DROP ROLE IF EXISTS` as the final cleanup step. This prevents teardown from failing when the role has already been removed. Awaiting CI validation.
