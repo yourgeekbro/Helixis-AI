@@ -10,6 +10,10 @@ ALTER TABLE helixis_organizations
   ADD COLUMN IF NOT EXISTS reviewed_by_issuer TEXT,
   ADD COLUMN IF NOT EXISTS reviewed_by_subject TEXT;
 
+UPDATE helixis_organizations SET review_decision=CASE
+  WHEN status='ACTIVE' THEN 'APPROVED' WHEN status='CLOSED' THEN 'REJECTED' ELSE 'PENDING' END
+WHERE review_decision='PENDING';
+
 CREATE TABLE IF NOT EXISTS helixis_platform_operators (
   issuer TEXT NOT NULL CHECK (length(trim(issuer)) BETWEEN 1 AND 512),
   subject TEXT NOT NULL CHECK (length(trim(subject)) BETWEEN 1 AND 512),
