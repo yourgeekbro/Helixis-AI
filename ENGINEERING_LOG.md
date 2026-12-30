@@ -1345,3 +1345,8 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - PostgreSQL CI exposed an incorrect assertion in the custom-role invitation integration test: `acceptOrganizationInvitation` returns the newly created membership, whose status is `ACTIVE`; the invitation record itself transitions to `ACCEPTED`. The production repository already implemented these distinct states correctly.
 - Corrected the test to assert the returned membership is ACTIVE, verify its assigned custom role, and independently query the invitation row to assert ACCEPTED. This strengthens coverage of the intended lifecycle without changing production code or authorization behavior.
 - Test correction commit: `066bb5934f917283a4a9f1c62ffd2c94641e8b6f`. A fresh CI run is required; P63 remains unvalidated until all required jobs pass.
+
+#### P63 CI correction — accepted membership return shape — 2026-12-30
+- Fresh CI run #52693181299 passed lint, typecheck, unit tests and production build, but PostgreSQL integration failed at the subsequent custom-role membership update assertion. The invitation acceptance API returns an `OrganizationMembership` directly (ACTIVE status and top-level `membershipId`), not a wrapper containing `membership`.
+- Updated the remaining test references to use `customAccepted.membershipId`. The test separately asserts the returned membership's ACTIVE status and role IDs, and the persisted invitation's ACCEPTED status. No production code changed.
+- Correction commit: `e8c2252413f2c80a6bb400843fe2689e9317eeef`. Await a fresh full CI run before treating P63 as validated.
