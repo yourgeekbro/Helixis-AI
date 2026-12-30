@@ -14,6 +14,7 @@ type Invitation = {
   invitationId: string; normalizedEmail: string; status: "PENDING" | "ACCEPTED" | "REVOKED" | "EXPIRED";
   roleIds: string[]; facilityIds: string[]; expiresAt: string; createdAt: string;
 };
+type OwnershipTransfer = { transferId:string; requestedByMembershipId:string; targetMembershipId:string; expiresAt:string; createdAt:string };
 type ManagedRole = { roleId: string; name: string; permissions: string[]; systemRole?: string; systemManaged: boolean; status: "ACTIVE" | "RETIRED" };
 type AccessEvent = {
   eventId: string; eventType: string; actorIssuer: string; actorSubject: string;
@@ -105,6 +106,8 @@ export function OrganizationAdminConsole(props: Props) {
   const [members, setMembers] = useState<Membership[]>([]);
   const [invitations, setInvitations] = useState<Invitation[]>([]);
   const [events, setEvents] = useState<AccessEvent[]>([]);
+  const [ownershipTransfers, setOwnershipTransfers] = useState<OwnershipTransfer[]>([]);
+  const [ownershipTargetId, setOwnershipTargetId] = useState("");
   const [roles, setRoles] = useState<ManagedRole[]>([]);
   const [newRoleName, setNewRoleName] = useState("");
   const [newRolePermissions, setNewRolePermissions] = useState<string[]>([]);
@@ -140,7 +143,7 @@ export function OrganizationAdminConsole(props: Props) {
     setLoading(true);
     setLoadError("");
     try {
-      const [memberData, invitationData, eventData, roleData] = await Promise.all([
+      const [memberData, invitationData, eventData, roleData, transferData] = await Promise.all([
         canManageMembers
           ? fetch(basePath + "/memberships?limit=100", { cache: "no-store" })
               .then(readJson<{ members: Membership[] }>)
@@ -154,11 +157,13 @@ export function OrganizationAdminConsole(props: Props) {
               .then(readJson<{ events: AccessEvent[] }>)
           : Promise.resolve({ events: [] as AccessEvent[] }),
         canManageRoles ? fetch(basePath + "/roles", { cache: "no-store" }).then(readJson<{roles:ManagedRole[]}>) : Promise.resolve({roles:[] as ManagedRole[]}),
+        fetch(basePath + "/ownership-transfers", { cache: "no-store" }).then(readJson<{transfers:OwnershipTransfer[]}>),
       ]);
       setMembers(memberData.members);
       setInvitations(invitationData.invitations);
       setEvents(eventData.events);
       setRoles(roleData.roles);
+      setOwnershipTransfers(transferData.transfers);
     } catch (error) {
       setLoadError(errorLabel(error instanceof Error ? error.message : "LOAD_FAILED"));
     } finally {
@@ -171,11 +176,37 @@ export function OrganizationAdminConsole(props: Props) {
   const activeMembers = members.filter((member) => member.status === "ACTIVE").length;
   const suspendedMembers = members.filter((member) => member.status === "SUSPENDED").length;
   const pendingInvitations = invitations.filter((invitation) => invitation.status === "PENDING").length;
+  const currentIsOwner = members.some((member) => member.membershipId === currentMembershipId && member.isOwner);
 
   function toggleFacility(facilityId: string) {
     setSelectedFacilityIds((current) => current.includes(facilityId)
       ? current.filter((id) => id !== facilityId)
       : [...current, facilityId]);
+  }
+
+
+  async function requestOwnershipTransfer(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); setActionError(""); setNotice(""); setSubmitting(true);
+    try {
+      const response = await fetch(basePath + "/ownership-transfers", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ targetMembershipId: ownershipTargetId }),
+      });
+      await readJson<{ status: string }>(response);
+      setOwnershipTargetId(""); setNotice("Ownership transfer requested. The selected member must sign in and accept within 72 hours.");
+      await loadData();
+    } catch (error) { setActionError(errorLabel(error instanceof Error ? error.message : "OWNERSHIP_TRANSFER_FAILED")); }
+    finally { setSubmitting(false); }
+  }
+  async function acceptOwnershipTransfer(transfer: OwnershipTransfer) {
+    if (!window.confirm("Accept organization ownership? Your existing role assignments will be replaced by the organization-owner role.")) return;
+    setBusyId(transfer.transferId); setActionError(""); setNotice("");
+    try {
+      const response = await fetch(basePath + "/ownership-transfers/" + encodeURIComponent(transfer.transferId) + "/accept", { method: "POST" });
+      await readJson<{ status: string }>(response);
+      setNotice("Organization ownership transferred successfully."); await loadData();
+    } catch (error) { setActionError(errorLabel(error instanceof Error ? error.message : "OWNERSHIP_TRANSFER_ACCEPT_FAILED")); }
+    finally { setBusyId(""); }
   }
 
   async function createInvitation(event: FormEvent<HTMLFormElement>) {
@@ -474,6 +505,29 @@ export function OrganizationAdminConsole(props: Props) {
               <p>Memberships are person-specific and organization-scoped. Facility grants are shown separately from role assignments.</p></div>
             <button className="org-secondary-button" type="button" onClick={() => void loadData()}>Refresh records</button>
           </div>
+
+
+          <section className="org-panel org-list-panel">
+            <div className="org-panel-heading"><div><span className="org-section-kicker">OWNERSHIP GOVERNANCE</span><h3>Organization ownership</h3></div></div>
+            <p>Ownership transfer requires a request from the current owner and explicit acceptance by another active organization member. Requests expire after 72 hours.</p>
+            {currentIsOwner && <form className="org-invite-form" onSubmit={requestOwnershipTransfer}>
+              <label className="org-field"><span>Transfer ownership to</span><select value={ownershipTargetId} onChange={(event) => setOwnershipTargetId(event.target.value)} required>
+                <option value="">Select an active member</option>
+                {members.filter((member) => member.status === "ACTIVE" && !member.isOwner && member.membershipId !== currentMembershipId).map((member) =>
+                  <option key={member.membershipId} value={member.membershipId}>{identityLabel(member.issuer,member.subject)}</option>)}
+              </select></label>
+              <div className="org-invite-submit"><button type="submit" className="org-primary-button" disabled={submitting || !ownershipTargetId || ownershipTransfers.length>0}>Request ownership transfer</button></div>
+            </form>}
+            {ownershipTransfers.length ? <div className="org-event-list">{ownershipTransfers.map((transfer) =>
+              <article className="org-event-row" key={transfer.transferId}><div className="org-event-mark" />
+                <div className="org-event-main"><strong>Pending ownership transfer</strong>
+                  <small>{transfer.requestedByMembershipId === currentMembershipId ? "You requested this transfer." : "Another organization member requested this transfer."}</small>
+                  <small>Expires {dateLabel(transfer.expiresAt)}</small>
+                </div>
+                {transfer.targetMembershipId === currentMembershipId && <button type="button" className="org-primary-button" disabled={busyId===transfer.transferId} onClick={() => void acceptOwnershipTransfer(transfer)}>Accept ownership</button>}
+              </article>)}</div> : <div className="org-empty-state">No pending ownership transfers.</div>}
+            {!currentIsOwner && <p className="org-audit-note">Only the current recorded owner can initiate a transfer. A target member must accept using their own authenticated account.</p>}
+          </section>
 
           {canManageRoles ? <section className="org-panel org-invite-panel">
             <div className="org-panel-heading"><div><span className="org-section-kicker">ADD A PERSON</span><h3>Invite a member</h3></div><span className="org-step-label">7-day invitation</span></div>
