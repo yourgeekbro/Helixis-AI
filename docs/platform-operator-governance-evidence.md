@@ -25,3 +25,35 @@ This is a governance data foundation, not an active operator-management workflow
 - The schema does not provide cryptographic anchoring, retention automation, malware scanning, legal verification, or storage encryption. Those require approved infrastructure and controls.
 
 Migration 0014 is CI-tested only and is not deployed. No live patient data, EHR/HIS integration, clinical API, chart write, medical advice or autonomous clinical decision capability is enabled.
+
+
+## P64 — controlled operator workflow invariants
+
+Migration `0015_platform_operator_workflow_controls.sql` hardens the P62 governance foundation:
+
+- Operator change requests expire after seven days by default; expired requests cannot receive approvals.
+- Request details and reviewer decisions are immutable. Valid transitions are PENDING to APPROVED, REJECTED, CANCELLED or EXPIRED; APPROVED may transition to APPLIED only.
+- APPROVED requires two distinct active operator approvals; REJECTED requires a recorded rejection.
+- Approval insertion locks the request row, serializing concurrent reviewer decisions and preventing approvals after resolution or expiry.
+- Request creation and each reviewer decision automatically create append-only events with actor identity and rationale.
+- APPLIED records an externally completed operation; it does not mutate the operator allowlist.
+
+The workflow remains a database-enforced governance foundation. It adds no application grants or authenticated platform APIs. Institutional approval, a privileged global database role, operational alerting and DBA-run provisioning remain prerequisites before live use.
+
+P64 implementation note: request-submission audit events are written by a dedicated AFTER INSERT trigger, separate from the request lifecycle UPDATE/DELETE guard. This ensures the referenced request row exists before its immutable REQUESTED event is inserted.
+
+
+## P65 — DBA-controlled operator provisioning and revocation
+
+Migration `0016_platform_operator_dba_provisioning.sql` adds a single audited application path for already-approved operator changes:
+
+- A dedicated `NOLOGIN`, `NOINHERIT`, `NOBYPASSRLS` executor role owns a narrowly scoped `SECURITY DEFINER` function. The executor cannot authenticate and is not granted to an application identity.
+- `helixis_apply_approved_platform_operator_change(request_id, change_reference)` applies ENROLL, SUSPEND or REACTIVATE only after the request has reached APPROVED and two distinct approving operators are still ACTIVE.
+- A transaction-scoped advisory lock serializes allowlist changes. ENROLL rejects existing identities; SUSPEND requires an ACTIVE target and preserves at least two active platform operators; REACTIVATE requires an existing SUSPENDED target.
+- Allowlist mutation, immutable provisioning event insertion and transition to APPLIED occur in one database transaction. A repeated call cannot replay an already-applied request.
+- The event records the database session role, dedicated executor role, approved action/target, timestamp and a constrained non-sensitive change-ticket reference. Correlate the database session role with institution-controlled database audit logs; it is not asserted to be an individual human identity.
+- The migration grants no EXECUTE privilege to PUBLIC or the application runtime and does not guess or create an institutional DBA group. After institutional review, a DBA must explicitly grant function execution to the approved DBA group. No direct application grants are introduced.
+
+**DBA enablement (not executed by this migration):** after institutional approval, grant only `EXECUTE` on `public.helixis_apply_approved_platform_operator_change(uuid,text)` to the institution's dedicated DBA group. Do not grant this function to the web/auth runtime. The executor role's table privileges are internal to the security-definer function; do not grant membership in the executor role to login roles.
+
+The PostgreSQL integration suite exercises ENROLL, SUSPEND, REACTIVATE, replay rejection, duplicate enrollment rejection, immutable provisioning events and the absence of application-runtime privileges. All identities and targets are synthetic. Migration 0016 is CI-only until reviewed and deployed by an authorized institutional DBA. It does not enable clinical access, EHR/HIS integration, patient data, chart writes or autonomous clinical decisions.

@@ -1370,3 +1370,66 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 **Next**
 1. Inspect the fresh PostgreSQL integration result.
 2. If green, record P63 validation and proceed to P64 controlled platform-operator administration and institutional evidence-review workflow design.
+
+
+## P64 — Controlled Platform Operator Workflow Controls — 2026-12-30
+
+- Added migration `0015_platform_operator_workflow_controls.sql` to enforce seven-day default request expiry, immutable request details, valid state transitions, two-active-operator approval threshold and rejection evidence requirements.
+- Serialized approval decisions by locking the request row before validating requester separation, active operator status, pending state and expiry. This prevents late approvals and concurrent approval races.
+- Added append-only operator governance events automatically recording request submission and each reviewer decision, including actor identity and rationale. Approval records are immutable.
+- Expanded PostgreSQL integration coverage for event attribution/order, immutable request and approval data, invalid state transitions, post-resolution approval denial and expired-request denial.
+- Updated the governance documentation. No application grants, operator allowlist writes, self-service provisioning, institutional evidence upload, clinical endpoint or patient-data capability were introduced.
+- Validation is pending fresh CI on the P64 branch. P64 is not complete until PostgreSQL integration and lint/typecheck/build both pass.
+
+
+### P64 PostgreSQL CI correction — 2026-12-30
+
+- CI run #52696254963 passed lint, typecheck and build but failed PostgreSQL integration because the REQUESTED audit event had been placed in a trigger function attached only to UPDATE/DELETE.
+- Added a dedicated AFTER INSERT trigger and function to append the request-submission event after the request row exists. Approval event handling remains unchanged.
+- Fix commit: d7247b5. Fresh CI is required; P64 remains incomplete until both jobs pass.
+
+
+### 2026-12-30 — P64 PostgreSQL migration delimiter correction
+
+**Validation failure and root cause**
+- CI run [#52696876119](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52696876119) completed: lint/typecheck/build passed; PostgreSQL repository integration failed while applying migration 0015.
+- PostgreSQL reported a syntax error at the submission-trigger function because its PL/pgSQL body used a single-dollar delimiter (`AS $` / `$;`) rather than the paired dollar-quote delimiter (`AS $$` / `$$;`). The P64 test cases did not execute past migration setup.
+
+**Correction**
+- Corrected both delimiters in `db/migrations/0015_platform_operator_workflow_controls.sql`.
+- Commit: `a61993cf0a9996bf2f9c2d660a218707c880ae84`.
+
+**Validation status and limitations**
+- The SQL correction is committed; a fresh CI run is required. P64 remains unvalidated until the PostgreSQL integration job and lint/typecheck/build job both pass.
+- No operator allowlist mutation, runtime grants, clinical endpoint, patient data access, or production deployment is introduced.
+
+**Next**
+1. Verify the fresh CI run and inspect any further PostgreSQL failures before marking P64 validated.
+2. Keep PR #68 open and unmerged unless the user explicitly authorizes merging.
+
+
+### 2026-12-30 — P64 follow-up: corrected SQL delimiter and CI diagnosis
+
+- CI run [#52698148571](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52698148571): lint/typecheck/build passed; PostgreSQL integration failed applying migration 0015 at the submission-trigger function. The committed migration still contained the single-dollar delimiter, so the earlier delimiter-fix commit did not change the actual SQL file. This was verified directly against the branch file and PostgreSQL statement log.
+- Corrected the exact function delimiter lines in `db/migrations/0015_platform_operator_workflow_controls.sql` to `AS $$` and `$$;`.
+- Corrective commit: `10ca2f6e85d18714bc97055e8dc18dc409e75956`.
+- The PostgreSQL test did not proceed past migration setup, so no P64 behavior assertions are validated by this run. Other PostgreSQL errors in service logs are from intentionally failing assertions in unrelated integration suites and are not the root failure.
+- Fresh CI is required. P64 remains unvalidated; PR #68 remains open and unmerged. No runtime grants, operator allowlist changes, clinical endpoint, patient data, or deployment is enabled.
+
+
+### P64 validation confirmed — 2026-12-30
+
+- Fresh workflow run [#52698838977](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52698838977) completed successfully on commit `10ca2f6e85d18714bc97055e8dc18dc409e75956`.
+- Both required jobs passed: lint/typecheck/build and PostgreSQL repository integration. P64's migration setup and governance assertions are now validated in CI.
+- PR #68 remains open and unmerged; no merge authorization was given.
+
+## P65 — DBA-controlled platform operator provisioning and revocation — 2026-12-30
+
+- Added migration `0016_platform_operator_dba_provisioning.sql` with a dedicated non-login executor role and a narrowly scoped security-definer application function for approved ENROLL, SUSPEND and REACTIVATE requests.
+- The function locks the request and serializes all allowlist mutations, revalidates two distinct currently active reviewers at application time, enforces target-state preconditions, and preserves at least two active platform operators.
+- Allowlist mutation, immutable provisioning-event insertion and request transition to APPLIED are atomic. Replay and duplicate-enrollment attempts are rejected.
+- Provisioning audit records capture the database session role, executor role, target/action, timestamp and a constrained change-ticket reference. Human attribution remains dependent on institution-controlled database authentication/audit logs.
+- No application runtime EXECUTE privilege, direct allowlist DML grant, or DBA-group membership is created. Institutional DBAs must explicitly grant EXECUTE to an approved DBA group after review; the migration remains CI-only and is not deployed.
+- Expanded PostgreSQL integration coverage for runtime privilege denial, ENROLL/SUSPEND/REACTIVATE, replay, duplicate target and immutable audit events.
+- Validation: workflow run [#52700091552](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52700091552) passed both required jobs on implementation commit `19ddab737d962fc88f7019af8fca936a9ef0dbe6`: PostgreSQL repository integration and lint/typecheck/unit tests/production build. P65 implementation is CI-validated.
+- No live clinical endpoint, patient data, EHR/HIS integration, chart-write capability or autonomous clinical decision capability is introduced.
