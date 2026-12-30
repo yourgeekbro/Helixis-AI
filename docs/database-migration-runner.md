@@ -69,10 +69,16 @@ schema release.
 
 The runner always connects to the URL selected by
 `HELIXIS_MIGRATION_DATABASE_URL`, then obtains the database name, server
-address and port from the PostgreSQL connection. It prints an exact target
-confirmation string in the form `database@server-address:port`.
+address, port and effective PostgreSQL role from the live connection. It
+prints an exact target confirmation string in the form
+`database@server-address:port#role=executing-role`. The confirmation therefore
+binds both the database endpoint and the role whose privileges will execute
+the migration.
 
-Application requires both of these environment values:
+Application requires a superuser or a separately approved role with the
+PostgreSQL `CREATEROLE` attribute. A normal application runtime role is
+rejected even when it can connect to the target database. Application also
+requires both of these environment values:
 
 ```sh
 HELIXIS_MIGRATION_CONFIRM_TARGET='<exact target printed by migrate:plan>'
@@ -81,7 +87,9 @@ HELIXIS_MIGRATION_CONFIRM_APPLY=YES
 
 Without both confirmations, or when the server reports it is in recovery, the
 runner refuses to apply SQL. The target string must be copied from the actual
-plan output; do not guess it. Status and plan are read-only commands and do
+plan output; do not guess it. The selected role must also have the required
+object ownership/schema privileges for the migration set; a CREATEROLE
+attribute alone does not grant every required object permission. Status and plan are read-only commands and do
 not require apply confirmation.
 
 The connection URL must belong to a separately approved migration identity
