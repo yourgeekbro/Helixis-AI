@@ -216,6 +216,12 @@ export function transitionIntegrationRegistration(
 
 /** Atomic persistence contract; implementations must enforce version + idempotency in one transaction. */
 export interface IntegrationRegistryRepository {
+  create(input: {
+    registration: IntegrationRegistration;
+    actor: VerifiedIntegrationManagerContext;
+    idempotencyKey: string;
+    reason: string;
+  }): Promise<"APPENDED" | "ALREADY_RECORDED">;
   get(registrationId: string, tenantId: string): Promise<IntegrationRegistration | null>;
   transition(input: {
     tenantId: string;

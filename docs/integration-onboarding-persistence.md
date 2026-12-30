@@ -1,0 +1,46 @@
+# P73 — Durable integration onboarding registry
+
+## Goal and scope
+
+P73 turns the existing vendor-neutral integration registration and lifecycle contracts into tenant-scoped PostgreSQL persistence. It is the first implementation milestone in the proposed P73–P78 controlled integration onboarding and operational validation sequence.
+
+The registration is control-plane metadata. It identifies a publisher, integration, immutable connector version, tenant organization, facility scope and target environment. It does not store credential values, secret locators, source payloads, patient identifiers, or clinical data.
+
+## Persistence model
+
+- A registration row stores the immutable onboarding identity and initial creation timestamp.
+- An append-only lifecycle event ledger records REGISTERED, ACTIVATE, SUSPEND, RESUME, REVOKE and RETIRE events.
+- State and state version are projected from the latest event; the registration row itself is never updated.
+- A unique tenant/registration/state-version constraint and tenant/registration/idempotency-key constraint prevent duplicate history.
+- Request fingerprints distinguish identical retries from conflicting reuse of an idempotency key.
+- A transaction-scoped advisory lock serializes concurrent creates and lifecycle appends. A database trigger independently enforces the lifecycle state machine and next-version ordering.
+- Both tables use forced row-level security and transaction-local helixis.tenant_id. Runtime roles must be non-owner, non-superuser and NOBYPASSRLS.
+- PUBLIC receives no table privileges. Deployments must provision a dedicated tenant-scoped application role with only SELECT and INSERT on these tables. No UPDATE or DELETE privilege is required.
+
+## Lifecycle and authorization
+
+The caller must first resolve a verified identity, active organization membership, facility scope and INTEGRATION_MANAGE capability using trusted server-side authorization. Browser-supplied tenant or role claims are not authoritative.
+
+The pure lifecycle decision remains responsible for validating the actor context, state transition, expected state version, idempotency key, reason and (where applicable) publisher certification and institutional authorization attestations. The persistence adapter independently checks immutable registration identity, transition consistency, event binding, tenant context and version progression.
+
+Identical event retries return ALREADY_RECORDED. Reusing an idempotency key with different content fails closed. Stale versions and illegal state transitions are rejected. The append-only ledger preserves historical events.
+
+## Production boundary
+
+P73 intentionally blocks activation or resumption of registrations whose environment is PRODUCTION, including at the database trigger boundary. P74–P78 must establish the additional operational validation and release evidence before a later change can consider relaxing this restriction. The presence of a publisher certification or institution authorization record alone is insufficient.
+
+This milestone does not create a network connection, retrieve credentials, execute connector code, run a sync, ingest source records, create a clinical endpoint, or expose patient data. SANDBOX and CERTIFICATION registrations remain metadata-only lifecycle states; ACTIVE does not mean a connector process is running.
+
+## Validation
+
+PostgreSQL integration tests cover tenant isolation, forced RLS, registration idempotency, append-only history, event ordering, stale-version rejection, conflicting replay, event projection, and the production activation block. The migration is CI-tested only and is not deployed by this pull request.
+
+## Remaining P74–P78 sequence
+
+- P74: Persist institutional connection authorization and its suspension/revocation lifecycle, still separate from publisher certification.
+- P75: Add the combined onboarding preflight that binds exact artifact, capability, facility scope, certification, authorization and sandbox conformance evidence.
+- P76: Add trusted operational validation evidence and independently verify runner attestation/replay-protection status.
+- P77: Add source receipt/import persistence with tenant-scoped idempotency and immutable event chaining.
+- P78: Add the final controlled release-readiness evaluator and operator evidence package. Production activation remains blocked unless every required gate is verified and the institution's external approval is recorded.
+
+The sequence is a proposed implementation plan. Institutional identity provider, secret manager, sandbox infrastructure, source endpoints, operational owners and approvals remain unselected/unprovided.

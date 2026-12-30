@@ -6,7 +6,7 @@
 - **Product statement:** An intelligence layer to help clinicians eliminate consultant blindness.
 - **Repository:** https://github.com/yourgeekbro/Helixis-AI
 - **Log started:** 2026-12-29
-- **Current phase:** P55 OIDC server authentication runtime; provider configuration and institutional authorization remain pending; synthetic-data demonstration only; clinical endpoints remain blocked
+- **Current phase:** P73 durable tenant-scoped integration onboarding registry; operational integration gates P74–P78 remain pending; synthetic-data demonstration only; production activation and clinical endpoints remain blocked
 - **Current baseline:** Initial workspace PR #1 merged into `main`; governance milestones P31–P35 subsequently merged externally. See the milestone entries below for exact PRs and CI evidence.
 
 ---
@@ -1662,3 +1662,35 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 **Validation**
 - CI run 52742079432 passed both required jobs: PostgreSQL repository integration, and lint/typecheck/unit tests/production build.
 - P72 is CI-validated on implementation commit `afc3a7ed7c92485147b2701dd05c3a0400f1bb4c`. PR #76 remains open for review; migration 0023 is not deployed and remains pending institutional DBA review.
+
+
+## P72 merge-status correction — 2026-12-30
+
+- The final P72 pull request, #76, was merged to main at merge commit 16897b3a3d51f6bfb5016608d63632d34269b82c.
+- The final PR workflow run 52742299919 passed both required gates: PostgreSQL repository integration, and lint/typecheck/unit tests/production build.
+- The Vercel status remained a separate build-rate-limit failure; it is not a GitHub CI failure and is not recorded as a successful deployment.
+- Migration 0023 remains a CI-tested schema change pending institutional DBA review/deployment. No live clinical endpoint or production connection is enabled.
+
+## P73 — durable tenant-scoped integration onboarding registry — 2026-12-30
+
+**Goal**
+- Persist integration registration metadata and lifecycle history behind tenant isolation, with atomic idempotency and append-only enforcement.
+
+**Changes**
+- Add migration \`0024_durable_integration_onboarding_registry.sql\` for immutable integration registration identity and a separate append-only lifecycle event ledger.
+- Enable and FORCE row-level security on both tables using transaction-local \`helixis.tenant_id\`; revoke PUBLIC privileges. Runtime grants are deployment-provisioned and should be limited to SELECT/INSERT.
+- Add a database trigger that serializes lifecycle writes, enforces registration/version sequencing and the lifecycle transition graph, and blocks PRODUCTION activation/resumption until the P74–P78 operational release gates have been established.
+- Add \`PostgresIntegrationRegistryRepository\` with transaction-local tenant scoping, advisory-lock serialization, registration idempotency, optimistic version checks, immutable identity checks and conflicting-replay denial.
+- Add PostgreSQL integration coverage for tenant isolation, registration creation/replay, event projection, lifecycle append/replay, stale versions, conflicting idempotency keys, append-only denial and production activation blocking.
+- Add the new PostgreSQL test to \`npm run test:postgres\`.
+- Add \`docs/integration-onboarding-persistence.md\` with the trust boundary and proposed P74–P78 sequence.
+
+**Safety and limitations**
+- This is control-plane metadata only. No credential value/reference, connector payload, patient data, source endpoint, connector execution, sync worker, clinical endpoint or chart-write capability is introduced.
+- ACTIVE is a registry lifecycle state, not proof a connector process is running or authorized to access a source system.
+- Production activation is blocked in the database for this milestone. The next milestones must not remove that guard without verified operational evidence and an explicit institution-approved release path.
+- All tests use synthetic identifiers and metadata. Migration 0024 is not deployed.
+
+**Validation**
+- Pending pull-request CI. P73 must not be marked complete until both PostgreSQL repository integration and lint/typecheck/unit tests/production build pass.
+
