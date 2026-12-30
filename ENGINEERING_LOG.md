@@ -1489,3 +1489,11 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - Replaced the literal backslash-n with a real source newline. No test behavior or migration logic was changed in this correction.
 - Commit: `e363d107e49a7dc8fc02e9c25d89c278aa531038`.
 - P68 remains unverified until PostgreSQL integration, lint, typecheck, unit tests, and production build all pass in CI.
+
+
+## P68 CI follow-up — create alert fixture before acknowledgement
+- The next PostgreSQL run passed all application checks but failed because the acknowledgement test selected a PENDING alert before invoking the explicit P67 alert-refresh function. The outbox is intentionally not populated by a scheduler or trigger; refresh is an explicit DBA/operations action.
+- Updated the integration test to call `helixis_refresh_platform_governance_alerts()` after creating an overdue synthetic recertification fixture, assert that at least one alert was emitted, and then acknowledge the resulting PENDING alert.
+- This preserves the production boundary: no scheduler, dispatcher, notification provider, or runtime grants are added.
+- Commit: `930b5ee313e41647772cfd9615e12d8d5e2b6a88`.
+- P68 remains unverified until PostgreSQL integration and all other CI gates pass.
