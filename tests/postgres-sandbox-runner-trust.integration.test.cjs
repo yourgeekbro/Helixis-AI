@@ -1,6 +1,7 @@
 const test=require("node:test");
 const assert=require("node:assert/strict");
-const {generateKeyPairSync,randomBytes}=require("node:crypto");
+const {generateKeyPairSync,randomBytes,sign}=require("node:crypto");
+const {sandboxEvidenceDigest}=require("../.test-dist/lib/domain/integration/sandbox-runner-attestation.js");
 const fs=require("node:fs");
 const {Pool}=require("pg");
 const {PostgresSandboxRunnerTrustRepository}=require("../.test-dist/lib/domain/integration/postgres-sandbox-runner-trust-repository.js");
@@ -44,16 +45,38 @@ test("PostgreSQL trusted runner registry and nonce store are append-only, idempo
    expiresAt:"2026-12-30T08:10:00.000Z",executionId:"exec-a"}),"REPLAY");
   const concurrent = await Promise.all([1,2].map(() => repo.consume({issuer:key.issuer,keyId:key.keyId,nonce:"zyxwvutsrqponmlkjihgfe",expiresAt:"2026-12-30T08:10:00.000Z",executionId:"exec-concurrent"})));
   assert.deepEqual(concurrent.sort(),["CONSUMED","REPLAY"]);
+
+  // Verify the key registry check, Ed25519 signature and nonce insert are atomic.
+  const evidence={executionId:"exec-attested",artifactDigest:"sha256:"+"a".repeat(64),
+   isolationProfile:"EPHEMERAL_NO_PROD_NETWORK",dataClassification:"SYNTHETIC_ONLY"};
+  const payload={schemaVersion:"1.0",issuer:key.issuer,runnerId:"runner-a",keyId:key.keyId,
+   audience:"sandbox-test",executionId:evidence.executionId,artifactDigest:evidence.artifactDigest,
+   evidenceDigest:sandboxEvidenceDigest(evidence),isolationProfile:evidence.isolationProfile,
+   dataClassification:evidence.dataClassification,nonce:"attestednonceabcdefghijkl",
+   issuedAt:"2026-12-30T08:01:00.000Z",expiresAt:"2026-12-30T08:04:00.000Z"};
+  const canonical=JSON.stringify(Object.fromEntries(Object.keys(payload).sort().map(k=>[k,payload[k]])));
+  const attestation={payload,signature:sign(null,Buffer.from(canonical),pair.privateKey).toString("base64url")};
+  const expected={audience:"sandbox-test",executionId:evidence.executionId,artifactDigest:evidence.artifactDigest,
+   evidence,now:"2026-12-30T08:02:00.000Z",maxAttestationTtlMs:300000,maxClockSkewMs:30000};
+  const verified=await Promise.all([repo.verifyAttestation(attestation,expected),repo.verifyAttestation(attestation,expected)]);
+  assert.equal(verified.filter(x=>x.valid).length,1);
+  assert.equal(verified.filter(x=>!x.valid&&x.reason==="ATTESTATION_REPLAY").length,1);
+
   const revocation={issuer:key.issuer,keyId:key.keyId,actorRef:"platform-security-reviewer",
    reason:"Synthetic key rotation",idempotencyKey:"revoke-1",eventId:"event-revoke-1",
    occurredAt:"2026-12-30T08:01:00.000Z"};
   assert.equal(await repo.revokeKey(revocation),"APPENDED");
   assert.equal(await repo.revokeKey(revocation),"ALREADY_RECORDED");
   assert.equal((await repo.listTrustedKeys()).length,0);
+
+  const revokedPayload={...payload,nonce:"revokednonceabcdefghijkl"};
+  const revokedCanonical=JSON.stringify(Object.fromEntries(Object.keys(revokedPayload).sort().map(k=>[k,revokedPayload[k]])));
+  const revokedAttestation={payload:revokedPayload,signature:sign(null,Buffer.from(revokedCanonical),pair.privateKey).toString("base64url")};
+  assert.deepEqual(await repo.verifyAttestation(revokedAttestation,expected),{valid:false,reason:"TRUST_KEY_REVOKED"});
   assert.equal(await repo.registerKey(registration),"ALREADY_RECORDED");
   assert.equal((await repo.listTrustedKeys()).length,0);
   const visible=await transaction(appPool,tx=>tx.query("SELECT count(*)::int AS n FROM helixis_sandbox_runner_attestation_nonces"));
-  assert.equal(visible.rows[0].n,2);
+  assert.equal(visible.rows[0].n,3);
   await assert.rejects(()=>appPool.query("UPDATE helixis_sandbox_runner_keys SET key_id='x'"),e=>e.code==="42501");
   await assert.rejects(()=>appPool.query("DELETE FROM helixis_sandbox_runner_attestation_nonces"),e=>e.code==="42501");
   await assert.rejects(()=>admin.query("UPDATE helixis_sandbox_runner_keys SET key_id='x'"),e=>e.code==="P0001"&&/append-only/i.test(e.message));
