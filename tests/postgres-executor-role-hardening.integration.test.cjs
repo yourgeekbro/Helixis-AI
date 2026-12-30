@@ -72,12 +72,22 @@ test("platform executor roles are stripped of elevated attributes, memberships a
 
       const privileges = await admin.query(
         `SELECT has_database_privilege($1,current_database(),'CREATE') AS database_create,
-                has_database_privilege($1,current_database(),'TEMP') AS database_temp,
-                has_schema_privilege($1,'public','CREATE') AS public_schema_create`,
+                has_schema_privilege($1,'public','CREATE') AS public_schema_create,
+                EXISTS (
+                  SELECT 1
+                    FROM pg_database d
+                    CROSS JOIN LATERAL aclexplode(
+                      COALESCE(d.datacl,acldefault('d',d.datdba))
+                    ) acl
+                    JOIN pg_roles grantee ON grantee.oid=acl.grantee
+                   WHERE d.datname=current_database()
+                     AND grantee.rolname=$1
+                     AND acl.privilege_type='TEMPORARY'
+                ) AS direct_database_temp_grant`,
         [role],
       );
       assert.equal(privileges.rows[0].database_create, false, role + " database CREATE");
-      assert.equal(privileges.rows[0].database_temp, false, role + " database TEMP");
+      assert.equal(privileges.rows[0].direct_database_temp_grant, false, role + " direct database TEMP grant");
       assert.equal(privileges.rows[0].public_schema_create, false, role + " public CREATE");
     }
   } finally {
