@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 
 type FacilityOption = { facilityId: string; name: string };
+type ManagedFacility = FacilityOption & { status: "ACTIVE" | "SUSPENDED" | "CLOSED"; timeZone: string };
 type Membership = {
   membershipId: string; issuer: string; subject: string; status: "INVITED" | "ACTIVE" | "SUSPENDED" | "REVOKED";
   roleIds: string[]; facilityIds: string[]; joinedAt: string | null;
@@ -15,13 +16,15 @@ type Invitation = {
 };
 type AccessEvent = {
   eventId: string; eventType: string; actorIssuer: string; actorSubject: string;
-  targetMembershipId: string | null; targetInvitationId: string | null; occurredAt: string;
+  targetMembershipId: string | null; targetInvitationId: string | null;
+  targetFacilityId: string | null; eventData: Record<string, unknown>; occurredAt: string;
 };
 type Props = {
   tenantId: string; organizationName: string; organizationType: string;
   currentUserName: string; currentMembershipId: string;
   facilityOptions: FacilityOption[];
-  canManageMembers: boolean; canManageRoles: boolean; canReadAudit: boolean;
+  manageableFacilities: ManagedFacility[];
+  canManageFacilities: boolean; canManageMembers: boolean; canManageRoles: boolean; canReadAudit: boolean;
 };
 
 const ROLE_OPTIONS = [
@@ -47,6 +50,20 @@ function identityLabel(issuer: string, subject: string): string {
   try { provider = new URL(issuer).host; } catch { /* show the configured issuer identifier */ }
   const shortSubject = subject.length > 22 ? subject.slice(0, 10) + "…" + subject.slice(-7) : subject;
   return shortSubject + " · " + provider;
+}
+function eventDetail(item: AccessEvent): string {
+  const added = Array.isArray(item.eventData.grantedFacilityIds)
+    ? item.eventData.grantedFacilityIds.filter((id): id is string => typeof id === "string") : [];
+  const removed = Array.isArray(item.eventData.revokedFacilityIds)
+    ? item.eventData.revokedFacilityIds.filter((id): id is string => typeof id === "string") : [];
+  const parts: string[] = [];
+  if (added.length) parts.push("Granted: " + added.join(", "));
+  if (removed.length) parts.push("Revoked: " + removed.join(", "));
+  if (typeof item.eventData.previousStatus === "string" && typeof item.eventData.nextStatus === "string") {
+    parts.push(item.eventData.previousStatus + " → " + item.eventData.nextStatus);
+  }
+  if (typeof item.eventData.status === "string") parts.push("Status: " + item.eventData.status);
+  return parts.join(" · ");
 }
 function errorLabel(code: string): string {
   const labels: Record<string, string> = {
@@ -79,13 +96,15 @@ async function readJson<T>(response: Response): Promise<T> {
 export function OrganizationAdminConsole(props: Props) {
   const {
     tenantId, organizationName, organizationType, currentUserName, currentMembershipId,
-    facilityOptions, canManageMembers, canManageRoles, canReadAudit,
+    canManageMembers, canManageRoles, canReadAudit, canManageFacilities,
   } = props;
+  const [facilityOptions, setFacilityOptions] = useState<FacilityOption[]>(props.facilityOptions);
+  const [managedFacilities, setManagedFacilities] = useState<ManagedFacility[]>(props.manageableFacilities);
   const [members, setMembers] = useState<Membership[]>([]);
   const [invitations, setInvitations] = useState<Invitation[]>([]);
   const [events, setEvents] = useState<AccessEvent[]>([]);
-  const [activeTab, setActiveTab] = useState<"members" | "audit">(
-    canManageMembers ? "members" : "audit",
+  const [activeTab, setActiveTab] = useState<"members" | "facilities" | "audit">(
+    canManageMembers ? "members" : canManageFacilities ? "facilities" : "audit",
   );
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
@@ -98,6 +117,10 @@ export function OrganizationAdminConsole(props: Props) {
   const [busyId, setBusyId] = useState("");
   const [issuedToken, setIssuedToken] = useState<{ email: string; token: string; expiresAt: string } | null>(null);
   const [copied, setCopied] = useState(false);
+  const [facilityName, setFacilityName] = useState("");
+  const [facilityTimeZone, setFacilityTimeZone] = useState("");
+  const [editingMembershipId, setEditingMembershipId] = useState("");
+  const [editFacilityIds, setEditFacilityIds] = useState<string[]>([]);
 
   const basePath = useMemo(
     () => "/api/organizations/" + encodeURIComponent(tenantId),
@@ -198,6 +221,106 @@ export function OrganizationAdminConsole(props: Props) {
     }
   }
 
+  async function createFacility(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setActionError("");
+    setNotice("");
+    setSubmitting(true);
+    try {
+      const response = await fetch(basePath + "/facilities", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: facilityName, timeZone: facilityTimeZone }),
+      });
+      const result = await readJson<{ facility: ManagedFacility }>(response);
+      setManagedFacilities((current) => [...current.filter((item) => item.facilityId !== result.facility.facilityId), result.facility]
+        .sort((a, b) => a.name.localeCompare(b.name)));
+      setFacilityOptions((current) => [...current.filter((item) => item.facilityId !== result.facility.facilityId),
+        { facilityId: result.facility.facilityId, name: result.facility.name }].sort((a, b) => a.name.localeCompare(b.name)));
+      setFacilityName("");
+      setFacilityTimeZone("");
+      setNotice("Facility created. It was assigned to your own membership and recorded in access history.");
+      await loadData();
+    } catch (error) {
+      setActionError(errorLabel(error instanceof Error ? error.message : "FACILITY_CREATION_FAILED"));
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function changeFacility(facility: ManagedFacility, action: "SUSPEND" | "REACTIVATE") {
+    const label = action === "SUSPEND" ? "suspend" : "reactivate";
+    if (!window.confirm("Are you sure you want to " + label + " " + facility.name + "? Suspended facilities deny facility-scoped access while retaining existing membership grants for possible reactivation.")) return;
+    setActionError("");
+    setNotice("");
+    setBusyId(facility.facilityId);
+    try {
+      const response = await fetch(basePath + "/facilities/" + encodeURIComponent(facility.facilityId), {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action }),
+      });
+      await readJson<{ status: string }>(response);
+      const nextStatus = action === "SUSPEND" ? "SUSPENDED" : "ACTIVE";
+      setManagedFacilities((current) => current.map((item) =>
+        item.facilityId === facility.facilityId ? { ...item, status: nextStatus } : item));
+      setFacilityOptions((current) => action === "SUSPEND"
+        ? current.filter((item) => item.facilityId !== facility.facilityId)
+        : [...current.filter((item) => item.facilityId !== facility.facilityId),
+            { facilityId: facility.facilityId, name: facility.name }].sort((a, b) => a.name.localeCompare(b.name)));
+      setNotice(action === "SUSPEND"
+        ? "Facility suspended. Its assigned memberships no longer authorize access to it."
+        : "Facility reactivated. Existing assigned memberships regain their facility scope.");
+      await loadData();
+    } catch (error) {
+      setActionError(errorLabel(error instanceof Error ? error.message : "FACILITY_STATUS_FAILED"));
+    } finally {
+      setBusyId("");
+    }
+  }
+
+  function beginFacilityScopeEdit(member: Membership) {
+    setEditingMembershipId(member.membershipId);
+    const manageableIds = new Set(managedFacilities.map((facility) => facility.facilityId));
+    setEditFacilityIds(member.facilityIds.filter((id) => manageableIds.has(id)));
+    setActionError("");
+    setNotice("");
+  }
+
+  function toggleEditFacility(facilityId: string) {
+    setEditFacilityIds((current) => current.includes(facilityId)
+      ? current.filter((id) => id !== facilityId)
+      : [...current, facilityId]);
+  }
+
+  async function saveFacilityScope(member: Membership) {
+    const manageableIds = new Set(managedFacilities.map((facility) => facility.facilityId));
+    const grantFacilityIds = editFacilityIds.filter((id) => !member.facilityIds.includes(id));
+    const revokeFacilityIds = member.facilityIds.filter((id) => manageableIds.has(id) && !editFacilityIds.includes(id));
+    if (!grantFacilityIds.length && !revokeFacilityIds.length) {
+      setEditingMembershipId("");
+      return;
+    }
+    setActionError("");
+    setNotice("");
+    setBusyId(member.membershipId);
+    try {
+      const response = await fetch(basePath + "/memberships/" + encodeURIComponent(member.membershipId) + "/facilities", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ grantFacilityIds, revokeFacilityIds }),
+      });
+      const result = await readJson<{ status: string; addedFacilityIds: string[]; removedFacilityIds: string[] }>(response);
+      setEditingMembershipId("");
+      setNotice("Facility scope updated. Added " + result.addedFacilityIds.length + " and removed " + result.removedFacilityIds.length + " facility grant(s).");
+      await loadData();
+    } catch (error) {
+      setActionError(errorLabel(error instanceof Error ? error.message : "FACILITY_SCOPE_UPDATE_FAILED"));
+    } finally {
+      setBusyId("");
+    }
+  }
+
   async function revokeInvitation(invitation: Invitation) {
     if (!window.confirm("Revoke the pending invitation for " + invitation.normalizedEmail + "?")) return;
     setActionError("");
@@ -266,13 +389,14 @@ export function OrganizationAdminConsole(props: Props) {
     <section className="org-console-main">
       <nav className="org-tabs" aria-label="Organization administration sections">
         {canManageMembers && <button type="button" className={activeTab === "members" ? "is-active" : ""} onClick={() => setActiveTab("members")}>People & invitations</button>}
+        {canManageFacilities && <button type="button" className={activeTab === "facilities" ? "is-active" : ""} onClick={() => setActiveTab("facilities")}>Facilities</button>}
         {canReadAudit && <button type="button" className={activeTab === "audit" ? "is-active" : ""} onClick={() => setActiveTab("audit")}>Access history</button>}
       </nav>
 
       {loadError && <div className="org-alert org-alert-error" role="alert">{loadError}</div>}
       {actionError && <div className="org-alert org-alert-error" role="alert">{actionError}</div>}
       {notice && <div className="org-alert org-alert-success" role="status">{notice}</div>}
-      {!canManageMembers && !canReadAudit && <div className="org-alert">Your current organization membership does not include organization member-management or access-audit permissions.</div>}
+      {!canManageMembers && !canManageFacilities && !canReadAudit && <div className="org-alert">Your current organization membership does not include organization member-management, facility-management or access-audit permissions.</div>}
 
       {loading ? <div className="org-loading"><span className="org-spinner" /> Loading organization access records…</div> : <>
         {activeTab === "members" && canManageMembers && <>
@@ -327,11 +451,27 @@ export function OrganizationAdminConsole(props: Props) {
                   <div className="org-member-actions">
                     <span className={"org-status-pill status-" + member.status.toLowerCase()}>{member.isOwner ? "OWNER" : member.status.replace("_", " ")}</span>
                     {member.status === "ACTIVE" && !protectedMember && <div className="org-row-actions">
+                      {canManageFacilities && <button type="button" disabled={busyId === member.membershipId} onClick={() => beginFacilityScopeEdit(member)}>Manage facilities</button>}
                       <button type="button" disabled={busyId === member.membershipId} onClick={() => void changeMembership(member, "SUSPEND")}>Suspend</button>
                       <button type="button" className="org-danger-link" disabled={busyId === member.membershipId} onClick={() => void changeMembership(member, "REVOKE")}>Revoke</button>
                     </div>}
                     {protectedMember && <small className="org-protected-note">{member.isOwner ? "Owner protected" : "Your membership"}</small>}
                   </div>
+                  {editingMembershipId === member.membershipId && canManageFacilities && <div className="org-scope-editor">
+                    <div><strong>Facility scope for this membership</strong><small>Only facilities assigned to your own membership can be changed. Existing grants outside your scope remain untouched.</small></div>
+                    <div className="org-facility-options">
+                      {managedFacilities.map((facility) => <label key={facility.facilityId} className="org-check-option">
+                        <input type="checkbox" checked={editFacilityIds.includes(facility.facilityId)}
+                          disabled={facility.status !== "ACTIVE" && !editFacilityIds.includes(facility.facilityId)}
+                          onChange={() => toggleEditFacility(facility.facilityId)} />
+                        <span>{facility.name} · {facility.status}</span>
+                      </label>)}
+                    </div>
+                    <div className="org-row-actions">
+                      <button type="button" className="org-primary-button" disabled={busyId === member.membershipId} onClick={() => void saveFacilityScope(member)}>Save facility scope</button>
+                      <button type="button" disabled={busyId === member.membershipId} onClick={() => setEditingMembershipId("")}>Cancel</button>
+                    </div>
+                  </div>}
                 </article>;
               })}
             </div> : <div className="org-empty-state">No membership records were returned for this organization.</div>}
@@ -352,6 +492,34 @@ export function OrganizationAdminConsole(props: Props) {
           </section>
         </>}
 
+        {activeTab === "facilities" && canManageFacilities && <>
+          <div className="org-section-heading">
+            <div><span className="org-section-kicker">FACILITY ADMINISTRATION</span><h2>Facilities and access boundaries</h2>
+              <p>Create facilities within this organization, suspend or reactivate facilities in your own scope, and manage member assignments without changing grants outside your authority.</p></div>
+            <button className="org-secondary-button" type="button" onClick={() => void loadData()}>Refresh records</button>
+          </div>
+          <section className="org-panel org-invite-panel">
+            <div className="org-panel-heading"><div><span className="org-section-kicker">ADD A FACILITY</span><h3>Create facility</h3></div><span className="org-step-label">Creator receives scope</span></div>
+            <form className="org-facility-create-form" onSubmit={createFacility}>
+              <label className="org-field"><span>Facility name</span><input value={facilityName} onChange={(event) => setFacilityName(event.target.value)} maxLength={160} required placeholder="Main campus" /></label>
+              <label className="org-field"><span>IANA time zone</span><input value={facilityTimeZone} onChange={(event) => setFacilityTimeZone(event.target.value)} maxLength={80} required placeholder="Asia/Karachi" /></label>
+              <div className="org-invite-submit"><button type="submit" className="org-primary-button" disabled={submitting || !facilityName.trim() || !facilityTimeZone.trim()}>{submitting ? "Creating facility…" : "Create facility"}</button>
+                <span>Facility ID is generated by the server. Creation is audited.</span></div>
+            </form>
+          </section>
+          <section className="org-panel org-list-panel">
+            <div className="org-panel-heading"><div><span className="org-section-kicker">YOUR FACILITY SCOPE</span><h3>Manageable facilities <span className="org-count">{managedFacilities.length}</span></h3></div></div>
+            {managedFacilities.length ? <div className="org-facility-list">
+              {managedFacilities.map((facility) => <article className="org-facility-row" key={facility.facilityId}>
+                <div><strong>{facility.name}</strong><small>{facility.facilityId} · {facility.timeZone}</small></div>
+                <span className={"org-status-pill status-" + facility.status.toLowerCase()}>{facility.status}</span>
+                {facility.status === "ACTIVE" && <button type="button" className="org-danger-link" disabled={busyId === facility.facilityId} onClick={() => void changeFacility(facility, "SUSPEND")}>Suspend</button>}
+                {facility.status === "SUSPENDED" && <button type="button" className="org-secondary-button" disabled={busyId === facility.facilityId} onClick={() => void changeFacility(facility, "REACTIVATE")}>Reactivate</button>}
+                {facility.status === "CLOSED" && <small className="org-protected-note">Closed · terminal state</small>}
+              </article>)}
+            </div> : <div className="org-empty-state">No facilities are assigned to your membership. Creating a facility adds it to your own scope.</div>}
+          </section>
+        </>}
         {activeTab === "audit" && canReadAudit && <section className="org-panel org-list-panel">
           <div className="org-section-heading"><div><span className="org-section-kicker">APPEND-ONLY ACCESS EVENTS</span><h2>Access history</h2>
             <p>Membership and invitation lifecycle activity recorded by the organization access service.</p></div>
@@ -362,7 +530,8 @@ export function OrganizationAdminConsole(props: Props) {
               <div className="org-event-mark" />
               <div className="org-event-main"><strong>{item.eventType.replaceAll("_", " ")}</strong>
                 <small>Actor: {identityLabel(item.actorIssuer, item.actorSubject)}</small>
-                <small>{item.targetMembershipId ? "Membership " + item.targetMembershipId : item.targetInvitationId ? "Invitation " + item.targetInvitationId : "No target recorded"}</small>
+                <small>{item.targetMembershipId ? "Membership " + item.targetMembershipId : item.targetInvitationId ? "Invitation " + item.targetInvitationId : item.targetFacilityId ? "Facility " + item.targetFacilityId : "No target recorded"}</small>
+                {eventDetail(item) && <small>{eventDetail(item)}</small>}
               </div>
               <time dateTime={item.occurredAt}>{dateLabel(item.occurredAt)}</time>
             </article>)}
