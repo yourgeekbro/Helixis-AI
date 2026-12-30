@@ -1462,3 +1462,5 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - P67 PostgreSQL integration cleanup hardening: check whether the per-run organization-auth role still exists before `DROP OWNED BY`; keep `DROP ROLE IF EXISTS` as the final cleanup step. This prevents teardown from failing when the role has already been removed. Awaiting CI validation.
 
 - P67 CI follow-up: migration `0018` now drops its named recovery-event decision constraint if it already exists before recreating it. PostgreSQL CI exposed a duplicate-constraint failure when the migration ran against a database where that named constraint was already present. Revalidation required.
+
+- P67 CI follow-up: PostgreSQL integration exposed a missing `SELECT` privilege on the alert outbox conflict-target column. The SECURITY DEFINER alert refresh function inserts with `ON CONFLICT (dedupe_key) DO NOTHING`; the governance executor now receives column-scoped `SELECT (dedupe_key)` in addition to INSERT. This is limited to deduplication and does not grant alert browsing. Revalidation required.
