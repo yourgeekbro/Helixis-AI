@@ -6,7 +6,7 @@
 - **Product statement:** An intelligence layer to help clinicians eliminate consultant blindness.
 - **Repository:** https://github.com/yourgeekbro/Helixis-AI
 - **Log started:** 2026-12-29
-- **Current phase:** P74 durable institutional connection authorization; operational integration gates P75–P78 remain pending; synthetic-data demonstration only; production activation and clinical endpoints remain blocked
+- **Current phase:** P73–P78 integration onboarding and operational-readiness implementation complete and CI-validated; database migration audit is the next phase; synthetic-data demonstration only; production activation and clinical endpoints remain blocked
 - **Current baseline:** Initial workspace PR #1 merged into `main`; governance milestones P31–P35 subsequently merged externally. See the milestone entries below for exact PRs and CI evidence.
 
 ---
@@ -1844,7 +1844,7 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 
 **Validation**
 - PR #83 head `92f3d7e67936bfa52f006c9523821e6e8bb32171` passed lint, typecheck, unit tests and production build, plus PostgreSQL repository integration, in CI run 52774206462.
-- PR #83 remains open for review/merge; the cleanup is CI-validated on its current implementation head.
+- PR #83 merged to `main` at `a396c1eb6e3c6407c912829b5cabc79960333968`. Post-merge CI run 52774899013 passed PostgreSQL repository integration and lint/typecheck/unit/build.
 
 **Branch maintenance**
-- The repository inventory contains four merged feature branches awaiting deletion: `feat/authorized-claim-proof-read-service`, `feat/governance-audit-ledger-verification`, `feat/p74-durable-institution-connection-authorization` and `feat/versioned-governance-register-store`. `main` is retained. Branch deletion must be completed through a GitHub control with delete-branch permission; the available repository connection in this session does not expose that operation.
+- Final branch verification after PR #83: `main` is the only remaining repository branch. The four obsolete merged branches (`feat/authorized-claim-proof-read-service`, `feat/governance-audit-ledger-verification`, `feat/p74-durable-institution-connection-authorization` and `feat/versioned-governance-register-store`) have been deleted. No open pull requests remain.
