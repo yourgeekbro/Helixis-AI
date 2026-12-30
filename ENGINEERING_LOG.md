@@ -1433,3 +1433,15 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - Expanded PostgreSQL integration coverage for runtime privilege denial, ENROLL/SUSPEND/REACTIVATE, replay, duplicate target and immutable audit events.
 - Validation: workflow run [#52700091552](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52700091552) passed both required jobs on implementation commit `19ddab737d962fc88f7019af8fca936a9ef0dbe6`: PostgreSQL repository integration and lint/typecheck/unit tests/production build. P65 implementation is CI-validated.
 - No live clinical endpoint, patient data, EHR/HIS integration, chart-write capability or autonomous clinical decision capability is introduced.
+
+
+## P66 — Platform Operator Recertification and Emergency Recovery — 2026-12-30
+
+- Added migration `0017_platform_operator_recertification_recovery.sql`.
+- Added time-bounded recertification cycles and per-operator assignments. Operators self-attest using opaque evidence references and SHA-256 digests; a distinct currently active operator must confirm or reject with rationale. Assignment and evidence fields are immutable after submission, and audit events are append-only.
+- Added a derived status view that surfaces overdue attestations without automatically suspending or changing operator access.
+- Added a separate DBA-managed institutional recovery-custodian allowlist, independent of the platform-operator allowlist. Emergency ENROLL/REACTIVATE requests require institutional evidence metadata, a 24-hour expiry, requester/reviewer separation and two distinct active recovery custodians.
+- Added a dedicated NOLOGIN recovery executor and narrowly scoped security-definer application function. It revalidates custodians at execution, serializes allowlist changes with the P65 advisory lock, and records immutable DBA-session/change-reference provisioning evidence. The workflow remains unavailable to the application runtime; an institution must explicitly grant execution to its approved DBA group.
+- Expanded PostgreSQL integration tests for recertification transitions, independent review, overdue visibility, immutable events, emergency recovery with zero active platform operators, replay rejection and runtime privilege denial.
+- Validation: workflow run [#52702209544](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52702209544) passed both PostgreSQL repository integration and lint/typecheck/unit tests/production build on implementation commit `7548b19cdf59b2b26919d00b3fa051455625c3fb`. P66 is CI-validated on that commit; a fresh run will validate this engineering-log update.
+- No institutional recovery custodians, DBA grants, live clinical endpoints, patient data, EHR/HIS integration or chart writes are provisioned.
