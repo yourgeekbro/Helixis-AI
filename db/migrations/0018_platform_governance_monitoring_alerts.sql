@@ -139,7 +139,6 @@ BEGIN
   FROM public.helixis_platform_operator_recertifications r
   WHERE r.status IN ('PENDING','ATTESTED') AND r.due_at < clock_timestamp()
   ON CONFLICT (dedupe_key) DO NOTHING;
-  GET DIAGNOSTICS inserted_count = ROW_COUNT; emitted_count := emitted_count + inserted_count;  ON CONFLICT (dedupe_key) DO NOTHING;
   GET DIAGNOSTICS inserted_count = ROW_COUNT; emitted_count := emitted_count + inserted_count;
   INSERT INTO public.helixis_platform_governance_alert_outbox(alert_type,severity,dedupe_key,subject_reference,summary)
   SELECT 'RECOVERY_REQUEST_EXPIRING','WARNING','RECOVERY_REQUEST_EXPIRING:'||r.recovery_request_id::TEXT,
@@ -171,6 +170,7 @@ BEGIN
   CROSS JOIN public.helixis_platform_governance_quorum_policy p
   WHERE p.policy_id=TRUE AND o.active_operator_count < p.minimum_active_operators
   ON CONFLICT (dedupe_key) DO NOTHING;
+  GET DIAGNOSTICS inserted_count = ROW_COUNT; emitted_count := emitted_count + inserted_count;
   RETURN emitted_count;
 END;
 $$;
