@@ -1406,3 +1406,12 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 **Next**
 1. Verify the fresh CI run and inspect any further PostgreSQL failures before marking P64 validated.
 2. Keep PR #68 open and unmerged unless the user explicitly authorizes merging.
+
+
+### 2026-12-30 — P64 follow-up: corrected SQL delimiter and CI diagnosis
+
+- CI run [#52698148571](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52698148571): lint/typecheck/build passed; PostgreSQL integration failed applying migration 0015 at the submission-trigger function. The committed migration still contained the single-dollar delimiter, so the earlier delimiter-fix commit did not change the actual SQL file. This was verified directly against the branch file and PostgreSQL statement log.
+- Corrected the exact function delimiter lines in `db/migrations/0015_platform_operator_workflow_controls.sql` to `AS $$` and `$$;`.
+- Corrective commit: `10ca2f6e85d18714bc97055e8dc18dc409e75956`.
+- The PostgreSQL test did not proceed past migration setup, so no P64 behavior assertions are validated by this run. Other PostgreSQL errors in service logs are from intentionally failing assertions in unrelated integration suites and are not the root failure.
+- Fresh CI is required. P64 remains unvalidated; PR #68 remains open and unmerged. No runtime grants, operator allowlist changes, clinical endpoint, patient data, or deployment is enabled.
