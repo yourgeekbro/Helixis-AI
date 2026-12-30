@@ -9,6 +9,13 @@ function fakeDb(){
    const id=p[0]+":"+p[1];if(state.keys.has(id))return {rows:[]};
    state.keys.set(id,{issuer:p[0],key_id:p[1],public_key_pem:p[2],runner_ids:p[3],audiences:p[4],valid_from:p[5],valid_until:p[6],key_fingerprint:p[7]});return {rows:[{issuer:p[0]}]};
   }
+  if(sql.includes("SELECT pg_advisory_xact_lock"))return {rows:[]};
+  if(sql.includes("SELECT k.issuer,k.key_id")){
+   const k=state.keys.get(p[0]+":"+p[1]);
+   if(!k)return {rows:[]};
+   const is_revoked=state.events.some(e=>e.issuer===p[0]&&e.key_id===p[1]&&e.event_type==="REVOKED");
+   return {rows:[{...k,is_revoked}]};
+  }
   if(sql.includes("SELECT key_fingerprint"))return {rows:state.keys.has(p[0]+":"+p[1])?[{key_fingerprint:state.keys.get(p[0]+":"+p[1]).key_fingerprint}]:[]};
   if(sql.includes("INSERT INTO helixis_sandbox_runner_key_events")){
    const e={event_id:p[0],issuer:p[1],key_id:p[2],event_type:sql.includes("'REVOKED'")?"REVOKED":"REGISTERED",actor_ref:p[3],reason:p[4],idempotency_key:p[5],request_fingerprint:p[6],occurred_at:p[7]};
@@ -50,4 +57,48 @@ test("nonce consumption is idempotent only as replay and does not overwrite firs
  await repo.registerKey({key,actorRef:"operator",reason:"test",idempotencyKey:"reg",eventId:"reg-1",occurredAt:"2026-12-30T08:00:00.000Z"});
  const n={issuer:"issuer",keyId:"key1",nonce:"abcdefghijklmnopqrstuv",expiresAt:"2026-12-30T08:10:00.000Z",executionId:"exec-1"};
  assert.equal(await repo.consume(n),"CONSUMED");assert.equal(await repo.consume({...n,executionId:"exec-2"}),"REPLAY");
+});
+
+
+const {sign}=require("node:crypto");
+const {sandboxEvidenceDigest}=require("../.test-dist/lib/domain/integration/sandbox-runner-attestation.js");
+function signedAttestation(key,evidence,overrides={}){
+ const payload={schemaVersion:"1.0",issuer:key.issuer,runnerId:key.runnerIds[0],keyId:key.keyId,
+  audience:key.audiences[0],executionId:evidence.executionId,artifactDigest:evidence.artifactDigest,
+  evidenceDigest:sandboxEvidenceDigest(evidence),isolationProfile:evidence.isolationProfile,
+  dataClassification:evidence.dataClassification,nonce:"abcdefghijklmnopqrstuv",
+  issuedAt:"2026-12-30T08:01:00.000Z",expiresAt:"2026-12-30T08:04:00.000Z",...overrides};
+ const canonical=JSON.stringify(Object.fromEntries(Object.keys(payload).sort().map(k=>[k,payload[k]])));
+ return {payload,signature:sign(null,Buffer.from(canonical),key.privateKey).toString("base64url")};
+}
+test("transactional verifier reads authoritative key and consumes nonce under one trust lock",async()=>{
+ const db=fakeDb(),repo=new PostgresSandboxRunnerTrustRepository(db),pair=generateKeyPairSync("ed25519");
+ const key={issuer:"issuer",keyId:"key-atomic",runnerIds:["runner-a"],
+  publicKeyPem:pair.publicKey.export({type:"spki",format:"pem"}).toString(),privateKey:pair.privateKey,
+  audiences:["sandbox"],validFrom:"2026-01-01T00:00:00.000Z",validUntil:"2027-01-01T00:00:00.000Z",status:"ACTIVE"};
+ await repo.registerKey({key,actorRef:"operator",reason:"test",idempotencyKey:"reg",eventId:"reg-1",occurredAt:"2026-12-30T08:00:00.000Z"});
+ const evidence={executionId:"exec-atomic",artifactDigest:"sha256:"+"a".repeat(64),
+  isolationProfile:"EPHEMERAL_NO_PROD_NETWORK",dataClassification:"SYNTHETIC_ONLY"};
+ const att=signedAttestation(key,evidence);
+ const expected={audience:"sandbox",executionId:evidence.executionId,artifactDigest:evidence.artifactDigest,
+  evidence,now:"2026-12-30T08:02:00.000Z",maxAttestationTtlMs:300000,maxClockSkewMs:30000};
+ const [first,second]=await Promise.all([repo.verifyAttestation(att,expected),repo.verifyAttestation(att,expected)]);
+ assert.equal([first,second].filter(x=>x.valid).length,1);
+ assert.equal([first,second].filter(x=>!x.valid&&x.reason==="ATTESTATION_REPLAY").length,1);
+});
+test("transactional verifier observes terminal revocation before nonce consumption",async()=>{
+ const db=fakeDb(),repo=new PostgresSandboxRunnerTrustRepository(db),pair=generateKeyPairSync("ed25519");
+ const key={issuer:"issuer",keyId:"key-revoked",runnerIds:["runner-a"],
+  publicKeyPem:pair.publicKey.export({type:"spki",format:"pem"}).toString(),privateKey:pair.privateKey,
+  audiences:["sandbox"],validFrom:"2026-01-01T00:00:00.000Z",validUntil:"2027-01-01T00:00:00.000Z",status:"ACTIVE"};
+ await repo.registerKey({key,actorRef:"operator",reason:"test",idempotencyKey:"reg",eventId:"reg-1",occurredAt:"2026-12-30T08:00:00.000Z"});
+ const rev={issuer:key.issuer,keyId:key.keyId,actorRef:"operator",reason:"compromised",idempotencyKey:"rev",eventId:"rev-1",occurredAt:"2026-12-30T08:01:00.000Z"};
+ await repo.revokeKey(rev);
+ const evidence={executionId:"exec-revoked",artifactDigest:"sha256:"+"a".repeat(64),
+  isolationProfile:"EPHEMERAL_NO_PROD_NETWORK",dataClassification:"SYNTHETIC_ONLY"};
+ const expected={audience:"sandbox",executionId:evidence.executionId,artifactDigest:evidence.artifactDigest,
+  evidence,now:"2026-12-30T08:02:00.000Z",maxAttestationTtlMs:300000,maxClockSkewMs:30000};
+ const result=await repo.verifyAttestation(signedAttestation(key,evidence),expected);
+ assert.deepEqual(result,{valid:false,reason:"TRUST_KEY_REVOKED"});
+ assert.equal(db.state.nonces.size,0);
 });
