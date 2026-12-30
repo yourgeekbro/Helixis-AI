@@ -1056,7 +1056,8 @@ test("PostgreSQL tenant authorization enforces RLS, granular roles, facility sco
     if (appPool) await appPool.end();
     await admin.query("DROP TABLE IF EXISTS " + tables + " CASCADE");
     await admin.query("DROP FUNCTION IF EXISTS public.helixis_expire_pending_platform_operator_recovery_requests()");
-    await admin.query("DROP FUNCTION IF EXISTS public.helixis_refresh_platform_governance_alerts(interval)");\n    await admin.query("DROP FUNCTION IF EXISTS public.helixis_acknowledge_platform_governance_alert(uuid,text,text,text)");
+    await admin.query("DROP FUNCTION IF EXISTS public.helixis_refresh_platform_governance_alerts(interval)");
+    await admin.query("DROP FUNCTION IF EXISTS public.helixis_acknowledge_platform_governance_alert(uuid,text,text,text)");
     await admin.query("DROP FUNCTION IF EXISTS public.helixis_apply_institutionally_approved_operator_recovery(uuid,text)");
     const governanceExecutorExists = await admin.query("SELECT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'helixis_platform_governance_executor') AS present");
     if (governanceExecutorExists.rows[0].present) await admin.query("DROP OWNED BY helixis_platform_governance_executor");
