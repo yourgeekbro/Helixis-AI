@@ -247,7 +247,7 @@ export class PostgresOrganizationAccessRepository implements
       );
       if (!invitation.roleIds.length || roles.rows.length !== invitation.roleIds.length ||
           roles.rows.some((role) => role.status !== "ACTIVE" || role.system_role === "ORGANIZATION_OWNER" || !validateRolePermissions(role.permissions) ||
-            !canDelegatePermissions(actorPermissions, role.permissions))) {
+            (!role.system_managed && !canDelegatePermissions(actorPermissions, role.permissions)))) {
         return "ROLE_ASSIGNMENT_DENIED";
       }
       if (invitation.facilityIds.length) {
