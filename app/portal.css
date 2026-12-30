@@ -130,3 +130,17 @@
 .org-scope-editor small{font-size:9px;color:#81939a;line-height:1.5}
 .org-scope-editor .org-primary-button{padding:9px 12px}
 @media(max-width:760px){.org-facility-create-form{grid-template-columns:1fr}.org-facility-row{grid-template-columns:minmax(0,1fr) auto}.org-facility-row button,.org-facility-row .org-protected-note{grid-column:1/-1;justify-self:start}.org-scope-editor{margin:0 14px 14px}}
+
+.platform-review-shell{max-width:1120px;margin:0 auto;padding:48px 28px 72px;color:var(--ink,#18222d)}
+.platform-review-header{display:flex;align-items:flex-end;justify-content:space-between;gap:24px;margin-bottom:28px}
+.platform-review-header h1{font-size:clamp(30px,4vw,42px);letter-spacing:-.04em;margin:8px 0}
+.platform-review-header p{max-width:700px;color:var(--muted,#66717d);line-height:1.6}
+.platform-review-list{display:grid;gap:16px}
+.platform-review-card{padding:24px}
+.platform-review-card h2{margin:6px 0;font-size:22px}
+.platform-review-card dl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:18px 0}
+.platform-review-card dl div{min-width:0;padding:12px;background:var(--surface-muted,#f5f7f9);border-radius:10px}
+.platform-review-card dt{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted,#66717d)}
+.platform-review-card dd{margin:6px 0 0;overflow-wrap:anywhere;font-size:13px}
+.platform-review-card textarea{width:100%;resize:vertical;border:1px solid var(--line,#d8dee5);border-radius:9px;padding:12px;font:inherit}
+@media(max-width:700px){.platform-review-shell{padding:28px 16px 48px}.platform-review-header{align-items:flex-start;flex-direction:column}.platform-review-card dl{grid-template-columns:1fr}}
