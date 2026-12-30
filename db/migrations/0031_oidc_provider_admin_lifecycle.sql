@@ -150,11 +150,11 @@ BEGIN
       event_type := 'ENABLE_REQUESTED';
     ELSIF OLD.status = 'PENDING_APPROVAL' AND NEW.status = 'ENABLED' THEN
       event_type := 'ENABLED';
-      SELECT actor_issuer,actor_subject INTO requester
-      FROM helixis_oidc_provider_registration_events
-      WHERE tenant_id = OLD.tenant_id AND provider_id = OLD.provider_id
-        AND provider_version = OLD.version AND event_type = 'ENABLE_REQUESTED'
-      ORDER BY occurred_at DESC,event_id DESC LIMIT 1;
+      SELECT e.actor_issuer,e.actor_subject INTO requester
+      FROM helixis_oidc_provider_registration_events AS e
+      WHERE e.tenant_id = OLD.tenant_id AND e.provider_id = OLD.provider_id
+        AND e.provider_version = OLD.version AND e.event_type = 'ENABLE_REQUESTED'
+      ORDER BY e.occurred_at DESC,e.event_id DESC LIMIT 1;
       IF NOT FOUND THEN
         RAISE EXCEPTION 'OIDC provider enable request is missing or stale';
       END IF;
