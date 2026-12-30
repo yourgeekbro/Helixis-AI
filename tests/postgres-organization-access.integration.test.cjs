@@ -18,7 +18,7 @@ test("PostgreSQL tenant authorization enforces RLS, granular roles, facility sco
   const password = randomBytes(24).toString("hex");
   let appPool;
   const tables = [
-    "helixis_platform_operator_recovery_provisioning_events", "helixis_platform_operator_recovery_events", "helixis_platform_operator_recovery_approvals", "helixis_platform_operator_recovery_requests", "helixis_platform_operator_recovery_custodians", "helixis_platform_operator_recertification_events", "helixis_platform_operator_recertifications", "helixis_platform_operator_recertification_cycles", "helixis_platform_operator_provisioning_events", "helixis_platform_operator_change_events", "helixis_platform_operator_change_approvals", "helixis_platform_operator_change_requests", "helixis_platform_organization_evidence_events", "helixis_platform_organization_evidence", "helixis_platform_organization_review_events", "helixis_platform_organization_review_queue", "helixis_platform_operators", "helixis_organization_ownership_transfers", "helixis_organization_access_events", "helixis_invitation_facilities", "helixis_invitation_roles",
+    "helixis_platform_governance_alert_outbox", "helixis_platform_governance_quorum_policy", "helixis_platform_operator_recovery_provisioning_events", "helixis_platform_operator_recovery_events", "helixis_platform_operator_recovery_approvals", "helixis_platform_operator_recovery_requests", "helixis_platform_operator_recovery_custodians", "helixis_platform_operator_recertification_events", "helixis_platform_operator_recertifications", "helixis_platform_operator_recertification_cycles", "helixis_platform_operator_provisioning_events", "helixis_platform_operator_change_events", "helixis_platform_operator_change_approvals", "helixis_platform_operator_change_requests", "helixis_platform_organization_evidence_events", "helixis_platform_organization_evidence", "helixis_platform_organization_review_events", "helixis_platform_organization_review_queue", "helixis_platform_operators", "helixis_organization_ownership_transfers", "helixis_organization_access_events", "helixis_invitation_facilities", "helixis_invitation_roles",
     "helixis_organization_invitations", "helixis_membership_facilities",
     "helixis_membership_roles", "helixis_organization_memberships",
     "helixis_organization_roles", "helixis_organization_facilities", "helixis_organizations",
@@ -54,6 +54,7 @@ test("PostgreSQL tenant authorization enforces RLS, granular roles, facility sco
     await admin.query(fs.readFileSync("db/migrations/0015_platform_operator_workflow_controls.sql", "utf8"));
     await admin.query(fs.readFileSync("db/migrations/0016_platform_operator_dba_provisioning.sql", "utf8"));
     await admin.query(fs.readFileSync("db/migrations/0017_platform_operator_recertification_recovery.sql", "utf8"));
+    await admin.query(fs.readFileSync("db/migrations/0018_platform_governance_monitoring_alerts.sql", "utf8"));
     await admin.query("CREATE ROLE " + role + " LOGIN PASSWORD '" + password +
       "' NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS");
     await admin.query("GRANT USAGE ON SCHEMA public TO " + role);
@@ -405,6 +406,72 @@ test("PostgreSQL tenant authorization enforces RLS, granular roles, facility sco
       "UPDATE helixis_platform_operator_recovery_provisioning_events SET change_reference='tampered' WHERE recovery_request_id=$1",
       [recoveryRequestId],
     ), /immutable/i);
+
+    // P67: health view, controlled pending-request expiry and deduplicated alerts.
+    await admin.query(
+      "INSERT INTO helixis_platform_governance_quorum_policy(policy_id,minimum_active_operators,updated_by_issuer,updated_by_subject) VALUES (true,1,$1,$2)",
+      [owner.issuer, owner.subject],
+    );
+    const governanceHealth = await admin.query(
+      "SELECT active_operator_count,minimum_active_operators,quorum_status,overdue_recertification_count FROM helixis_platform_governance_health",
+    );
+    assert.equal(governanceHealth.rows[0].minimum_active_operators,1);
+    assert.equal(governanceHealth.rows[0].quorum_status,"AT_OR_ABOVE");
+    assert.ok(governanceHealth.rows[0].overdue_recertification_count >= 1);
+    const expiringRequestId = "00000000-0000-4000-8000-000000000025";
+    const expiredRequestId = "00000000-0000-4000-8000-000000000026";
+    await admin.query(
+      "INSERT INTO helixis_platform_operator_recovery_requests(recovery_request_id,action,target_issuer,target_subject,requested_by_issuer,requested_by_subject,rationale,institutional_evidence_reference,institutional_evidence_sha256,created_at,expires_at) VALUES ($1,'ENROLL',$2,'expiring-target',$2,'governance-requester','Synthetic expiring request','vault://p67/expiring',$3,clock_timestamp()-INTERVAL '1 minute',clock_timestamp()+INTERVAL '30 minutes'),($4,'ENROLL',$2,'expired-target',$2,'governance-requester','Synthetic expired request','vault://p67/expired',$3,clock_timestamp()-INTERVAL '2 hours',clock_timestamp()-INTERVAL '1 minute')",
+      [expiringRequestId, owner.issuer, "d".repeat(64), expiredRequestId],
+    );
+    const expiryCount = await admin.query("SELECT public.helixis_expire_pending_platform_operator_recovery_requests() AS expired_count");
+    assert.equal(expiryCount.rows[0].expired_count,1);
+    const expiredState = await admin.query(
+      "SELECT status,resolved_at FROM helixis_platform_operator_recovery_requests WHERE recovery_request_id=$1",[expiredRequestId],
+    );
+    assert.equal(expiredState.rows[0].status,"EXPIRED");
+    assert.ok(expiredState.rows[0].resolved_at);
+    const expiryEvent = await admin.query(
+      "SELECT event_type,actor_issuer FROM helixis_platform_operator_recovery_events WHERE recovery_request_id=$1 ORDER BY occurred_at DESC LIMIT 1",[expiredRequestId],
+    );
+    assert.equal(expiryEvent.rows[0].event_type,"EXPIRED");
+    assert.equal(expiryEvent.rows[0].actor_issuer,"database-session");
+    await assert.rejects(
+      () => admin.query("UPDATE helixis_platform_operator_recovery_events SET rationale='tampered' WHERE recovery_request_id=$1",[expiredRequestId]),
+      /immutable/i,
+    );
+    const alertRefresh = await admin.query("SELECT public.helixis_refresh_platform_governance_alerts(INTERVAL '1 hour') AS emitted_count");
+    assert.ok(alertRefresh.rows[0].emitted_count >= 3);
+    const firstAlertCount = await admin.query("SELECT count(*)::int AS count FROM helixis_platform_governance_alert_outbox");
+    await admin.query("SELECT public.helixis_refresh_platform_governance_alerts(INTERVAL '1 hour')");
+    const secondAlertCount = await admin.query("SELECT count(*)::int AS count FROM helixis_platform_governance_alert_outbox");
+    assert.equal(secondAlertCount.rows[0].count,firstAlertCount.rows[0].count,"alert refresh must be idempotent");
+    const outboxTypes = await admin.query("SELECT DISTINCT alert_type FROM helixis_platform_governance_alert_outbox");
+    assert.ok(outboxTypes.rows.some((row)=>row.alert_type==="RECERTIFICATION_OVERDUE"));
+    assert.ok(outboxTypes.rows.some((row)=>row.alert_type==="RECOVERY_REQUEST_EXPIRING"));
+    assert.ok(outboxTypes.rows.some((row)=>row.alert_type==="RECOVERY_REQUEST_EXPIRED"));
+    await assert.rejects(
+      () => admin.query("UPDATE helixis_platform_governance_alert_outbox SET summary='tampered'"),
+      /immutable/i,
+    );
+    await admin.query("UPDATE helixis_platform_operators SET status='SUSPENDED' WHERE status='ACTIVE'");
+    await admin.query("UPDATE helixis_platform_governance_quorum_policy SET minimum_active_operators=2,updated_at=clock_timestamp() WHERE policy_id=TRUE");
+    const belowQuorum = await admin.query("SELECT active_operator_count,minimum_active_operators,quorum_status FROM helixis_platform_governance_health");
+    assert.equal(belowQuorum.rows[0].active_operator_count,0);
+    assert.equal(belowQuorum.rows[0].quorum_status,"BELOW_THRESHOLD");
+    await admin.query("SELECT public.helixis_refresh_platform_governance_alerts(INTERVAL '1 hour')");
+    const quorumAlert = await admin.query(
+      "SELECT count(*)::int AS count FROM helixis_platform_governance_alert_outbox WHERE alert_type='OPERATOR_QUORUM_BELOW_POLICY'",
+    );
+    assert.equal(quorumAlert.rows[0].count,1);
+    const runtimeGovernancePrivileges = await appPool.query(
+      "SELECT has_function_privilege(current_user,'public.helixis_expire_pending_platform_operator_recovery_requests()','EXECUTE') AS can_expire,"+
+      "has_function_privilege(current_user,'public.helixis_refresh_platform_governance_alerts(interval)','EXECUTE') AS can_refresh,"+
+      "has_table_privilege(current_user,'public.helixis_platform_governance_alert_outbox','SELECT') AS can_read_alerts",
+    );
+    assert.equal(runtimeGovernancePrivileges.rows[0].can_expire,false);
+    assert.equal(runtimeGovernancePrivileges.rows[0].can_refresh,false);
+    assert.equal(runtimeGovernancePrivileges.rows[0].can_read_alerts,false);
 
     const pending = await repository.findMembership({
       issuer: owner.issuer, subject: owner.subject, tenantId: "tenant-one",
