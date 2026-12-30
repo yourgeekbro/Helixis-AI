@@ -137,7 +137,9 @@ async function getConnectionTarget(client) {
   const result = await client.query(
     "SELECT current_database() AS database_name, current_user AS executing_role, " +
     "inet_server_addr()::text AS server_address, inet_server_port() AS server_port, " +
-    "pg_is_in_recovery() AS is_standby",
+    "pg_is_in_recovery() AS is_standby, " +
+    "(SELECT rolsuper FROM pg_roles WHERE rolname=current_user) AS is_superuser, " +
+    "(SELECT rolcreaterole FROM pg_roles WHERE rolname=current_user) AS can_create_roles",
   );
   const row = result.rows[0];
   const host = row.server_address ?? "local-socket";
@@ -146,9 +148,11 @@ async function getConnectionTarget(client) {
     databaseName: row.database_name,
     executingRole: row.executing_role,
     isStandby: row.is_standby,
+    isSuperuser: row.is_superuser,
+    canCreateRoles: row.can_create_roles,
     serverAddress: host,
     serverPort: port,
-    confirmation: row.database_name + "@" + host + ":" + port,
+    confirmation: row.database_name + "@" + host + ":" + port + "#role=" + row.executing_role,
   };
 }
 
@@ -243,6 +247,10 @@ function assertApplyConfirmation(target, confirmationTarget, confirmationApply) 
   }
   if (target.isStandby) {
     fail("MIGRATION_TARGET_IS_STANDBY", "Refusing to apply migrations to a PostgreSQL standby.");
+  }
+  if (!target.isSuperuser && !target.canCreateRoles) {
+    fail("MIGRATION_ROLE_NOT_PRIVILEGED",
+      "Migration apply requires a separately approved superuser or CREATEROLE migration identity.");
   }
 }
 
