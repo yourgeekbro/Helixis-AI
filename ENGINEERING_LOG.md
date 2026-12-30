@@ -1464,3 +1464,14 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - P67 CI follow-up: migration `0018` now drops its named recovery-event decision constraint if it already exists before recreating it. PostgreSQL CI exposed a duplicate-constraint failure when the migration ran against a database where that named constraint was already present. Revalidation required.
 
 - P67 CI follow-up: PostgreSQL integration exposed a missing `SELECT` privilege on the alert outbox conflict-target column. The SECURITY DEFINER alert refresh function inserts with `ON CONFLICT (dedupe_key) DO NOTHING`; the governance executor now receives column-scoped `SELECT (dedupe_key)` in addition to INSERT. This is limited to deduplication and does not grant alert browsing. Revalidation required.
+
+
+## P68 — Audited Platform Governance Alert Acknowledgement — 2026-12-30
+
+- Added migration `0019_platform_governance_alert_acknowledgement.sql`.
+- Added a narrowly scoped SECURITY DEFINER acknowledgement function. It locks the alert row, requires a currently ACTIVE platform operator, accepts only PENDING or DELIVERY_FAILED alerts, and records a non-empty rationale.
+- Added issuer/subject attribution and rationale fields to acknowledged alerts, plus a separate append-only acknowledgement event ledger.
+- Hardened alert lifecycle mutation so acknowledged records cannot subsequently be changed. Duplicate acknowledgement/replay is rejected.
+- Extended PostgreSQL integration coverage for successful acknowledgement, actor attribution, rationale, replay denial, immutable alert/event history and application-runtime privilege denial.
+- No application runtime grants, alert dispatcher, notification provider, scheduler, delivery worker or production deployment is introduced. Acknowledgement does not imply delivery or remediation.
+- All fixtures are synthetic. No live clinical endpoint, patient data, EHR/HIS integration, chart writes or autonomous clinical decisions are enabled.

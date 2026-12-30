@@ -18,7 +18,7 @@ test("PostgreSQL tenant authorization enforces RLS, granular roles, facility sco
   const password = randomBytes(24).toString("hex");
   let appPool;
   const tables = [
-    "helixis_platform_governance_alert_outbox", "helixis_platform_governance_quorum_policy", "helixis_platform_operator_recovery_provisioning_events", "helixis_platform_operator_recovery_events", "helixis_platform_operator_recovery_approvals", "helixis_platform_operator_recovery_requests", "helixis_platform_operator_recovery_custodians", "helixis_platform_operator_recertification_events", "helixis_platform_operator_recertifications", "helixis_platform_operator_recertification_cycles", "helixis_platform_operator_provisioning_events", "helixis_platform_operator_change_events", "helixis_platform_operator_change_approvals", "helixis_platform_operator_change_requests", "helixis_platform_organization_evidence_events", "helixis_platform_organization_evidence", "helixis_platform_organization_review_events", "helixis_platform_organization_review_queue", "helixis_platform_operators", "helixis_organization_ownership_transfers", "helixis_organization_access_events", "helixis_invitation_facilities", "helixis_invitation_roles",
+    "helixis_platform_governance_alert_events", "helixis_platform_governance_alert_outbox", "helixis_platform_governance_quorum_policy", "helixis_platform_operator_recovery_provisioning_events", "helixis_platform_operator_recovery_events", "helixis_platform_operator_recovery_approvals", "helixis_platform_operator_recovery_requests", "helixis_platform_operator_recovery_custodians", "helixis_platform_operator_recertification_events", "helixis_platform_operator_recertifications", "helixis_platform_operator_recertification_cycles", "helixis_platform_operator_provisioning_events", "helixis_platform_operator_change_events", "helixis_platform_operator_change_approvals", "helixis_platform_operator_change_requests", "helixis_platform_organization_evidence_events", "helixis_platform_organization_evidence", "helixis_platform_organization_review_events", "helixis_platform_organization_review_queue", "helixis_platform_operators", "helixis_organization_ownership_transfers", "helixis_organization_access_events", "helixis_invitation_facilities", "helixis_invitation_roles",
     "helixis_organization_invitations", "helixis_membership_facilities",
     "helixis_membership_roles", "helixis_organization_memberships",
     "helixis_organization_roles", "helixis_organization_facilities", "helixis_organizations",
@@ -353,6 +353,47 @@ test("PostgreSQL tenant authorization enforces RLS, granular roles, facility sco
       [owner.issuer, recoveryCustodianA, recoveryCustodianB],
     );
     const recoveryRequestId = "00000000-0000-4000-8000-000000000024";
+
+    const alertToAcknowledge = await admin.query(
+      "SELECT alert_id FROM helixis_platform_governance_alert_outbox WHERE status='PENDING' ORDER BY created_at LIMIT 1",
+    );
+    assert.ok(alertToAcknowledge.rows[0]);
+    const acknowledgement = await admin.query(
+      "SELECT public.helixis_acknowledge_platform_governance_alert($1,$2,$3,$4) AS acknowledged",
+      [alertToAcknowledge.rows[0].alert_id,"https://identity.example.test","independent-reviewer","Reviewed synthetic governance alert; follow-up recorded in the institutional incident process."],
+    );
+    assert.equal(acknowledgement.rows[0].acknowledged,alertToAcknowledge.rows[0].alert_id);
+    const acknowledgedAlert = await admin.query(
+      "SELECT status,acknowledged_by,acknowledged_by_issuer,acknowledged_by_subject,acknowledgement_rationale FROM helixis_platform_governance_alert_outbox WHERE alert_id=$1",
+      [alertToAcknowledge.rows[0].alert_id],
+    );
+    assert.equal(acknowledgedAlert.rows[0].status,"ACKNOWLEDGED");
+    assert.equal(acknowledgedAlert.rows[0].acknowledged_by_issuer,"https://identity.example.test");
+    assert.equal(acknowledgedAlert.rows[0].acknowledged_by_subject,"independent-reviewer");
+    assert.match(acknowledgedAlert.rows[0].acknowledged_by,/independent-reviewer/);
+    assert.match(acknowledgedAlert.rows[0].acknowledgement_rationale,/institutional incident process/);
+    const alertAudit = await admin.query(
+      "SELECT event_type,actor_issuer,actor_subject,rationale FROM helixis_platform_governance_alert_events WHERE alert_id=$1",
+      [alertToAcknowledge.rows[0].alert_id],
+    );
+    assert.equal(alertAudit.rows.length,1);
+    assert.equal(alertAudit.rows[0].event_type,"ACKNOWLEDGED");
+    assert.equal(alertAudit.rows[0].actor_subject,"independent-reviewer");
+    await assert.rejects(
+      () => admin.query("SELECT public.helixis_acknowledge_platform_governance_alert($1,$2,$3,$4)",
+        [alertToAcknowledge.rows[0].alert_id,"https://identity.example.test","independent-reviewer","Replay attempt"]),
+      /not pending or delivery-failed/i,
+    );
+    await assert.rejects(
+      () => admin.query("UPDATE helixis_platform_governance_alert_outbox SET acknowledgement_rationale='tampered' WHERE alert_id=$1",
+        [alertToAcknowledge.rows[0].alert_id]),
+      /immutable/i,
+    );
+    await assert.rejects(
+      () => admin.query("UPDATE helixis_platform_governance_alert_events SET rationale='tampered' WHERE alert_id=$1",
+        [alertToAcknowledge.rows[0].alert_id]),
+      /immutable/i,
+    );
     await admin.query("UPDATE helixis_platform_operators SET status='SUSPENDED' WHERE status='ACTIVE'");
     const noActiveOperators = await admin.query("SELECT count(*)::int AS count FROM helixis_platform_operators WHERE status='ACTIVE'");
     assert.equal(noActiveOperators.rows[0].count,0);
@@ -467,11 +508,11 @@ test("PostgreSQL tenant authorization enforces RLS, granular roles, facility sco
     const runtimeGovernancePrivileges = await appPool.query(
       "SELECT has_function_privilege(current_user,'public.helixis_expire_pending_platform_operator_recovery_requests()','EXECUTE') AS can_expire,"+
       "has_function_privilege(current_user,'public.helixis_refresh_platform_governance_alerts(interval)','EXECUTE') AS can_refresh,"+
-      "has_table_privilege(current_user,'public.helixis_platform_governance_alert_outbox','SELECT') AS can_read_alerts",
+      "has_table_privilege(current_user,'public.helixis_platform_governance_alert_outbox','SELECT') AS can_read_alerts,\n      has_function_privilege(current_user,'public.helixis_acknowledge_platform_governance_alert(uuid,text,text,text)','EXECUTE') AS can_acknowledge",
     );
     assert.equal(runtimeGovernancePrivileges.rows[0].can_expire,false);
     assert.equal(runtimeGovernancePrivileges.rows[0].can_refresh,false);
-    assert.equal(runtimeGovernancePrivileges.rows[0].can_read_alerts,false);
+    assert.equal(runtimeGovernancePrivileges.rows[0].can_read_alerts,false);\n    assert.equal(runtimeGovernancePrivileges.rows[0].can_acknowledge,false);
 
     const pending = await repository.findMembership({
       issuer: owner.issuer, subject: owner.subject, tenantId: "tenant-one",
@@ -1013,7 +1054,7 @@ test("PostgreSQL tenant authorization enforces RLS, granular roles, facility sco
     if (appPool) await appPool.end();
     await admin.query("DROP TABLE IF EXISTS " + tables + " CASCADE");
     await admin.query("DROP FUNCTION IF EXISTS public.helixis_expire_pending_platform_operator_recovery_requests()");
-    await admin.query("DROP FUNCTION IF EXISTS public.helixis_refresh_platform_governance_alerts(interval)");
+    await admin.query("DROP FUNCTION IF EXISTS public.helixis_refresh_platform_governance_alerts(interval)");\n    await admin.query("DROP FUNCTION IF EXISTS public.helixis_acknowledge_platform_governance_alert(uuid,text,text,text)");
     await admin.query("DROP FUNCTION IF EXISTS public.helixis_apply_institutionally_approved_operator_recovery(uuid,text)");
     const governanceExecutorExists = await admin.query("SELECT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'helixis_platform_governance_executor') AS present");
     if (governanceExecutorExists.rows[0].present) await admin.query("DROP OWNED BY helixis_platform_governance_executor");
