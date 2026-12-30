@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { AppShell } from "@/components/app-shell";
 import { WorkspaceProvider } from "@/components/workspace-provider";
 import "./globals.css";
-import "./workspace.css";
+import "./portal.css";
 
 export const metadata: Metadata = {
   title: { default: "Helixis AI — Clinical Intelligence", template: "%s · Helixis AI" },
