@@ -9,10 +9,10 @@ export async function PATCH(request:NextRequest,{params}:{params:Promise<{tenant
  if(!(request.headers.get("content-type")??"").toLowerCase().startsWith("application/json"))return jsonApiError("JSON_REQUIRED",415);
  let body:unknown;try{body=await request.json();}catch{return jsonApiError("REQUEST_INVALID",400);}
  if(!body||typeof body!=="object"||Array.isArray(body))return jsonApiError("REQUEST_INVALID",400);
- const value=body as Record<string,unknown>;if(!validateCustomRoleInput({name:value.name,permissions:value.permissions}))return jsonApiError("ROLE_INPUT_INVALID",400);
+ const value=body as Record<string,unknown>;const roleInput={name:value.name,permissions:value.permissions};if(!validateCustomRoleInput(roleInput))return jsonApiError("ROLE_INPUT_INVALID",400);
  try{const result=await resolved.context.repository.updateCustomRole({tenantId,roleId,
   actorMembershipId:resolved.context.access.membership.membershipId,actorIssuer:resolved.context.principal.issuer,
-  actorSubject:resolved.context.principal.subject,name:value.name,permissions:value.permissions as Permission[]});
+  actorSubject:resolved.context.principal.subject,name:roleInput.name,permissions:roleInput.permissions});
  const statuses:Record<string,number>={UPDATED:200,NOT_FOUND:404,ORGANIZATION_INACTIVE:403,ACTOR_MEMBERSHIP_INACTIVE:403,
   PERMISSION_DENIED:403,DELEGATION_DENIED:403,ROLE_INPUT_INVALID:400,SYSTEM_ROLE_PROTECTED:409};
  return NextResponse.json(result==="UPDATED"?{status:result}:{error:result},{status:statuses[result]??500,
