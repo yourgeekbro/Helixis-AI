@@ -1750,5 +1750,5 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - P74 PR #78 remains open and unmerged; this P75 branch is intentionally stacked on the P74 branch so it cannot be merged independently of its prerequisite.
 
 **Validation**
-- Pending P75 PR CI. Acceptance requires both PostgreSQL repository integration and lint/typecheck/unit tests/production build to pass on the final P75 head.
+- CI run 52749399715 (attempt 3) passed PostgreSQL repository integration and lint/typecheck/unit tests/production build on P75 implementation head `58ebdfe0ae64e6049d9f6534ad300031d70c1b6`. This is implementation-head validation; the subsequent engineering-log-only head is rechecked separately.
 - PR #79 targets main to match the workflow's pull-request branch allowlist; the P75 head retains P74 ancestry, and PR #78 must merge first.
