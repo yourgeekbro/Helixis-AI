@@ -1509,3 +1509,30 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - CI run 52732492659 passed six of seven PostgreSQL integration tests. The remaining failure was a legacy P67 assertion requiring at least three newly inserted alerts in one refresh.
 - The outbox uses stable dedupe keys and the refresh function returns only rows newly inserted during that invocation. The test independently verifies that RECERTIFICATION_OVERDUE, RECOVERY_REQUEST_EXPIRING and RECOVERY_REQUEST_EXPIRED records exist, so the hard-coded emitted-count threshold was redundant and brittle.
 - Relaxed the count assertion to require at least one new alert while retaining the per-type assertions and second-refresh idempotency check. P68 remains unverified pending a complete passing CI run.
+
+
+## P69 — append-only governance-alert follow-up evidence — 2026-12-30
+
+**Goal**
+- Preserve accountable operational follow-up after an alert has been acknowledged, without treating acknowledgement as remediation.
+
+**Changes**
+- Added migration `0020_platform_governance_alert_followup_evidence.sql` and table `helixis_platform_governance_alert_followups`.
+- Added four explicit follow-up types: `INVESTIGATION_STARTED`, `REMEDIATION_REPORTED`, `FALSE_POSITIVE_REPORTED` and `ESCALATED`.
+- Follow-up records require an active platform operator, a rationale and an already-acknowledged alert. Optional evidence reference and SHA-256 digest must be supplied as a pair.
+- Follow-up history rejects UPDATE and DELETE. A narrowly scoped SECURITY DEFINER function is owned by the existing NOLOGIN governance executor; PUBLIC and application runtime receive no execution or table privileges.
+- Added PostgreSQL integration coverage for event attribution, evidence metadata, immutable history, incomplete evidence and inactive actor rejection.
+- Updated `docs/platform-operator-governance-evidence.md`.
+
+**Safety and limitations**
+- `REMEDIATION_REPORTED` is explicitly an operator-reported disposition, not independent verification or proof that remediation occurred.
+- No evidence bytes, patient data, notification delivery, scheduler, production grant, clinical endpoint, EHR/HIS integration or chart-write capability is introduced.
+- Migration remains CI-only pending review and institutional DBA deployment.
+
+**Validation**
+- Pending fresh GitHub Actions run for PostgreSQL integration, lint, typecheck, unit tests and production build. Do not mark P69 complete until both required CI jobs pass.
+
+**Next**
+- P70 should extend governance alert lifecycle controls only after P69 passes CI; preserve the separation between reported follow-up and independently verified closure.
+
+- **P69 CI failure diagnosis and correction (2026-12-30):** The PostgreSQL integration test applied migrations only through 0019, so the P69 function/table were absent when the new assertions ran. Added migration 0020 to the integration setup and added the follow-up table to teardown ordering. This was a test harness omission, not a reason to weaken the SQL assertions. Fresh CI is required before P69 is complete.

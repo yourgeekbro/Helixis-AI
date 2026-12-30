@@ -95,3 +95,16 @@ Migration `0019_platform_governance_alert_acknowledgement.sql` adds a narrow ack
 - The existing PENDING / DELIVERY_FAILED / ACKNOWLEDGED lifecycle is retained. No notification provider, dispatcher, scheduler, delivery worker or production grant is configured.
 
 The migration and integration tests use synthetic platform identities and alert metadata only. Acknowledgement is not evidence of remediation, notification delivery or clinical safety. No clinical endpoint, patient data, EHR/HIS integration, chart writes or autonomous clinical decisions are introduced.
+
+
+## P69 — governance-alert follow-up evidence
+
+Migration `0020_platform_governance_alert_followup_evidence.sql` adds a separate append-only follow-up ledger for acknowledged governance alerts.
+
+- Active platform operators may record investigation started, remediation reported, false positive reported or escalation metadata.
+- Each record captures issuer/subject, rationale and optional opaque evidence reference plus SHA-256 digest. Reference and digest must be supplied together.
+- Follow-up is permitted only after the alert has been acknowledged. The alert row is locked while the follow-up is appended.
+- UPDATE and DELETE are rejected. The dedicated NOLOGIN governance executor owns the SECURITY DEFINER function; PUBLIC and application runtime receive no EXECUTE or table access.
+- A follow-up is an operator report, not independent verification, proof of remediation, proof of delivery or a clinical safety determination. Evidence bytes remain outside PostgreSQL in an institution-approved store.
+
+The PostgreSQL integration test covers successful recording, attribution, evidence metadata, immutable history, incomplete evidence rejection and inactive-operator rejection. CI validation is pending. The migration is not deployed and no scheduler, notification delivery, production grant, clinical endpoint or patient-data access is enabled.
