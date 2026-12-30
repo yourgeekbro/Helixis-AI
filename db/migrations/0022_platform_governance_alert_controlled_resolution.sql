@@ -91,9 +91,6 @@ BEGIN
   FROM public.helixis_platform_governance_alert_verifications
   WHERE verification_id=p_verification_id;
   IF NOT FOUND THEN RAISE EXCEPTION 'Governance remediation verification not found'; END IF;
-  v_verification.alert_id := v_followup.alert_id;
-  v_verification.reporter_issuer := v_followup.reporter_issuer;
-  v_verification.reporter_subject := v_followup.reporter_subject;
   IF v_verification.verification_result <> 'VERIFIED' THEN
     RAISE EXCEPTION 'Only a VERIFIED remediation assessment can resolve a governance alert';
   END IF;
@@ -105,8 +102,8 @@ BEGIN
   ) THEN
     RAISE EXCEPTION 'The latest remediation assessment must be VERIFIED before resolution';
   END IF;
-  IF p_resolver_issuer=v_verification.reporter_issuer
-     AND p_resolver_subject=v_verification.reporter_subject THEN
+  IF p_resolver_issuer=v_followup.reporter_issuer
+     AND p_resolver_subject=v_followup.reporter_subject THEN
     RAISE EXCEPTION 'The remediation reporter cannot resolve their own report';
   END IF;
   IF p_resolver_issuer=v_verification.verifier_issuer
@@ -116,7 +113,7 @@ BEGIN
 
   SELECT status INTO v_alert
   FROM public.helixis_platform_governance_alert_outbox
-  WHERE alert_id=v_verification.alert_id
+  WHERE alert_id=v_followup.alert_id
   FOR UPDATE;
   IF NOT FOUND OR v_alert.status <> 'ACKNOWLEDGED' THEN
     RAISE EXCEPTION 'Only an acknowledged governance alert can be resolved';
