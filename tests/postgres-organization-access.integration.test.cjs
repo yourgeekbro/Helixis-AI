@@ -18,7 +18,7 @@ test("PostgreSQL tenant authorization enforces RLS, granular roles, facility sco
   const password = randomBytes(24).toString("hex");
   let appPool;
   const tables = [
-    "helixis_organization_access_events", "helixis_invitation_facilities", "helixis_invitation_roles",
+    "helixis_platform_organization_review_events", "helixis_platform_operators", "helixis_organization_ownership_transfers", "helixis_organization_access_events", "helixis_invitation_facilities", "helixis_invitation_roles",
     "helixis_organization_invitations", "helixis_membership_facilities",
     "helixis_membership_roles", "helixis_organization_memberships",
     "helixis_organization_roles", "helixis_organization_facilities", "helixis_organizations",
@@ -49,6 +49,7 @@ test("PostgreSQL tenant authorization enforces RLS, granular roles, facility sco
     await admin.query(fs.readFileSync("db/migrations/0010_organization_access_lifecycle.sql", "utf8"));
     await admin.query(fs.readFileSync("db/migrations/0011_facility_scope_administration.sql", "utf8"));
     await admin.query(fs.readFileSync("db/migrations/0012_granular_role_administration.sql", "utf8"));
+    await admin.query(fs.readFileSync("db/migrations/0013_organization_onboarding_ownership.sql", "utf8"));
     await admin.query("CREATE ROLE " + role + " LOGIN PASSWORD '" + password +
       "' NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS");
     await admin.query("GRANT USAGE ON SCHEMA public TO " + role);
@@ -65,6 +66,10 @@ test("PostgreSQL tenant authorization enforces RLS, granular roles, facility sco
     await admin.query("GRANT DELETE ON helixis_membership_roles TO " + role);
     await admin.query("GRANT UPDATE (status) ON helixis_organization_invitations TO " + role);
     await admin.query("GRANT SELECT,INSERT ON helixis_organization_access_events TO " + role);
+    await admin.query("GRANT SELECT ON helixis_platform_operators TO " + role);
+    await admin.query("GRANT SELECT,INSERT ON helixis_platform_organization_review_events TO " + role);
+    await admin.query("GRANT UPDATE (status,review_decision,review_reason,reviewed_at,reviewed_by_issuer,reviewed_by_subject,owner_issuer,owner_subject,updated_at) ON helixis_organizations TO " + role);
+    await admin.query("GRANT SELECT,INSERT,UPDATE (status,resolved_at) ON helixis_organization_ownership_transfers TO " + role);
     await admin.query("GRANT SELECT,INSERT ON helixis_web_sessions TO " + role);
     await admin.query("GRANT UPDATE (revoked_at) ON helixis_web_sessions TO " + role);
 
@@ -99,8 +104,22 @@ test("PostgreSQL tenant authorization enforces RLS, granular roles, facility sco
     assert.equal(pending.organizationStatus, "PENDING_REVIEW");
     assert.equal(pending.membership.status, "ACTIVE");
     assert.equal((await resolveOrganizationAccess(owner, "tenant-one", undefined, repository, repository)).ok, false);
+    await assert.rejects(() => repository.listOrganizationReviewQueue({ issuer: owner.issuer, subject: owner.subject }),
+      (error) => error.message === "PLATFORM_PERMISSION_DENIED");
+    const platformOperator = { issuer: "https://identity.example.test", subject: "platform-operator-1" };
+    await admin.query("INSERT INTO helixis_platform_operators(issuer,subject,status) VALUES ($1,$2,'ACTIVE')",
+      [platformOperator.issuer, platformOperator.subject]);
+    const reviewQueue = await repository.listOrganizationReviewQueue(platformOperator);
+    assert.ok(reviewQueue.some((item) => item.tenantId === "tenant-one" && item.reviewDecision === "PENDING"));
+    assert.equal(await repository.reviewOrganization({ tenantId: "tenant-one", ...platformOperator,
+      decision: "APPROVE", reason: "Synthetic institution verification passed." }), "UPDATED");
+    const reviewAudit = await admin.query("SELECT event_type FROM helixis_platform_organization_review_events WHERE tenant_id='tenant-one'");
+    assert.equal(reviewAudit.rows[0].event_type, "ORGANIZATION_APPROVED");
 
-    await admin.query("UPDATE helixis_organizations SET status='ACTIVE' WHERE tenant_id='tenant-one'");
+    const reviewed = await repository.findMembership({
+      issuer: owner.issuer, subject: owner.subject, tenantId: "tenant-one",
+    });
+    assert.equal(reviewed.organizationStatus, "ACTIVE");
     const ownerAccess = await resolveOrganizationAccess(owner, "tenant-one", undefined, repository, repository);
     assert.equal(ownerAccess.ok, true);
     const ownerMembershipId = ownerAccess.context.membership.membershipId;
@@ -564,6 +583,37 @@ test("PostgreSQL tenant authorization enforces RLS, granular roles, facility sco
       () => appPool.query("UPDATE helixis_organization_access_events SET event_type='MEMBERSHIP_REVOKED'"),
       (error) => error.code === "42501" || error.code === "P0001",
     );
+    const newOwner = {
+      issuer: "https://identity.example.test", subject: "new-owner-1",
+      displayName: "Synthetic New Owner", email: "new-owner@example.test", emailVerified: true,
+      authenticatedAt: new Date(Date.now() - 30000).toISOString(), expiresAt: expires,
+    };
+    const newOwnerMembershipId = randomUUID();
+    await admin.query("INSERT INTO helixis_organization_memberships(tenant_id,membership_id,issuer,subject,status,joined_at,created_at,updated_at) " +
+      "VALUES ('tenant-one',$1,$2,$3,'ACTIVE',now(),now(),now())",
+      [newOwnerMembershipId,newOwner.issuer,newOwner.subject]);
+    await admin.query("INSERT INTO helixis_membership_roles(tenant_id,membership_id,role_id) VALUES ('tenant-one',$1,'clinician')",
+      [newOwnerMembershipId]);
+    const transfer = await repository.requestOwnershipTransfer({
+      tenantId: "tenant-one", actorMembershipId: ownerMembershipId, actorIssuer: owner.issuer,
+      actorSubject: owner.subject, targetMembershipId: newOwnerMembershipId,
+    });
+    assert.equal(transfer.status, "REQUESTED");
+    assert.equal(await repository.acceptOwnershipTransfer({
+      tenantId: "tenant-one", transferId: transfer.transferId,
+      actorIssuer: newOwner.issuer, actorSubject: newOwner.subject,
+    }), "ACCEPTED");
+    const newOwnerAccess = await resolveOrganizationAccess(newOwner,"tenant-one",undefined,repository,repository);
+    assert.equal(newOwnerAccess.ok,true);
+    assert.equal(newOwnerAccess.context.permissions.has("organization.roles.manage"),true);
+    const previousOwnerAccess = await resolveOrganizationAccess(owner,"tenant-one",undefined,repository,repository);
+    assert.equal(previousOwnerAccess.ok,true);
+    assert.equal(previousOwnerAccess.context.permissions.has("organization.roles.manage"),true);
+    const ownerIdentity = await admin.query("SELECT owner_issuer,owner_subject FROM helixis_organizations WHERE tenant_id='tenant-one'");
+    assert.equal(ownerIdentity.rows[0].owner_subject,"new-owner-1");
+    const ownershipEvents = await repository.listAccessEvents({tenantId:"tenant-one",limit:100});
+    assert.ok(ownershipEvents.some((event)=>event.eventType==="OWNERSHIP_TRANSFER_REQUESTED"));
+    assert.ok(ownershipEvents.some((event)=>event.eventType==="OWNERSHIP_TRANSFER_ACCEPTED"));
   } finally {
     if (appPool) await appPool.end();
     await admin.query("DROP TABLE IF EXISTS " + tables + " CASCADE");
