@@ -128,16 +128,141 @@ test("migration runner validates, serializes and applies the complete PostgreSQL
 
       const verification = await verifyDatabaseSchema(client, migrations);
       assert.deepEqual(verification.verifiedChecks, {
-        relations: 9,
-        columns: 8,
+        relations: 10,
+        columns: 16,
         triggers: 3,
         hardenedExecutorRoles: 3,
         executorRolePrivilegesAndMemberships: true,
         oidcStorageFormatConstraint: true,
+        oidcProviderRegistryRls: true,
         sourceReceiptAuthorizationBinding: true,
         productionActivationBlock: true,
         migrationLedger: migrations.length,
       });
+      // P80: exercise the persistent provider registry through a restricted runtime role.
+      const providerRole = "helixis_oidc_registry_test_" + process.pid;
+      let providerRoleClient;
+      try {
+        await client.query(
+          "CREATE ROLE " + providerRole + " NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS",
+        );
+        await client.query("GRANT USAGE ON SCHEMA public TO " + providerRole);
+        await client.query("GRANT SELECT ON helixis_oidc_provider_registrations TO " + providerRole);
+
+        const now = new Date().toISOString();
+        for (const tenantId of ["tenant-p80-a", "tenant-p80-b"]) {
+          await client.query(
+            "INSERT INTO helixis_organizations " +
+            "(tenant_id,name,organization_type,status,owner_issuer,owner_subject,created_at,updated_at) " +
+            "VALUES ($1,$2,'HOSPITAL','PENDING_REVIEW',$3,$4,$5,$5)",
+            [tenantId, "Synthetic " + tenantId, "https://issuer.example.test", "owner-" + tenantId, now],
+          );
+        }
+
+        const columns = [
+          "tenant_id", "provider_id", "display_name", "status", "issuer_url", "client_id",
+          "redirect_uri", "scopes", "allowed_signing_algorithms",
+          "max_authentication_age_seconds", "client_authentication", "client_secret_reference",
+        ];
+        const enabledValues = [
+          "tenant-p80-a", "hospital-a-entra", "Synthetic Hospital A", "ENABLED",
+          "https://issuer.example.test/tenant-a", "helixis-client-a",
+          "https://helixis.example.test/api/auth/oidc/callback/tenant-p80-a/hospital-a-entra",
+          ["openid", "profile", "email"], ["RS256"], 600, "client_secret_basic",
+          "env:HELIXIS_OIDC_PROVIDER_SECRET_HOSPITAL_A",
+        ];
+        await client.query(
+          "INSERT INTO helixis_oidc_provider_registrations (" + columns.join(",") + ") " +
+          "VALUES (" + enabledValues.map((_, index) => "$" + (index + 1)).join(",") + ")",
+          enabledValues,
+        );
+
+        await client.query(
+          "INSERT INTO helixis_oidc_provider_registrations (" + columns.join(",") + ") " +
+          "VALUES ($1,$2,$3,'DISABLED',$4,$5,$6,$7,$8,$9,$10,$11)",
+          [
+            "tenant-p80-b", "hospital-a-entra", "Synthetic Hospital B",
+            "https://issuer.example.test/tenant-b", "helixis-client-b",
+            "https://helixis.example.test/api/auth/oidc/callback/tenant-p80-b/hospital-a-entra",
+            ["openid", "profile"], ["RS256"], 600, "client_secret_basic",
+            "env:HELIXIS_OIDC_PROVIDER_SECRET_HOSPITAL_B",
+          ],
+        );
+
+        providerRoleClient = new Client({ connectionString: connectionUrl(successDatabase) });
+        await providerRoleClient.connect();
+        await providerRoleClient.query("SET ROLE " + providerRole);
+        const registryDatabase = {
+          async query(sql, parameters = []) {
+            const result = await providerRoleClient.query(sql, parameters);
+            return { rows: result.rows };
+          },
+          async transaction(work) {
+            await providerRoleClient.query("BEGIN");
+            try {
+              const value = await work({
+                async query(sql, parameters = []) {
+                  const result = await providerRoleClient.query(sql, parameters);
+                  return { rows: result.rows };
+                },
+              });
+              await providerRoleClient.query("COMMIT");
+              return value;
+            } catch (error) {
+              await providerRoleClient.query("ROLLBACK");
+              throw error;
+            }
+          },
+        };
+        const registry = new PostgresOidcProviderRegistry(registryDatabase);
+
+        const enabled = await resolveOidcProvider(registry, {
+          tenantId: "tenant-p80-a", providerId: "hospital-a-entra",
+        });
+        assert.equal(enabled.ok, true);
+        assert.equal(enabled.provider.configuration.issuerUrl, "https://issuer.example.test/tenant-a");
+        assert.equal(
+          enabled.provider.clientSecretReference,
+          "env:HELIXIS_OIDC_PROVIDER_SECRET_HOSPITAL_A",
+        );
+
+        const disabled = await resolveOidcProvider(registry, {
+          tenantId: "tenant-p80-b", providerId: "hospital-a-entra",
+        });
+        assert.deepEqual(disabled, { ok: false, reason: "PROVIDER_DISABLED" });
+
+        const missing = await resolveOidcProvider(registry, {
+          tenantId: "tenant-p80-c", providerId: "hospital-a-entra",
+        });
+        assert.deepEqual(missing, { ok: false, reason: "PROVIDER_NOT_FOUND" });
+
+        const unscoped = await providerRoleClient.query(
+          "SELECT provider_id FROM helixis_oidc_provider_registrations",
+        );
+        assert.equal(unscoped.rows.length, 0, "forced RLS denies unscoped provider-registry reads");
+
+        await assert.rejects(
+          () => providerRoleClient.query(
+            "UPDATE helixis_oidc_provider_registrations SET status='DISABLED' " +
+            "WHERE tenant_id='tenant-p80-a' AND provider_id='hospital-a-entra'",
+          ),
+          (error) => error.code === "42501",
+        );
+        await assert.rejects(
+          () => providerRoleClient.query(
+            "INSERT INTO helixis_oidc_provider_registrations " +
+            "(tenant_id,provider_id,display_name,issuer_url,client_id,redirect_uri) " +
+            "VALUES ('tenant-p80-a','forbidden','Forbidden','https://issuer.example.test','client'," +
+            "'https://helixis.example.test/api/auth/oidc/callback/tenant-p80-a/forbidden')",
+          ),
+          (error) => error.code === "42501",
+        );
+      } finally {
+        if (providerRoleClient) await providerRoleClient.end();
+        await client.query("DROP OWNED BY " + providerRole).catch(() => {});
+        await client.query("DROP ROLE IF EXISTS " + providerRole).catch(() => {});
+      }
+
       const verifyOutput = execFileSync(
         process.execPath,
         ["scripts/migrate.cjs", "verify"],
