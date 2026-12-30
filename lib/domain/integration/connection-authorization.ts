@@ -41,6 +41,34 @@ export interface InstitutionalConnectionAuthorization extends InstitutionalConne
   status: InstitutionalAuthorizationStatus;
   authorizedBy: string;
   decidedAt: string;
+  stateVersion: number;
+}
+
+export type InstitutionalAuthorizationLifecycleAction = "SUSPEND" | "RESUME" | "REVOKE";
+
+export interface InstitutionalAuthorizationLifecycleCommand {
+  action: InstitutionalAuthorizationLifecycleAction;
+  expectedStateVersion: number;
+  idempotencyKey: string;
+  reason: string;
+}
+
+export interface InstitutionalAuthorizationLifecycleEvent {
+  authorizationId: string;
+  tenantId: string;
+  actorRef: string;
+  action: "AUTHORIZE" | InstitutionalAuthorizationLifecycleAction;
+  fromStatus: "AUTHORIZED" | "SUSPENDED" | null;
+  toStatus: "AUTHORIZED" | "SUSPENDED" | "REVOKED";
+  stateVersion: number;
+  idempotencyKey: string;
+  reason: string;
+  occurredAt: string;
+}
+
+export interface InstitutionalAuthorizationLifecycleResult {
+  authorization: InstitutionalConnectionAuthorization;
+  event: InstitutionalAuthorizationLifecycleEvent;
 }
 export interface VerifiedInstitutionalAuthorizer {
   actorRef: string;
@@ -54,7 +82,9 @@ export type ConnectionAuthorizationDenial =
   | "ORGANIZATION_SCOPE_DENIED" | "FACILITY_SCOPE_DENIED" | "CAPABILITY_DENIED"
   | "PUBLISHER_CERTIFICATION_REQUIRED" | "CONNECTOR_IDENTITY_MISMATCH"
   | "CAPABILITY_GRANT_INVALID" | "SCOPE_ESCALATION_DENIED" | "CREDENTIAL_REFERENCE_INVALID"
-  | "AUTHORIZATION_TIME_INVALID";
+  | "AUTHORIZATION_TIME_INVALID" | "AUTHORIZATION_VERSION_CONFLICT"
+  | "AUTHORIZATION_IDEMPOTENCY_INVALID" | "AUTHORIZATION_REASON_REQUIRED"
+  | "AUTHORIZATION_TRANSITION_NOT_ALLOWED" | "AUTHORIZATION_EXPIRED";
 export class ConnectionAuthorizationError extends Error {
   constructor(public readonly code: ConnectionAuthorizationDenial) {
     super("INSTITUTIONAL_CONNECTION_AUTHORIZATION_DENIED:" + code);
@@ -130,6 +160,7 @@ export function authorizeInstitutionalConnection(
     status: "AUTHORIZED",
     authorizedBy: actor.actorRef,
     decidedAt: now,
+    stateVersion: 1,
   });
 }
 
@@ -155,4 +186,89 @@ export function institutionalAuthorizationMatches(
     validTime(now) && validTime(authorization.effectiveAt) && validTime(authorization.expiresAt) &&
     Date.parse(authorization.effectiveAt) <= Date.parse(now) &&
     Date.parse(authorization.expiresAt) > Date.parse(now);
+}
+
+
+/**
+ * Institution-owned lifecycle decision. The actor context must be resolved
+ * from authoritative server-side membership and permissions, never browser claims.
+ * Publisher certification remains a separate platform trust decision.
+ */
+export function transitionInstitutionalConnectionAuthorization(
+  current: InstitutionalConnectionAuthorization,
+  command: InstitutionalAuthorizationLifecycleCommand,
+  actor: VerifiedInstitutionalAuthorizer,
+  now: string,
+): InstitutionalAuthorizationLifecycleResult {
+  if (!current || !nonBlank(current.authorizationId) || !nonBlank(current.tenantId) ||
+      !nonBlank(current.organizationRef) || !unique(current.facilityRefs) ||
+      !Number.isSafeInteger(current.stateVersion) || current.stateVersion < 1) {
+    deny("REQUEST_INVALID");
+  }
+  if (!actor || !nonBlank(actor.actorRef) || !nonBlank(actor.tenantId) ||
+      !Array.isArray(actor.organizationRefs) || !Array.isArray(actor.facilityRefs) ||
+      !Array.isArray(actor.capabilities)) deny("AUTHORITATIVE_ACTOR_REQUIRED");
+  if (actor.tenantId !== current.tenantId) deny("TENANT_SCOPE_DENIED");
+  if (!actor.organizationRefs.includes(current.organizationRef)) deny("ORGANIZATION_SCOPE_DENIED");
+  if (!current.facilityRefs.every((facility) => actor.facilityRefs.includes(facility))) {
+    deny("FACILITY_SCOPE_DENIED");
+  }
+  if (!actor.capabilities.includes("INSTITUTION_CONNECTION_MANAGE")) deny("CAPABILITY_DENIED");
+  if (!Number.isSafeInteger(command.expectedStateVersion) ||
+      command.expectedStateVersion !== current.stateVersion) deny("AUTHORIZATION_VERSION_CONFLICT");
+  if (!nonBlank(command.idempotencyKey) || command.idempotencyKey.length > 128) {
+    deny("AUTHORIZATION_IDEMPOTENCY_INVALID");
+  }
+  if (!nonBlank(command.reason) || command.reason.length > 500) deny("AUTHORIZATION_REASON_REQUIRED");
+  if (!validTime(now) || Date.parse(now) < Date.parse(current.decidedAt)) deny("AUTHORIZATION_TIME_INVALID");
+
+  let fromStatus: "AUTHORIZED" | "SUSPENDED";
+  let toStatus: "AUTHORIZED" | "SUSPENDED" | "REVOKED";
+  switch (command.action) {
+    case "SUSPEND":
+      if (current.status !== "AUTHORIZED") deny("AUTHORIZATION_TRANSITION_NOT_ALLOWED");
+      fromStatus = "AUTHORIZED";
+      toStatus = "SUSPENDED";
+      break;
+    case "RESUME":
+      if (current.status !== "SUSPENDED") deny("AUTHORIZATION_TRANSITION_NOT_ALLOWED");
+      fromStatus = "SUSPENDED";
+      toStatus = "AUTHORIZED";
+      break;
+    case "REVOKE":
+      if (current.status === "AUTHORIZED") {
+        fromStatus = "AUTHORIZED";
+      } else if (current.status === "SUSPENDED") {
+        fromStatus = "SUSPENDED";
+      } else {
+        return deny("AUTHORIZATION_TRANSITION_NOT_ALLOWED");
+      }
+      toStatus = "REVOKED";
+      break;
+    default:
+      return deny("AUTHORIZATION_TRANSITION_NOT_ALLOWED");
+  }
+  if (command.action !== "REVOKE" &&
+      (!validTime(current.expiresAt) || Date.parse(current.expiresAt) <= Date.parse(now))) {
+    deny("AUTHORIZATION_EXPIRED");
+  }
+
+  const authorization: InstitutionalConnectionAuthorization = Object.freeze({
+    ...current,
+    status: toStatus,
+    stateVersion: current.stateVersion + 1,
+  });
+  const event: InstitutionalAuthorizationLifecycleEvent = Object.freeze({
+    authorizationId: current.authorizationId,
+    tenantId: current.tenantId,
+    actorRef: actor.actorRef,
+    action: command.action,
+    fromStatus,
+    toStatus,
+    stateVersion: authorization.stateVersion,
+    idempotencyKey: command.idempotencyKey,
+    reason: command.reason.trim(),
+    occurredAt: now,
+  });
+  return { authorization, event };
 }

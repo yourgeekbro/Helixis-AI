@@ -6,7 +6,7 @@
 - **Product statement:** An intelligence layer to help clinicians eliminate consultant blindness.
 - **Repository:** https://github.com/yourgeekbro/Helixis-AI
 - **Log started:** 2026-12-29
-- **Current phase:** P73 durable tenant-scoped integration onboarding registry; operational integration gates P74–P78 remain pending; synthetic-data demonstration only; production activation and clinical endpoints remain blocked
+- **Current phase:** P74 durable institutional connection authorization; operational integration gates P75–P78 remain pending; synthetic-data demonstration only; production activation and clinical endpoints remain blocked
 - **Current baseline:** Initial workspace PR #1 merged into `main`; governance milestones P31–P35 subsequently merged externally. See the milestone entries below for exact PRs and CI evidence.
 
 ---
@@ -1695,3 +1695,36 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - CI run 52744441576 passed both required gates: PostgreSQL repository integration, and lint/typecheck/unit tests/production build.
 - P73 is CI-validated on implementation commit `825a1e577d64b754817ef0c21435104ab655e5c5`. PR #77 remains open for review/merge; migration 0024 is not deployed.
 
+
+
+## P73 merge and main-branch validation — 2026-12-30
+
+- PR #77 was merged to main by the repository owner at merge commit 0c2c0ff500497bbe090f972c7478bd4643a3d5b5.
+- PR CI run 52744683368 passed PostgreSQL integration and lint/typecheck/unit tests/production build on the P73 implementation plus engineering-log validation commit.
+- Post-merge main CI run 52745194207 also passed both required jobs.
+- The Vercel status remained separately rate-limited; no successful deployment is inferred. Migration 0024 remains undeployed pending institutional DBA review.
+
+## P74 — durable institutional connection authorization — 2026-12-30
+
+**Goal**
+- Persist institution-owned connector authorization independently from platform publisher certification, with append-only suspension, resumption and revocation history.
+
+**Changes**
+- Add migration \`0025_institutional_connection_authorization_persistence.sql\` with immutable tenant-scoped authorization records, normalized capability grants and an append-only lifecycle event ledger.
+- Bind each grant to the exact P73 registration, tenant, organization, facility set, publisher, integration and connector version; retain the artifact digest and capability-level grant subset validated by the P41 pure decision.
+- Store only a non-secret external credential locator (provider class, opaque reference and version). No credential value is accepted or stored.
+- Derive current status from the latest lifecycle event and expiry; enforce one unexpired non-revoked authorization per registration.
+- Add forced RLS, PUBLIC privilege revocation, immutable mutation triggers, registration/authorization advisory locks, grant sealing after initial authorization, and database lifecycle/version/expiry checks.
+- Add \`PostgresInstitutionalConnectionAuthorizationRepository\` with server-supplied actor context, transaction-local tenant scoping, idempotent creation, immutable identity checks, status projection, history reads and optimistic transition appends.
+- Extend the P41 domain contract with state versions and institution-managed SUSPEND/RESUME/REVOKE decisions. Management requires a separately resolved institutional connection management capability.
+- Add pure and PostgreSQL integration coverage for scope denial, idempotency, current-authorization uniqueness, suspension/resumption/revocation, stale versions, tenant RLS and append-only controls.
+- Update \`npm run test:postgres\` and add \`docs/institutional-connection-authorization-persistence.md\`.
+
+**Safety and limitations**
+- Publisher certification and institution authorization remain separate decisions and revocation paths.
+- P74 does not authenticate institutional actors, verify publisher-certification signatures/revocation feeds, retrieve secrets, connect to source systems, run connectors, ingest source records, or expose clinical routes.
+- Credential locators are sensitive metadata and require narrow institutional database access. No credential-manager adapter or encryption/key-management integration is selected by this milestone.
+- P73 production activation remains blocked; P74 cannot activate a production connector. All test identities and evidence references are synthetic. Migration 0025 is not deployed.
+
+**Validation**
+- CI run 52746903778 passed both required gates on implementation commit `e3e3ec1d5a8ca06e25babf500ec34d741075b73d`: PostgreSQL repository integration, and lint/typecheck/unit tests/production build. P74 is CI-validated; PR #78 remains open for review/merge. Migration 0025 is not deployed.
