@@ -2219,3 +2219,8 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 **Decision / boundary**
 - Node-SAML remains a leading candidate only; P89.2 remains open and P89.3/P89.4 remain blocked.
 - No dependency, runtime route, migration, provider record, secret, live IdP, clinical data or production configuration was changed. OIDC remains unchanged. DBM-007 remains pending.
+
+
+**Additional advisory cross-check**
+- Recorded the three Node-SAML advisories reported fixed in 5.3.0: GHSA-595x-9cv7-rg8f (XMLDSig Transform-counting CPU exhaustion), GHSA-5v8g-mvp7-q3pr (Redirect `SigAlg` ReDoS), and GHSA-p963-3f26-437m (replay-cache collision).
+- These fixes support keeping the exact 5.3.0 release as the leading candidate only; they do not close Helixis' independent input-bound, algorithm, namespacing or replay-concurrency test gates.
