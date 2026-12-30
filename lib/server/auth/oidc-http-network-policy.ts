@@ -1,4 +1,5 @@
 import { lookup as dnsLookup } from "node:dns/promises";
+import { isIP } from "node:net";
 
 export interface OidcResolvedAddress {
   address: string;
@@ -146,7 +147,7 @@ export function validateOidcResolvedAddresses(
 
 export async function resolvePublicOidcHost(hostname: string): Promise<OidcResolvedAddress[]> {
   const normalized = hostname.replace(/^\[|\]$/g, "");
-  const literalFamily = normalized.includes(":") ? 6 : normalized.includes(".") ? 4 : 0;
+  const literalFamily = isIP(normalized);
   const answers = literalFamily
     ? [{ address: normalized, family: literalFamily }]
     : await dnsLookup(normalized, { all: true, verbatim: true });
