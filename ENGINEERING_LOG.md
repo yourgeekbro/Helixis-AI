@@ -1993,3 +1993,25 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 **Validation**
 - Implementation head `63e06c9e9906161c9baabfaae74bd2d424027e2e` passed lint, typecheck, all unit tests, production build, PostgreSQL repository integration (including P80 tenant-isolated provider lookup and runtime write-denial coverage), and the complete ordered 32-migration chain in [CI run #52805416055](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52805416055).
 - CI used disposable PostgreSQL 16 databases and synthetic provider registrations/secrets. This validates code and migration behavior only; it is not institutional recovery evidence and does not authorize an institutional database deployment.
+
+
+## P81 — controlled OIDC provider administration — 2026-12-30
+
+**Changes**
+- Add the dedicated `organization.identity_providers.manage` permission to the permission contract and built-in organization owner/admin role templates.
+- Require recent MFA (ten-minute window) for identity-provider administration at the API, repository boundary and database write trigger.
+- Add organization-scoped provider administration APIs for registration, listing, audit history, configuration/secret-reference changes, enable request, independent approval and immediate disable.
+- Require an active organization, active membership, exact issuer+subject match and the dedicated permission for each tenant-scoped operation. Tenant/provider IDs are validated and SQL statements are parameterized.
+- Add provider versions and optimistic concurrency checks. New providers start DISABLED; config changes force DISABLED; enablement requires a distinct authorized identity to approve the exact pending version.
+- Add immutable registration event snapshots with actor identity, version, rationale and provider configuration (secret reference only). Existing records receive explicitly marked migration-baseline events rather than fabricated historical actors.
+- Keep client secret values outside PostgreSQL and API responses; admin responses expose only whether a secret reference exists.
+- Update the migration manifest, schema verifier, provider administration documentation and adversarial PostgreSQL lifecycle tests.
+
+**Security and operational boundary**
+- No IdP claim, email address or personal sign-in alone grants provider administration; Helixis tenant membership, granular permission and recent MFA are required.
+- No self-approval. Disabling an enabled or pending provider is immediate. Stale versions and invalid status transitions fail closed.
+- The institution must review and provision the narrowly scoped runtime grants in migration 0031. The audit event ledger is append-only and is not writable directly by the runtime role.
+- No live IdP, production credential, institutional database or paid service is used. Migration 0031 is intended for disposable CI validation only; institutional deployment remains blocked pending DBM-007 backup/PITR and recovery rehearsal.
+
+**Validation**
+- P81 CI validation is pending. Do not apply migration 0031 to an institutional database before the required code review, CI gates, institution-approved migration plan and DBM-007 operational evidence.
