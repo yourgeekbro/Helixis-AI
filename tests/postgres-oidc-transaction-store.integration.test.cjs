@@ -62,17 +62,17 @@ test(
     const admin = new Pool({ connectionString: databaseUrl, max: 4 });
     const role = "helixis_oidc_app_" + process.pid;
     const password = randomBytes(24).toString("hex");
-    const migration = fs.readFileSync(
+    const migrations = [
       "db/migrations/0002_oidc_authorization_transactions.sql",
-      "utf8",
-    );
+      "db/migrations/0027_oidc_transaction_schema_compatibility.sql",
+    ].map((path) => fs.readFileSync(path, "utf8"));
     let appPool;
 
     try {
       await admin.query(
         `CREATE ROLE ${role} LOGIN PASSWORD '${password}' NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS`,
       );
-      await admin.query(migration);
+      for (const migration of migrations) await admin.query(migration);
       await admin.query(`GRANT USAGE ON SCHEMA public TO ${role}`);
       await admin.query(
         `GRANT SELECT, INSERT, DELETE ON helixis_oidc_authorization_transactions TO ${role}`,
@@ -108,13 +108,16 @@ test(
       const protectedTransaction = makeTransaction();
       await store.save(protectedTransaction);
       const stored = await admin.query(
-        `SELECT encrypted_payload, encryption_key_id
+        `SELECT encrypted_payload, encryption_key_id, nonce_digest, sealed_transaction, redirect_uri
            FROM helixis_oidc_authorization_transactions
           WHERE state_digest = $1`,
         [protectedTransaction.stateDigest],
       );
       assert.equal(stored.rows.length, 1);
       assert.equal(stored.rows[0].encryption_key_id, cipher.keyId);
+      assert.equal(stored.rows[0].nonce_digest, null);
+      assert.equal(stored.rows[0].sealed_transaction, null);
+      assert.equal(stored.rows[0].redirect_uri, null);
       assert.equal(
         Buffer.from(stored.rows[0].encrypted_payload).includes(
           Buffer.from(protectedTransaction.pkceVerifier),
