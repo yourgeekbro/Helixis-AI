@@ -355,6 +355,10 @@ test("PostgreSQL tenant authorization enforces RLS, granular roles, facility sco
     );
     const recoveryRequestId = "00000000-0000-4000-8000-000000000024";
 
+    const refreshedAlerts = await admin.query(
+      "SELECT public.helixis_refresh_platform_governance_alerts() AS emitted",
+    );
+    assert.ok(refreshedAlerts.rows[0].emitted >= 1);
     const alertToAcknowledge = await admin.query(
       "SELECT alert_id FROM helixis_platform_governance_alert_outbox WHERE status='PENDING' ORDER BY created_at LIMIT 1",
     );
