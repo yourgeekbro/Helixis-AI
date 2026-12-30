@@ -1940,13 +1940,13 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 
 **Changes**
 - Add `npm run migrate:verify`, a read-only verification command that requires a complete checksum-valid migration ledger with no pending manifest entries.
-- Verify required OIDC, tenant, governance and source-import relations/columns, enabled P73/P74/P77 validation triggers, the validated P27 OIDC row-format constraint, and the P73 production activation/resumption database block.
+- Verify required OIDC, tenant, governance and source-import relations/columns, enabled P73/P74/P77 validation triggers, the validated 0027 OIDC row-format constraint, and the P73 production activation/resumption database block.
 - Verify all platform executor roles are non-login, non-superuser, NOINHERIT, non-BYPASSRLS, have no elevated role attributes or role-level settings, no memberships in either direction, and no database/schema CREATE privileges.
 - Exercise the verification helper and the actual CLI against the fresh PostgreSQL database after all 31 migrations; assert verification rejects a partial ledger after injected migration failure.
 - Add `docs/database-migration-recovery-runbook.md` covering institution-led preflight, backup/PITR evidence, isolated restore, plan/apply/verify, lock/duration assessment, failure handling and abort criteria.
 
 **Validation**
-- PR #89 final implementation head `e0ffc213d10ca46d2268afb87f448eec12b0be29` passed PostgreSQL repository integration (including full-chain apply and CLI verification) and lint/typecheck/unit tests/production build in CI run 52789392681.
+- PR #89 final implementation head `d35362b520284a569aa20c4e6cba1df27d0cf646` passed PostgreSQL repository integration (including full-chain apply and CLI verification) and lint/typecheck/unit tests/production build in CI run 52789712336.
 - CI used disposable PostgreSQL 16 databases. No institutional backup, staging or production target was accessed.
 
 **Remaining operational gate**
