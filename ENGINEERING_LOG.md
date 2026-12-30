@@ -1777,3 +1777,27 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 
 **Validation**
 - CI run 52751943916 (attempt 1) passed PostgreSQL repository integration and lint/typecheck/unit tests/production build on implementation head `b5ebfe4690e05b3a87c60c52a016c4b5bd07919a`. The engineering-log-only final head is rechecked separately.
+
+
+## P77 — durable source receipts and import-event persistence — 2026-12-30
+
+**Goal**
+- Persist normalized source receipt metadata and an append-only, replay-safe import event chain, bound to the exact tenant, P73 registration and P74 institutional authorization.
+
+**Changes**
+- Add migration `0026_durable_source_receipts_import_events.sql` with tenant-scoped source receipts and import event history, forced RLS, PUBLIC revocation, append-only triggers, registration/authorization foreign keys and DB-enforced connector scope/current authorization checks.
+- Store provenance identifiers, connector/artifact identity, payload digest/media type, timestamps and explicit requested/observed coverage metadata; no payload bytes are accepted or stored.
+- Add canonical SHA-256 receipt and event fingerprints, registration/idempotency uniqueness, transaction advisory locks, optimistic import sequence checks, event predecessor binding and terminal lifecycle enforcement.
+- Add `PostgresSourceReceiptImportEventRepository` for atomic receipt/event append, idempotent replay classification, scoped reads and ordered event history.
+- Add synthetic unit and PostgreSQL integration coverage for receipt fingerprinting, idempotency, tenant isolation, append-only denial, event chaining, validation/commit progression and invalid replay attempts.
+- Add `docs/source-receipt-import-event-persistence.md` and include the P77 PostgreSQL test in the CI gate.
+
+**Safety and limitations**
+- Receipt payload digests are metadata only; the adapter has no payload-byte, network, credential or connector execution interface. A digest does not establish source authenticity or clinical correctness.
+- Callers must perform server-side authorization and P76 trusted operational validation before persisting source receipts. P77 does not itself re-verify runner signatures or independently prove source coverage declarations.
+- All fixtures and digests are synthetic. Migration 0026 is CI-tested only and is not deployed. No live source connection, patient data, clinical endpoint, chart write or production activation is enabled.
+
+
+**P77 CI follow-up — 2026-12-30**
+- The migration syntax correction passed the earlier setup stage, and the PostgreSQL suite now reaches the P77 behavioral assertions. One negative idempotency test constructed a modified replay without recomputing its fingerprint, so the repository correctly rejected it at fingerprint validation before reaching the intended idempotency-conflict check.
+- Corrected the fixture to recompute the modified event fingerprint and assert the specific `SOURCE_IMPORT_IDEMPOTENCY_CONFLICT` path. P77 remains pending until both required CI checks pass on the latest PR head.
