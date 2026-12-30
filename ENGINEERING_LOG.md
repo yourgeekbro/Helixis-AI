@@ -1915,3 +1915,24 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 
 **Validation**
 - PR #87 implementation head `c670ed843773db0eca0a9b74f67869c247abf3bb` passed PostgreSQL repository integration and lint/typecheck/unit tests/production build in CI run 52786077235. The log-only follow-up head is rechecked separately. No institutional database was accessed; migration 0029 is not deployed.
+
+## DBM-002 — checksummed PostgreSQL migration runner — 2026-12-30
+
+**Changes**
+- Add `db/migrations/manifest.json` for all 31 SQL migrations, with contiguous explicit ordering, full-filename immutable identities and declared prerequisites.
+- Preserve the two pre-existing duplicate numeric-prefix groups (0002 and 0005) as exact legacy exceptions. The manifest validator rejects any other collision, duplicate identity/sequence, missing dependency, missing SQL file or unlisted SQL file.
+- Add `scripts/migrate.cjs` with `migrate:status`, read-only `migrate:plan` and explicitly confirmed `migrate:apply`.
+- Record complete filenames, manifest sequence, per-file SHA-256, applied timestamp, effective database role and confirmed target in `public.helixis_schema_migrations`.
+- Use a session advisory lock to serialize runner instances and a separate transaction per migration. DDL and its ledger row commit atomically; a failed migration rolls back without recording success.
+- Fail closed on checksum drift, invalid/non-contiguous ledger history, missing prerequisites, target mismatch, standby target or unprivileged application identity. The current migration set requires a separately approved PostgreSQL superuser because it transfers SECURITY DEFINER function ownership and hardens global executor roles.
+- Do not automatically adopt a pre-existing schema or manufacture baseline history. Existing databases require independent DBA reconciliation.
+- Add `tests/postgres-migration-runner.integration.test.cjs` and a PostgreSQL 16 CI step that applies the full 31-file manifest to a new disposable database and verifies final schema, checksums, a no-op second run, checksum/dependency rejection, advisory-lock serialization, explicit target confirmation and failed-migration transaction rollback.
+- Add `docs/database-migration-runner.md` describing the commands, manifest, safety gates and remaining operational deployment conditions.
+
+**Validation**
+- Final PR #88 head `3c5d28051af5b7187fe3517387b5a923c7b7f8a4` passed PostgreSQL repository integration (including the clean ordered 31-migration run) and lint/typecheck/unit tests/production build in CI run 52788213896.
+- CI used a disposable PostgreSQL 16 database. No staging, production or institutional database was accessed and no migration was deployed.
+
+**Remaining**
+- DBM-007 still requires an institution-approved backup/PITR, restore, lock/duration and operational recovery rehearsal. Passing CI does not authorize institutional deployment.
+
