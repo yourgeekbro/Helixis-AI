@@ -331,7 +331,7 @@ export class PostgresOrganizationAccessRepository implements
           [input.tenantId, invitation.invitation_id],
         );
         if (!roles.rows.length || roles.rows.some((role) =>
-          role.status !== "ACTIVE" || !role.system_managed || role.system_role === "ORGANIZATION_OWNER")) {
+          role.status !== "ACTIVE" || role.system_role === "ORGANIZATION_OWNER")) {
           return { status: "IDENTITY_MISMATCH" };
         }
         const facilities = await tx.query<{ facility_id: string; status: string }>(
@@ -850,7 +850,7 @@ export class PostgresOrganizationAccessRepository implements
   }): Promise<Array<{
     eventId: string; eventType: string; actorIssuer: string; actorSubject: string;
     targetMembershipId: string | null; targetInvitationId: string | null;
-    targetFacilityId: string | null; eventData: Record<string, unknown>; occurredAt: string;
+    targetFacilityId: string | null; targetRoleId: string | null; eventData: Record<string, unknown>; occurredAt: string;
   }>> {
     const limit = input.limit ?? 50;
     if (!Number.isInteger(limit) || limit < 1 || limit > 100) throw new Error("ACCESS_EVENT_LIMIT_INVALID");
@@ -863,9 +863,9 @@ export class PostgresOrganizationAccessRepository implements
         ? await tx.query<{
           event_id: string; event_type: string; actor_issuer: string; actor_subject: string;
           target_membership_id: string | null; target_invitation_id: string | null;
-          target_facility_id: string | null; event_data: Record<string, unknown>; occurred_at: string | Date;
+          target_facility_id: string | null; target_role_id: string | null; event_data: Record<string, unknown>; occurred_at: string | Date;
         }>(
-          "SELECT event_id,event_type,actor_issuer,actor_subject,target_membership_id,target_invitation_id,target_facility_id,event_data,occurred_at " +
+          "SELECT event_id,event_type,actor_issuer,actor_subject,target_membership_id,target_invitation_id,target_facility_id,target_role_id,event_data,occurred_at " +
           "FROM helixis_organization_access_events WHERE tenant_id=$1 " +
           "AND (occurred_at,event_id) < ($2::timestamptz,$3::uuid) " +
           "ORDER BY occurred_at DESC,event_id DESC LIMIT $4",
@@ -885,7 +885,7 @@ export class PostgresOrganizationAccessRepository implements
         eventId: row.event_id, eventType: row.event_type,
         actorIssuer: row.actor_issuer, actorSubject: row.actor_subject,
         targetMembershipId: row.target_membership_id,
-        targetInvitationId: row.target_invitation_id, targetFacilityId: row.target_facility_id,
+        targetInvitationId: row.target_invitation_id, targetFacilityId: row.target_facility_id, targetRoleId: row.target_role_id,
         eventData: row.event_data ?? {}, occurredAt: toIso(row.occurred_at),
       }));
     });
