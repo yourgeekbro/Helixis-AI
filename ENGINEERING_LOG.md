@@ -2161,3 +2161,24 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 
 **Validation**
 - Documentation-only review; automated CI pending on this pull request. P88 does not claim that Helixis currently supports SAML.
+
+
+## P89.1 — Node.js SAML library security evaluation — 2026-12-31
+
+**Scope and decision**
+- Completed a preliminary public-source comparison of `@node-saml/node-saml` 5.3.0 and `samlify` 2.15.1 against the P88 SP-initiated Redirect/POST profile.
+- Retain Node-SAML as the preferred candidate for deeper P89.2 review because its framework-agnostic SP-only core best matches Helixis' architecture. Retain samlify as an alternative.
+- No package was selected, installed, imported or executed. The recent Node-SAML 5.3.0 release and multiple December 2026 advisories require a deeper source, dependency and adversarial review before approval.
+- Record package licensing, architecture fit, known security history, mandatory configuration, explicit exclusions and P89.2 exit criteria in `docs/p89-saml-library-evaluation.md`.
+
+**Security findings**
+- Node-SAML's critical signature-verification flaw through 5.0.1 was fixed in 5.1.0; reviewed December 2026 advisories identify fixes in 5.2.0 or 5.3.0. The library's `validateInResponseTo` default is `never`, so the Helixis profile must explicitly use `always`, exact IdP issuer validation, signed assertions/responses and a durable atomic shared replay cache.
+- Samlify's signature-wrapping issue before 2.10.0 and XML-injection issue before 2.13.0 have published fixes; a further AuthnRequest/LogoutRequest signature-wrapping issue was fixed in 2.15.0. Its documented signature requirements default off and schema validation must be explicitly configured.
+- Neither candidate has passed the full P89.2 review. Public advisory review is not a source audit or penetration test.
+
+**Operational boundary**
+- No runtime, route, migration, provider configuration, IdP connection, clinical data or institutional deployment was changed. OIDC remains unchanged.
+- No paid service or hosting is required. DBM-007 remains pending and institutional database deployment remains blocked.
+
+**Validation**
+- Documentation/research only. CI validation is pending on this pull request; no SAML runtime behavior is claimed.
