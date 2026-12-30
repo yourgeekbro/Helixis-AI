@@ -370,19 +370,18 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 
 **Initial CI failure and correction**
 - Run [#81](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52552777225): lint, typecheck, unit tests, and production build passed. PostgreSQL integration failed while applying migration 0004 with SQLSTATE 22P02 (`invalid input syntax for type json`), before the new audit persistence assertions ran.
-- Replaced the JSONB subtraction-based unknown-key check in the migration with explicit JSON object-shape cardinality and actor-field checks. The repository independently validates the exact allowed top-level and actor keys before persistence.
-- This is a migration/test correction only; the rerun is required before claiming PostgreSQL validation.
+- A second JSONB object-shape attempt also proved incompatible with the PostgreSQL 16 runtime. The final correction removed the redundant JSONB event blob and stores normalized typed metadata columns; the repository validates the exact allowed top-level and actor keys before persistence.
 
 **Validation**
 - Corrected full CI run [#86](https://github.com/yourgeekbro/Helixis-AI/actions/runs/52553662484), head `8ab2c6900d1af3ab416a6c360e7665434ecd6471`, completed successfully.
 - Quality job passed dependency installation, lint, typecheck, unit tests, and production build.
 - PostgreSQL job passed container initialization, dependency installation, the complete PostgreSQL integration suite (including migration 0004 and the new audit repository), and container teardown.
-- P20 code and migration are CI-validated in this PR branch; this does not validate a deployed database, identity adapter, institutional policy, or clinical endpoint.
+- P20 code and migration were CI-validated in the PR branch and PR #28 is now merged to `main`; this does not validate a deployed database, identity adapter, institutional policy, or clinical endpoint.
 
 **Next**
-1. Review P20 PR #28 and merge only after explicit maintainer approval.
-2. Extend orchestration to audit post-membership denials without trusting caller tenant selectors, and define the institution-owned security audit path for unauthenticated/pre-membership failures.
-3. Add list-route pagination orchestration and response envelopes only after durable audit semantics are complete.
+1. Complete review of P21 PR #29 and P22 PR #30; do not merge stacked changes until their dependencies are reviewed together.
+2. Obtain an institutional decision on the pre-membership security audit provider, event minimization, retention, access, and monitoring.
+3. Add structured protected telemetry and an operational audit-outage policy before considering framework route registration.
 4. Keep all actual route registration and clinical data access blocked until institutional authorization and infrastructure gates are met.
 
 

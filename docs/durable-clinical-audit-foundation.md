@@ -4,7 +4,7 @@
 Persist the P19 metadata-only claim-proof read audit event in PostgreSQL with tenant isolation, append-only enforcement, and request-level idempotency. This is a persistence foundation, not a deployed audit service.
 
 ## Schema and repository
-- Migration `0004_clinical_access_audit.sql` creates a tenant-scoped audit table with request ID, verified actor issuer/subject, action, outcome, bounded reason, occurrence timestamp, SHA-256 event fingerprint, and the validated metadata event JSON.
+- Migration `0004_clinical_access_audit.sql` creates a tenant-scoped audit table with request ID, verified actor issuer/subject, action, outcome, bounded reason, occurrence timestamp, SHA-256 event fingerprint, and the schema version and event type markers; the repository validates the event's exact allowed field set before insertion.
 - RLS is enabled and forced; every transaction sets `helixis.tenant_id` transaction-locally.
 - A trigger rejects UPDATE and DELETE. Runtime role guidance is SELECT/INSERT only, non-owner, non-superuser, and NOBYPASSRLS.
 - `PostgresClaimProofAuditRepository.append` inserts an event or treats an identical tenant/request retry as idempotent. Reuse of a request ID for different event content fails closed.
@@ -30,7 +30,7 @@ Persist the P19 metadata-only claim-proof read audit event in PostgreSQL with te
 - `ClaimProofRouteOrchestrator` is a framework-neutral GET handler prototype; it does not register a Next.js route.
 - It obtains identity only through an injected trusted resolver, validates a strict tenant/subject query allow-list, delegates authorization and retrieval to `ClaimProofReadService`, and uses the P19 response/error projections.
 - For an authorized read, it awaits the durable audit append before returning the claim-proof DTO. Audit failure returns a generic 500 and the clinical DTO is not returned. Responses are marked `Cache-Control: no-store` and carry a server-generated request ID.
-- This first orchestration slice records successful authorized reads. It intentionally does not write tenant audit rows for unauthenticated, malformed, membership-denied, capability-denied, or subject-denied requests: some of those requests do not yet have a trusted tenant scope. A later orchestration slice must add explicit post-membership denial auditing and an institution-approved security audit channel for pre-membership failures. Never audit an untrusted tenant selector as an authorized tenant.
+- At the initial P20 stage, only successful authorized reads were recorded. P21 added post-membership capability and subject-access denial events, and P22 added list success and invalid-cursor denial events. Unauthenticated, malformed, invalid-membership, and pre-membership failures still do not write to the tenant clinical audit table. They require a separate institution-approved security audit channel. Never audit an untrusted tenant selector as an authorized tenant.
 - The orchestrator catches infrastructure errors and returns a generic response, but it does not yet provide structured internal telemetry. That must be connected before deployment.
 
 ## Route release gates
@@ -55,3 +55,21 @@ Persist the P19 metadata-only claim-proof read audit event in PostgreSQL with te
 - Missing, inactive, mismatched, or invalid membership results have no audit context and therefore cannot cause a tenant-scoped clinical audit write. The route never copies the caller's tenant selector into an audit event.
 - If denial-audit persistence fails, the route returns a generic 500. No clinical content is returned.
 - This is not the pre-membership security audit channel. Unauthenticated and membership-resolution failures still require an institution-selected security logging/audit service with approved identity, minimization, retention, and access controls. No caller-supplied tenant or subject selector may be placed into that channel by default.
+
+
+## P21/P22 — Denial and list-route orchestration
+- The read-one and read-list orchestration now append metadata-only denial events for capability and subject-access denials only after the service resolves an active membership matching the verified identity.
+- Invalid signed cursors are also audited only after membership, capability, and subject authorization have succeeded. Invalid or missing membership never supplies tenant audit context.
+- The list handler uses strict query parsing, the scope-bound HMAC cursor codec, and one-row lookahead. It returns no more than the requested public page size and issues a next cursor only when a further row exists.
+- Both successful list reads and post-membership denials are durably audited before the response. Audit persistence failure returns a generic 500. The public denial remains a generic response.
+- No tenant ID, subject reference, cursor, proof identifier, or clinical snapshot is included in the audit event or list response envelope.
+- These handlers remain framework-neutral. No Next.js route or live clinical endpoint is registered.
+
+
+## P21/P22 — Denial and list-route orchestration
+- Read-one and read-list orchestration append metadata-only denial events for capability and subject-access denials only after the service resolves an active membership matching the verified identity.
+- Invalid signed cursors are audited only after membership, capability, and subject authorization have succeeded. Invalid or missing membership never supplies tenant audit context.
+- The list handler uses strict query parsing, the scope-bound HMAC cursor codec, and one-row lookahead. It returns no more than the requested public page size and issues a next cursor only when a further row exists.
+- Successful list reads and post-membership denials are durably audited before the response. Audit persistence failure returns a generic 500; public authorization denials remain generic.
+- No tenant ID, subject reference, cursor, proof identifier, or clinical snapshot is included in the audit event or list response envelope.
+- These handlers remain framework-neutral. No Next.js route or live clinical endpoint is registered.

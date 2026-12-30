@@ -30,3 +30,15 @@ Both `get` and `list` use the same sequence. Denials are returned as typed resul
 - Wire the read-only database role and transaction adapter with forced RLS.
 - Add route-level request/response validation, rate limiting, security audit events, operational error handling, and integration tests for the actual institutional identity and subject-access sources.
 - Complete institutional privacy, security, and clinical safety review before any real clinical data is considered.
+
+
+## P21/P22 audit and pagination behavior
+- Capability and subject-access denials include a private audit context only after active membership has been validated against the verified issuer, subject, and tenant. The context is for server-side orchestration only and is not a public response.
+- List reads use one extra repository row to determine whether a next page exists. The service returns `items` plus a structured composite `nextCursor`; the route encodes that cursor with the configured HMAC codec.
+- A signed cursor that fails verification after authorization is represented as `CURSOR_INVALID` and carries the trusted audit context. Malformed query values rejected before membership resolution do not produce tenant-scoped audit events.
+
+
+## P21/P22 audit and pagination behavior
+- Capability and subject-access denials include a private audit context only after active membership has been validated against the verified issuer, subject, and tenant. This context is for server-side orchestration only and is not a public response.
+- List reads use one extra repository row to determine whether a next page exists. The service returns `items` plus a structured composite `nextCursor`; the route encodes that cursor with the configured HMAC codec.
+- A signed cursor that fails verification after authorization is represented as `CURSOR_INVALID` and carries trusted audit context. Malformed query values rejected before membership resolution do not produce tenant-scoped audit events.

@@ -117,8 +117,8 @@ export class PostgresClaimProofReadRepository {
   async list(input: ListClaimProofsInput): Promise<StoredClaimProof[]> {
     this.validateScope(input);
     const limit = input.limit ?? 25;
-    if (!Number.isInteger(limit) || limit < 1 || limit > 100) {
-      throw new Error("Claim proof list limit must be an integer between 1 and 100.");
+    if (!Number.isInteger(limit) || limit < 1 || limit > 101) {
+      throw new Error("Claim proof list limit must be an integer between 1 and 101.");
     }
     if (input.before && (!Number.isFinite(Date.parse(input.before.evaluatedAt)) || !input.before.proofId?.trim())) {
       throw new Error("Claim proof list cursor must contain a valid evaluatedAt date-time and proof ID.");

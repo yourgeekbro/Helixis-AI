@@ -24,7 +24,11 @@ function dependencies(overrides = {}) {
     order,
     value: {
       identity: { async resolve() { order.push("identity"); return principal; } },
-      reads: { async get(input) { order.push("read"); assert.equal(input.requestedTenantId, "tenant-a"); return { ok: true, value: proofRecord() }; } },
+      reads: {
+        async get(input) { order.push("read"); assert.equal(input.requestedTenantId, "tenant-a"); return { ok: true, value: proofRecord() }; },
+        async list(input) { order.push("list"); return { ok: true, value: { items: [], nextCursor: null } }; },
+      },
+      cursorCodec: { encode() { order.push("encode"); return "signed-next-page-token"; } },
       audit: { async append(event) { order.push("audit"); assert.equal(event.tenantId, "tenant-a"); assert.equal(event.actor.subject, "actor-a"); return "APPENDED"; } },
       now: () => Date.parse("2026-12-29T10:02:00.000Z"),
       ...overrides,
@@ -117,7 +121,70 @@ test("invalid query and unauthenticated requests return generic boundary errors"
   assert.equal(invalid.status, 400);
   const unauthenticated = new ClaimProofRouteOrchestrator({
     identity: { async resolve() { return null; } },
-    reads: d.value.reads, audit: d.value.audit,
+    reads: d.value.reads, cursorCodec: d.value.cursorCodec, audit: d.value.audit,
   });
   assert.equal((await unauthenticated.get(request(), "proof-a")).status, 404);
+});
+
+test("list route signs the next cursor and audits before returning proof DTOs", async () => {
+  const d = dependencies({
+    reads: {
+      async get() { return { ok: true, value: null }; },
+      async list(input) {
+        d.order.push("list");
+        assert.equal(input.limit, 2);
+        return { ok: true, value: { items: [proofRecord(), { ...proofRecord(), proofId: "proof-b" }], nextCursor: { evaluatedAt: "2026-12-29T10:00:00.000Z", proofId: "proof-b" } } };
+      },
+    },
+    cursorCodec: { encode(scope, cursor) {
+      d.order.push("encode");
+      assert.deepEqual(scope, { tenantId: "tenant-a", subjectRef: "subject-a" });
+      assert.equal(cursor.proofId, "proof-b");
+      return "signed-next-page-token";
+    } },
+    audit: { async append(event) { d.order.push("audit"); assert.equal(event.action, "READ_LIST"); assert.equal(event.outcome, "SUCCESS"); return "APPENDED"; } },
+  });
+  const response = await new ClaimProofRouteOrchestrator(d.value).list(request("tenantId=tenant-a&subjectRef=subject-a&limit=2"));
+  assert.equal(response.status, 200);
+  assert.deepEqual(d.order, ["identity", "list", "encode", "audit"]);
+  const body = await response.json();
+  assert.equal(body.items.length, 2);
+  assert.equal(body.nextCursor, "signed-next-page-token");
+  assert.equal("tenantId" in body, false);
+  assert.equal("subjectRef" in body, false);
+});
+
+test("list route returns null continuation when no additional records exist", async () => {
+  const d = dependencies();
+  const response = await new ClaimProofRouteOrchestrator(d.value).list(request());
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { items: [], nextCursor: null });
+  assert.deepEqual(d.order, ["identity", "list", "audit"]);
+});
+
+test("list route audits invalid cursor only after trusted membership and subject checks", async () => {
+  const events = [];
+  const d = dependencies({
+    reads: { async get() { return { ok: true, value: null }; }, async list() {
+      d.order.push("list");
+      return { ok: false, reason: "CURSOR_INVALID", auditContext: { tenantId: "tenant-a", actor: { issuer: "https://issuer.example", subject: "actor-a" } } };
+    } },
+    audit: { async append(event) { d.order.push("audit"); events.push(event); return "APPENDED"; } },
+  });
+  const response = await new ClaimProofRouteOrchestrator(d.value).list(request());
+  assert.equal(response.status, 400);
+  assert.deepEqual(d.order, ["identity", "list", "audit"]);
+  assert.equal(events[0].reason, "CURSOR_INVALID");
+  assert.equal(events[0].action, "READ_LIST");
+  assert.equal("subjectRef" in events[0], false);
+});
+
+test("list route rejects malformed query and fails closed on audit persistence failure", async () => {
+  const d = dependencies();
+  const invalid = await new ClaimProofRouteOrchestrator(d.value).list(request("tenantId=a&tenantId=b&subjectRef=s"));
+  assert.equal(invalid.status, 400);
+  const failing = dependencies({ audit: { async append() { throw new Error("private audit storage detail"); } } });
+  const response = await new ClaimProofRouteOrchestrator(failing.value).list(request());
+  assert.equal(response.status, 500);
+  assert.equal((await response.json()).error.code, "INTERNAL_ERROR");
 });

@@ -52,13 +52,14 @@ test("list is scoped, bounded, newest-first, and supports a stable composite cur
   assert.match(ctx.calls[1].sql, /ORDER BY p\.evaluated_at DESC, p\.proof_id DESC/);
 });
 
-test("list rejects unbounded limits and invalid cursors before opening a transaction", async () => {
+test("list permits one internal lookahead row and rejects larger limits or invalid cursors", async () => {
   let transactions = 0;
-  const repository = new PostgresClaimProofReadRepository({ async transaction() { transactions++; throw new Error("unexpected"); } });
-  await assert.rejects(() => repository.list({ tenantId: "tenant-a", subjectRef: "subject-a", limit: 101 }), /between 1 and 100/);
+  const repository = new PostgresClaimProofReadRepository({ async transaction(work) { transactions++; return work({ async query() { return { rows: [] }; } }); } });
+  assert.deepEqual(await repository.list({ tenantId: "tenant-a", subjectRef: "subject-a", limit: 101 }), []);
+  await assert.rejects(() => repository.list({ tenantId: "tenant-a", subjectRef: "subject-a", limit: 102 }), /between 1 and 101/);
   await assert.rejects(() => repository.list({ tenantId: "tenant-a", subjectRef: "subject-a", before: { evaluatedAt: "not-a-date", proofId: "proof" } }), /valid evaluatedAt date-time and proof ID/);
   await assert.rejects(() => repository.list({ tenantId: "tenant-a", subjectRef: "subject-a", before: { evaluatedAt: "2026-12-30T00:00:00.000Z", proofId: " " } }), /valid evaluatedAt date-time and proof ID/);
-  assert.equal(transactions, 0);
+  assert.equal(transactions, 1);
 });
 
 test("read rejects inconsistent indexed status or evidence links rather than silently repairing the snapshot", async () => {
