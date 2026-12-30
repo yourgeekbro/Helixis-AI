@@ -1,7 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
-const { randomBytes, createCipheriv, createDecipheriv } = require("node:crypto");
+const { randomBytes, createHash, createCipheriv, createDecipheriv } = require("node:crypto");
 const { Pool } = require("pg");
 const {
   PostgresOidcAuthorizationTransactionStore,
@@ -42,9 +42,11 @@ class EphemeralAesGcmTestCipher {
 }
 
 function makeTransaction(overrides = {}) {
+  const nonce = randomBytes(32).toString("base64url");
   return {
     stateDigest: randomBytes(32).toString("hex"),
-    nonceDigest: randomBytes(32).toString("hex"),
+    nonce,
+    nonceDigest: createHash("sha256").update(nonce, "utf8").digest("hex"),
     pkceVerifier: randomBytes(32).toString("base64url"),
     redirectUri: "https://helixis.example.test/api/auth/oidc/callback",
     createdAt: "2026-12-29T12:00:00.000Z",
@@ -116,6 +118,12 @@ test(
       assert.equal(
         Buffer.from(stored.rows[0].encrypted_payload).includes(
           Buffer.from(protectedTransaction.pkceVerifier),
+        ),
+        false,
+      );
+      assert.equal(
+        Buffer.from(stored.rows[0].encrypted_payload).includes(
+          Buffer.from(protectedTransaction.nonce),
         ),
         false,
       );
