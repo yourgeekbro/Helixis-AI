@@ -9,6 +9,8 @@ ALTER TABLE public.helixis_platform_operator_recovery_events
 ALTER TABLE public.helixis_platform_operator_recovery_events
   DROP CONSTRAINT helixis_platform_operator_recovery_events_check;
 ALTER TABLE public.helixis_platform_operator_recovery_events
+  DROP CONSTRAINT IF EXISTS helixis_platform_operator_recovery_events_decision_check;
+ALTER TABLE public.helixis_platform_operator_recovery_events
   ADD CONSTRAINT helixis_platform_operator_recovery_events_decision_check
   CHECK ((event_type IN ('REQUESTED','APPLIED','EXPIRED') AND decision IS NULL) OR
     (event_type='APPROVAL_RECORDED' AND decision='APPROVE') OR
