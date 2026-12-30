@@ -13,7 +13,8 @@
     "migrate:status": "node scripts/migrate.cjs status",
     "migrate:plan": "node scripts/migrate.cjs plan",
     "migrate:apply": "node scripts/migrate.cjs apply",
-    "test:migrations": "node --test --test-concurrency=1 tests/postgres-migration-runner.integration.test.cjs"
+    "test:migrations": "node --test --test-concurrency=1 tests/postgres-migration-runner.integration.test.cjs",
+    "migrate:verify": "node scripts/migrate.cjs verify"
   },
   "dependencies": {
     "next": "^15.3.0",

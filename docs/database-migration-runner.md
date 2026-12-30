@@ -15,6 +15,9 @@ Commands:
   migration names and SHA-256 checksums. It does not execute migration SQL.
 - `npm run migrate:apply` — apply pending migrations only after explicit
   database-target confirmation.
+- `npm run migrate:verify` — read-only verification that the complete
+  manifest is applied and core schema, trigger and executor-role invariants
+  are present.
 
 All commands require `HELIXIS_MIGRATION_DATABASE_URL`. The runner reads the
 manifest and SQL files from the checked-out repository; it does not download
@@ -92,7 +95,7 @@ Without both confirmations, or when the server reports it is in recovery, the
 runner refuses to apply SQL. The target string must be copied from the actual
 plan output; do not guess it. The selected superuser identity must be explicitly provisioned and approved
 for database change execution. Do not reuse the web/auth/integration runtime
-identity. Status and plan are read-only commands and do
+identity. Status, plan and verify are read-only commands and do
 not require apply confirmation.
 
 The connection URL must belong to a separately approved migration identity
@@ -100,6 +103,21 @@ with the grants needed by the selected SQL. Do not use a web/auth/integration
 application runtime URL. Secrets must be supplied by the deployment's
 approved secret manager and must not be committed, placed in shell history or
 copied into engineering logs.
+
+## Post-migration verification
+
+After a complete apply, run `npm run migrate:verify` against the same
+explicitly selected database. Verification checks that the ledger is a
+complete checksum-valid manifest prefix with no pending migrations; required
+OIDC, tenant, governance and source-import relations/columns exist; the
+P73/P74/P77 lifecycle and receipt triggers are enabled; platform executor
+roles retain the approved non-login, non-superuser, non-BYPASSRLS profile
+with no schema/database CREATE rights or memberships; the OIDC row-format
+constraint is validated; the P77 trigger still checks authorization artifact
+and lifecycle binding;
+and the P73 production activation/resumption database block remains present.
+The verification command is read-only and reports a failed invariant instead
+of attempting to repair or modify it.
 
 ## Existing database adoption
 

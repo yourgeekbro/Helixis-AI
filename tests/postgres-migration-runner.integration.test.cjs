@@ -3,6 +3,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
+const { execFileSync } = require("node:child_process");
 const { Client } = require("pg");
 const {
   acquireMigrationLock,
@@ -13,6 +14,7 @@ const {
   loadMigrationManifest,
   releaseMigrationLock,
   validateManifest,
+  verifyDatabaseSchema,
 } = require("../scripts/migrate.cjs");
 
 const databaseUrl = process.env.HELIXIS_TEST_DATABASE_URL;
@@ -123,6 +125,32 @@ test("migration runner validates, serializes and applies the complete PostgreSQL
       assert.equal(status.appliedCount, migrations.length);
       assert.equal(status.pendingCount, 0);
       assert.ok(status.entries.every((entry) => entry.status === "APPLIED"));
+
+      const verification = await verifyDatabaseSchema(client, migrations);
+      assert.deepEqual(verification.verifiedChecks, {
+        relations: 9,
+        columns: 8,
+        triggers: 3,
+        hardenedExecutorRoles: 3,
+        executorRolePrivilegesAndMemberships: true,
+        oidcStorageFormatConstraint: true,
+        sourceReceiptAuthorizationBinding: true,
+        productionActivationBlock: true,
+        migrationLedger: migrations.length,
+      });
+      const verifyOutput = execFileSync(
+        process.execPath,
+        ["scripts/migrate.cjs", "verify"],
+        {
+          cwd: path.resolve(__dirname, ".."),
+          encoding: "utf8",
+          env: {
+            ...process.env,
+            HELIXIS_MIGRATION_DATABASE_URL: connectionUrl(successDatabase),
+          },
+        },
+      );
+      assert.match(verifyOutput, /Schema verification: PASSED/);
 
       const secondRun = await applyMigrations(client, {
         migrations,
@@ -277,6 +305,10 @@ test("migration runner validates, serializes and applies the complete PostgreSQL
       assert.deepEqual(history.rows.map((row) => [row.migration_id, row.sequence]), [
         ["0001_create_first_table.sql", 1],
       ]);
+      await assert.rejects(
+        () => verifyDatabaseSchema(client, migrations),
+        (error) => error.code === "MIGRATION_PENDING",
+      );
     });
   } finally {
     for (const name of ownedDatabases.reverse()) {

@@ -190,3 +190,14 @@ The following remediations are now implemented and CI-validated on the stacked P
 PR #87 final head `e8877e11ee78b5cbd090dfbcf2216aa8cf762afe` passed both required CI jobs in run 52786348207. PR #88 final head `3c5d28051af5b7187fe3517387b5a923c7b7f8a4` passed both required CI jobs, including clean PostgreSQL 16 full-chain application, in run 52788213896.
 
 **DBM-007 is partially implemented but remains open for operational rehearsal.** Each migration and ledger entry are transactional and the CI failure-injection case demonstrates rollback. An institution-approved backup/PITR plan, restore validation, representative lock/duration rehearsal, and operational recovery drill have not been performed. **Institutional database deployment remains blocked.**
+
+## DBM-007 technical remediation addendum — 2026-12-30
+
+The repository now includes:
+- a read-only `migrate:verify` command that requires the complete checksum-valid 31-migration ledger, checks core schema relations/columns and enabled lifecycle/receipt triggers, verifies executor-role attributes/memberships/privileges, confirms the OIDC row-format constraint, and checks that P77 authorization binding and the P73 production activation block remain present;
+- a disposable PostgreSQL CI assertion that runs the actual verifier CLI after clean-chain application and rejects an incomplete ledger;
+- an institution-led migration backup/restore/recovery runbook covering backup/PITR evidence, isolated restore, target preflight, lock/duration review, apply/verify, post-migration checks, failure handling and abort conditions.
+
+PR #89 final head `d35362b520284a569aa20c4e6cba1df27d0cf646` passed PostgreSQL repository integration and lint/typecheck/unit tests/production build in CI run 52789712336.
+
+**DBM-007 remains open for institution-specific operational rehearsal.** No institutional backup/PITR operation, restore, representative dataset lock/duration assessment or recovery drill was performed. Passing disposable CI verifies the tool and transaction-level rollback path, not the institution's recovery capability. Institutional deployment remains blocked until the designated DBA, security and clinical governance owners approve and complete the external rehearsal.
