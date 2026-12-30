@@ -112,17 +112,24 @@ export function evaluateSandboxConformance(
   const certification = certificationInput as PublisherCertificationRecord;
   const authorization = authorizationInput as InstitutionalConnectionAuthorization;
   const declaredCapabilityIds = manifest.capabilities.map((c) => c.capabilityId);
-  const requiredCapabilityIds = expected.requiredCapabilityIds ?? declaredCapabilityIds;
+  const rawRequiredCapabilityIds: unknown = expected.requiredCapabilityIds ?? declaredCapabilityIds;
+  const requiredCapabilityIds: string[] = Array.isArray(rawRequiredCapabilityIds)
+    ? rawRequiredCapabilityIds.filter((id): id is string => typeof id === "string")
+    : [];
   const requiredCapabilitySet = new Set(requiredCapabilityIds);
-  const requiredCapabilitiesValid = Array.isArray(requiredCapabilityIds) && requiredCapabilityIds.length > 0 &&
+  const requiredCapabilitiesValid = Array.isArray(rawRequiredCapabilityIds) && requiredCapabilityIds.length > 0 &&
     requiredCapabilitySet.size === requiredCapabilityIds.length &&
-    requiredCapabilityIds.every((id) => typeof id === "string" && id.trim().length > 0 && declaredCapabilityIds.includes(id));
+    requiredCapabilityIds.every((id) => id.trim().length > 0 && declaredCapabilityIds.includes(id));
   if (!requiredCapabilitiesValid) issues.push("REQUIRED_CAPABILITY_INVALID");
-  if (!certification || !requiredCapabilitiesValid || !publisherCertificationMatches(certification, manifest,
-      requiredCapabilityIds, now)) issues.push("CERTIFICATION_INVALID");
-  if (!authorization || !requiredCapabilitiesValid || !institutionalAuthorizationMatches(authorization, {
-    ...expected, requiredCapabilityIds,
-  }, now)) issues.push("AUTHORIZATION_INVALID");
+  const certificationShapeValid = !!certification && Array.isArray(certification.certifiedCapabilityIds);
+  if (!certificationShapeValid || !requiredCapabilitiesValid ||
+      !publisherCertificationMatches(certification, manifest, requiredCapabilityIds, now)) issues.push("CERTIFICATION_INVALID");
+  const authorizationShapeValid = !!authorization && Array.isArray(authorization.facilityRefs) &&
+    Array.isArray(authorization.capabilityGrants);
+  if (!authorizationShapeValid || !requiredCapabilitiesValid ||
+      !institutionalAuthorizationMatches(authorization, { ...expected, requiredCapabilityIds }, now)) {
+    issues.push("AUTHORIZATION_INVALID");
+  }
 
   if (!evidenceInput || typeof evidenceInput !== "object" || Array.isArray(evidenceInput)) {
     return { valid: false, issues: [...issues, "EXECUTION_EVIDENCE_INVALID"], checkedCapabilityIds: requiredCapabilityIds, observedCapabilityIds: [] };
