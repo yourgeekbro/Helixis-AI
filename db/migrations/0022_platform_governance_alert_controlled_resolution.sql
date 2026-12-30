@@ -30,6 +30,20 @@ CREATE TRIGGER helixis_platform_governance_alert_resolutions_immutable
   BEFORE UPDATE OR DELETE ON public.helixis_platform_governance_alert_resolutions
   FOR EACH ROW EXECUTE FUNCTION public.helixis_reject_platform_governance_alert_resolution_mutation();
 
+CREATE OR REPLACE FUNCTION public.helixis_reject_platform_governance_alert_verification_after_resolution()
+RETURNS trigger LANGUAGE plpgsql AS $
+BEGIN
+  IF EXISTS (SELECT 1 FROM public.helixis_platform_governance_alert_resolutions
+    WHERE followup_id=NEW.followup_id) THEN
+    RAISE EXCEPTION 'Remediation verification cannot be appended after alert resolution';
+  END IF;
+  RETURN NEW;
+END;
+$;
+CREATE TRIGGER helixis_platform_governance_alert_verification_before_resolution_guard
+  BEFORE INSERT ON public.helixis_platform_governance_alert_verifications
+  FOR EACH ROW EXECUTE FUNCTION public.helixis_reject_platform_governance_alert_verification_after_resolution();
+
 CREATE OR REPLACE FUNCTION public.helixis_resolve_platform_governance_alert(
   p_verification_id UUID,p_resolver_issuer TEXT,p_resolver_subject TEXT,
   p_rationale TEXT,p_evidence_reference TEXT DEFAULT NULL,p_evidence_sha256 TEXT DEFAULT NULL
@@ -37,6 +51,7 @@ CREATE OR REPLACE FUNCTION public.helixis_resolve_platform_governance_alert(
 RETURNS UUID LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public AS $$
 DECLARE
   v_verification RECORD;
+  v_followup RECORD;
   v_alert RECORD;
   v_resolution_id UUID;
 BEGIN
@@ -56,15 +71,29 @@ BEGIN
     RAISE EXCEPTION 'An active platform operator is required to resolve governance alerts';
   END IF;
 
-  SELECT v.verification_id,v.followup_id,v.verification_result,v.verifier_issuer,
-    v.verifier_subject,v.occurred_at,f.alert_id,f.actor_issuer AS reporter_issuer,
-    f.actor_subject AS reporter_subject
-  INTO v_verification
-  FROM public.helixis_platform_governance_alert_verifications v
-  JOIN public.helixis_platform_governance_alert_followups f ON f.followup_id=v.followup_id
-  WHERE v.verification_id=p_verification_id
-  FOR UPDATE OF v;
+  SELECT followup_id INTO v_verification
+  FROM public.helixis_platform_governance_alert_verifications
+  WHERE verification_id=p_verification_id;
   IF NOT FOUND THEN RAISE EXCEPTION 'Governance remediation verification not found'; END IF;
+
+  -- Serialize resolution with P70's follow-up-locked assessment writes. The
+  -- subsequent statement gets a fresh READ COMMITTED snapshot after any wait.
+  SELECT followup_id,alert_id,actor_issuer AS reporter_issuer,actor_subject AS reporter_subject
+  INTO v_followup
+  FROM public.helixis_platform_governance_alert_followups
+  WHERE followup_id=v_verification.followup_id
+  FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Governance remediation follow-up not found'; END IF;
+
+  SELECT verification_id,followup_id,verification_result,verifier_issuer,
+    verifier_subject,occurred_at
+  INTO v_verification
+  FROM public.helixis_platform_governance_alert_verifications
+  WHERE verification_id=p_verification_id;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Governance remediation verification not found'; END IF;
+  v_verification.alert_id := v_followup.alert_id;
+  v_verification.reporter_issuer := v_followup.reporter_issuer;
+  v_verification.reporter_subject := v_followup.reporter_subject;
   IF v_verification.verification_result <> 'VERIFIED' THEN
     RAISE EXCEPTION 'Only a VERIFIED remediation assessment can resolve a governance alert';
   END IF;
@@ -119,6 +148,8 @@ GRANT UPDATE (verification_id) ON public.helixis_platform_governance_alert_verif
 GRANT INSERT,SELECT ON public.helixis_platform_governance_alert_resolutions
   TO helixis_platform_governance_executor;
 GRANT EXECUTE ON FUNCTION public.helixis_reject_platform_governance_alert_resolution_mutation()
+  TO helixis_platform_governance_executor;
+GRANT EXECUTE ON FUNCTION public.helixis_reject_platform_governance_alert_verification_after_resolution()
   TO helixis_platform_governance_executor;
 GRANT CREATE ON SCHEMA public TO helixis_platform_governance_executor;
 ALTER FUNCTION public.helixis_resolve_platform_governance_alert(uuid,text,text,text,text,text)
