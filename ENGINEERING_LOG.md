@@ -1752,3 +1752,28 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 **Validation**
 - CI run 52749399715 (attempt 3) passed PostgreSQL repository integration and lint/typecheck/unit tests/production build on P75 implementation head `58ebdfe0ae64e6049d9f6534ad300031d70c1b6`. This is implementation-head validation; the subsequent engineering-log-only head is rechecked separately.
 - PR #79 targets main to match the workflow's pull-request branch allowlist; the P75 head retains P74 ancestry, and PR #78 must merge first.
+
+## P76 — trusted sandbox operational validation — 2026-12-30
+
+**Goal**
+- Bind the P44 Ed25519 runner attestation and P45 durable trust/replay records to the P43 conformance result and exact P73/P74 integration scope.
+
+**Changes**
+- Extend `PostgresSandboxRunnerTrustRepository` with `verifyAttestation`, which reads the authoritative runner key and revocation state, verifies the signed evidence and consumes its nonce within one database transaction.
+- Use a per-(issuer,key ID) PostgreSQL advisory transaction lock for both trusted verification and key revocation. If revocation commits first, verification sees the revoked key; if verification holds the lock first, successful nonce consumption commits before revocation proceeds.
+- Preserve P45's append-only key history and nonce primary key. No new migration is required; the trusted registry and durable nonce table remain platform control-plane records.
+- Strengthen P44 time validation so an attestation's issue time must fall inside its trusted key validity interval; reject invalid TTL/skew policy values.
+- Add `validateTrustedSandboxOperationalEvidence`, requiring the transactional trust-service contract and combining signature/replay verification with manifest validation, current publisher certification, institution-authorized capability subset, exact facility/registration/authorization receipt binding and P43 conformance.
+- Return an immutable trusted operational binding only when every gate passes; otherwise return BLOCKED with no binding. A valid signature alone is insufficient.
+- Add synthetic unit tests for trusted validation, signature failure, non-synthetic evidence, scope escalation, malformed scope and missing transactional trust service.
+- Extend PostgreSQL P45 integration coverage for concurrent verification of one signed attestation and revocation-before-verification denial. Add the P45 PostgreSQL integration test to `npm run test:postgres`.
+- Add `docs/trusted-sandbox-operational-validation.md` and update the P73–P78 milestone sequence.
+
+**Safety and limitations**
+- P76 verifies attestation claims and consumes replay nonces; it cannot prove the runner actually enforced isolation, host integrity, or truthfulness of reported observations.
+- No runner is deployed, no connector artifact is downloaded or executed, no credential is retrieved and no source endpoint is contacted. All identities, keys, manifests, receipts and evidence in tests are synthetic.
+- The trusted operational binding is a service result, not yet a durable tenant release record; P78 will package it with the other release evidence.
+- No patient data, EHR/HIS integration, clinical route, chart write or autonomous clinical decision is enabled. Existing P73 production activation/resumption block remains unchanged.
+
+**Validation**
+- Pending P76 PR CI on final head. Acceptance requires PostgreSQL repository integration and lint/typecheck/unit tests/production build to pass.
