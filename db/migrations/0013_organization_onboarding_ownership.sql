@@ -4,14 +4,14 @@
 
 ALTER TABLE helixis_organizations
   ADD COLUMN IF NOT EXISTS review_decision TEXT NOT NULL DEFAULT 'PENDING'
-    CHECK (review_decision IN ('PENDING','APPROVED','REJECTED')),
+    CHECK (review_decision IN ('PENDING','APPROVED','REJECTED','NOT_REQUIRED')),
   ADD COLUMN IF NOT EXISTS review_reason TEXT,
   ADD COLUMN IF NOT EXISTS reviewed_at TIMESTAMPTZ,
   ADD COLUMN IF NOT EXISTS reviewed_by_issuer TEXT,
   ADD COLUMN IF NOT EXISTS reviewed_by_subject TEXT;
 
 UPDATE helixis_organizations SET review_decision=CASE
-  WHEN status='ACTIVE' THEN 'APPROVED' WHEN status='CLOSED' THEN 'REJECTED' ELSE 'PENDING' END
+  WHEN status IN ('ACTIVE','SUSPENDED') THEN 'APPROVED' WHEN status='CLOSED' THEN 'NOT_REQUIRED' ELSE 'PENDING' END
 WHERE review_decision='PENDING';
 
 CREATE TABLE IF NOT EXISTS helixis_platform_operators (
