@@ -47,6 +47,7 @@ test("PostgreSQL tenant authorization enforces RLS, granular roles, facility sco
     await admin.query(fs.readFileSync("db/migrations/0008_oidc_sessions.sql", "utf8"));
     await admin.query(fs.readFileSync("db/migrations/0009_tenant_authorization.sql", "utf8"));
     await admin.query(fs.readFileSync("db/migrations/0010_organization_access_lifecycle.sql", "utf8"));
+    await admin.query(fs.readFileSync("db/migrations/0011_facility_scope_administration.sql", "utf8"));
     await admin.query("CREATE ROLE " + role + " LOGIN PASSWORD '" + password +
       "' NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS");
     await admin.query("GRANT USAGE ON SCHEMA public TO " + role);
@@ -57,6 +58,8 @@ test("PostgreSQL tenant authorization enforces RLS, granular roles, facility sco
     await admin.query("GRANT UPDATE (status,accepted_at,accepted_issuer,accepted_subject) " +
       "ON helixis_organization_invitations TO " + role);
     await admin.query("GRANT UPDATE (status,updated_at) ON helixis_organization_memberships TO " + role);
+    await admin.query("GRANT UPDATE (status,updated_at) ON helixis_organization_facilities TO " + role);
+    await admin.query("GRANT DELETE ON helixis_membership_facilities TO " + role);
     await admin.query("GRANT UPDATE (status) ON helixis_organization_invitations TO " + role);
     await admin.query("GRANT SELECT,INSERT ON helixis_organization_access_events TO " + role);
     await admin.query("GRANT SELECT,INSERT ON helixis_web_sessions TO " + role);
@@ -181,6 +184,8 @@ test("PostgreSQL tenant authorization enforces RLS, granular roles, facility sco
     assert.equal(overview.name, "Synthetic Hospital");
     assert.equal(overview.status, "ACTIVE");
     assert.deepEqual(overview.facilities.map((facility) => facility.facilityId).sort(), ["facility-one", "facility-two"]);
+    const facilityCreatedEvents = await repository.listAccessEvents({ tenantId: "tenant-one", limit: 100 });
+    assert.ok(facilityCreatedEvents.some((event) => event.eventType === "FACILITY_CREATED" && event.targetFacilityId === "facility-one"));
 
     const wrongEmail = {
       issuer: "https://identity.example.test", subject: "clinician-1",
