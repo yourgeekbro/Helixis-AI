@@ -2182,3 +2182,21 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 
 **Validation**
 - Documentation/research only. CI validation is pending on this pull request; no SAML runtime behavior is claimed.
+
+
+## P89.2 — Node-SAML exact-release source and dependency review (interim) — 2026-12-31
+
+**Scope and findings**
+- Inspected the exact upstream `@node-saml/node-saml@5.3.0` source tag, published package manifest and lockfile, plus selected `xml-crypto@6.4.0` and `@xmldom/xmldom@0.8.15` source paths.
+- Correctly resolved the npm lockfile's nested package paths: 17 production package entries, including two nested XPath versions and a nested xmlbuilder version. All enumerated package licenses are MIT except `sax@1.6.1` (BlueOak-1.0.0).
+- Confirmed meaningful signature protections: one same-document reference, parent-element binding, duplicate referenced-ID rejection, signature-count/transform limits, and extraction from xml-crypto's verified signed reference output.
+- Confirmed material integration gaps: `validateInResponseTo` defaults to `never`; assertion replay protection defaults off; atomic `consumeAsync` is optional and otherwise falls back to non-atomic read/delete; Destination/Recipient mismatches are warning-only in this release; inbound algorithm allowlisting is not exposed by the reviewed options; POST response validation has no internal body-size or absolute-deadline control; the parser helper does not explicitly reject DTDs.
+- Helixis must provide a strict verified-XML policy adapter, pre-parser DTD rejection, bounded POST ingress, explicit modern inbound algorithm checks, and a persistent atomic tenant/provider-scoped replay store before any candidate can pass P89.2.
+- Found an independent baseline hygiene issue: current `package.json` declares `openid-client`, `pg` and `@types/pg`, but current `package-lock.json` root metadata and package entries omit them. This must be reconciled separately before adding any dependency.
+
+**Decision**
+- Node-SAML remains the leading candidate, not approved or selected. P89.2 is explicitly **interim / in progress**; remaining parser, full dependency advisory/source, adapter, replay concurrency and adversarial test gates are recorded in `docs/p89-saml-source-security-review.md`.
+- No SAML package was installed or added. No runtime route, migration, provider record, secret, IdP connection, clinical data or production configuration was changed. OIDC remains unchanged. No paid service or institutional infrastructure was used. DBM-007 remains pending.
+
+**Validation**
+- Static source/lockfile inspection only. No SAML runtime test or security test is claimed. PR CI validation will be recorded after it completes.

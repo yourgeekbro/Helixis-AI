@@ -1,0 +1,188 @@
+# P89.2 — Node-SAML exact-release source and dependency review
+
+**Assessment date:** 2026-12-31  
+**Candidate inspected:** `@node-saml/node-saml@5.3.0`, immutable source tag `v5.3.0`  
+**Scope:** Static review of the published package manifest/lockfile and selected implementation paths in Node-SAML, xml-crypto and xmldom. This is not a penetration test, runtime test, complete audit of every dependency source file, or approval to integrate the package.
+
+## Interim decision
+
+**Keep Node-SAML as the leading candidate, but do not approve or install it. P89.2 remains open.**
+
+The exact release is MIT-licensed and declares Node.js `>=18`. Its signature-verification path has meaningful protections: it requires a single same-document signature reference, checks that the referenced element is the signature's parent, rejects duplicate referenced `ID` values and multiple signatures, limits transform count, and returns the XML bytes actually covered by the verified signature. The response-validation path can require both a signed Response and a signed Assertion.
+
+However, source inspection found several controls that Helixis must not assume the library enforces:
+
+1. The default `validateInResponseTo` is `never`; assertion replay rejection is disabled by default.
+2. A custom cache's atomic `consumeAsync` method is optional. Without it, request consumption falls back to separate read and delete operations, which are race-prone.
+3. The signed Response Destination and bearer SubjectConfirmation Recipient checks currently emit deprecation warnings for missing/mismatched values; they are not fail-closed rejections in this release.
+4. No inbound signature/digest algorithm allowlist option was found in the reviewed Node-SAML constructor options. Outbound signing options do not prove that inbound signatures are restricted to Helixis-approved algorithms.
+5. The POST response method base64-decodes and parses the supplied response without an internal POST payload-size limit or absolute processing deadline. The Redirect binding has a separate `maxRedirectMessageBytes` option; that is not a POST-body limit.
+6. The XML parser helper does not explicitly reject a document type declaration. Helixis must reject DTD-bearing input before parsing and test DTD/entity/XInclude behavior at the adapter boundary.
+
+These gaps may be addressable by a narrow Helixis validation adapter and strict route/cache controls, but that must be proven with adversarial tests before selection.
+
+## Exact release and dependency inventory
+
+The source was inspected from the upstream `v5.3.0` tag, and the published package lockfile was traversed using npm lockfile package paths (including nested dependency copies).
+
+- Package version: `5.3.0`
+- Upstream release publication: 2026-12-28
+- Package license: MIT
+- Declared runtime: Node.js `>=18`
+- Runtime dependency graph: **17 resolved package entries** (including nested duplicate versions)
+- No package was installed in Helixis, imported, executed, or added to its lockfile.
+
+Resolved production package entries:
+
+| Package path | Version | License |
+|---|---:|---|
+| `@types/qs` | 6.15.1 | MIT |
+| `@types/xml-encryption` | 1.2.4 | MIT |
+| `@types/node` | 18.19.130 | MIT |
+| `undici-types` | 5.26.5 | MIT |
+| `@types/xml2js` | 0.4.14 | MIT |
+| `@xmldom/is-dom-node` | 1.0.1 | MIT |
+| `@xmldom/xmldom` | 0.8.15 | MIT |
+| `xml-crypto` | 6.4.0 | MIT |
+| `xml-crypto/node_modules/xpath` | 0.0.33 | MIT |
+| `xml-encryption` | 3.1.0 | MIT |
+| `escape-html` | 1.0.3 | MIT |
+| `xml-encryption/node_modules/xpath` | 0.0.32 | MIT |
+| `xml2js` | 0.6.2 | MIT |
+| `sax` | 1.6.1 | BlueOak-1.0.0 |
+| `xml2js/node_modules/xmlbuilder` | 11.0.1 | MIT |
+| `xmlbuilder` | 15.1.1 | MIT |
+| `xpath` | 0.0.35 | MIT |
+
+The two nested XPath versions and the nested xmlbuilder version are intentional lockfile resolutions, not interchangeable with the top-level copies. Any future update must regenerate and review the complete lockfile rather than infer the tree from package.json ranges.
+
+The package includes `xml-encryption` and supports encrypted assertions when a decryption key is configured. P88 excludes encrypted assertions. Helixis must not configure `decryptionPvk`; encrypted assertions must be rejected, not silently brought into scope.
+
+## Source review findings
+
+### 1. XML parser and document-type handling
+
+Reviewed source:
+
+- `src/xml.ts`: `parseDomFromString`, `parseXml2JsFromString`
+- `@xmldom/xmldom@0.8.15`: DOM parser implementation
+
+Positive findings:
+
+- Node-SAML creates the DOM parser with explicit `error` and `fatalError` callbacks that reject parsing. This is relevant because xmldom 0.8.15 reports some malformed constructs as recoverable parser errors.
+- The reviewed path does not configure an external entity resolver, schema loader, or XInclude processor.
+- The exact xmldom 0.8.15 version includes fixes for the published 0.8.x parser issues affecting earlier releases, including malformed end-tag acceptance and parser denial-of-service cases.
+
+Residual requirements:
+
+- Node-SAML's parser helper does not pass an explicit option that forbids DTDs, nor does it reject `DocumentType` after parsing. xmldom's parser source handles a DTD event and creates a document type node. xml-crypto 6.4.0 documents that it does not process a document type declaration and warns that signing/verifying documents containing one is deprecated, but this is not a substitute for rejecting it at the ingress boundary.
+- No schema validation is performed by the reviewed Node-SAML path; parsing XML into a DOM or xml2js object is not SAML schema validation.
+- The absence of a configured external resolver is encouraging but does not complete the P88 proof for external general/parameter entities, internal entity expansion, or XInclude.
+
+**Required Helixis controls:** reject any `DOCTYPE` before handing input to Node-SAML; never enable decryption; use no network-backed schema/entity resolver; cap the raw POST body and decoded XML size; test external and internal entity, parameter entity, XInclude, deep nesting, high attribute count, malformed XML, and document-type fixtures. All must fail closed without outbound network access.
+
+### 2. XML signature verification and verified-node extraction
+
+Reviewed source:
+
+- Node-SAML `src/xml.ts`: `getVerifiedXml`
+- Node-SAML `src/saml.ts`: `validatePostResponseAsync`
+- xml-crypto `v6.4.0`: `SignedXml` verification path
+
+Positive findings:
+
+- A target element with multiple XMLDSig Signature children is rejected.
+- A signature must contain exactly one reference.
+- The reference must be a same-document fragment reference; external or bare resource references are rejected.
+- The referenced `ID` must resolve to exactly one element and that element must be the signature's parent.
+- Quote characters in the reference ID are rejected before XPath construction.
+- Transform counting deliberately counts Transform elements by local name, regardless of namespace, because xml-crypto executes transforms without checking their namespace; more than two are rejected.
+- After cryptographic verification, Node-SAML returns `getSignedReferences()[0]`. The response path builds the assertion profile from verified XML rather than re-reading an untrusted assertion from the original document.
+- The response path rejects multiple assertions and separately verifies the assertion when `wantAssertionsSigned` is enabled.
+- The exact xml-crypto 6.4.0 dependency is above the fixed version 6.0.1 for the critical multiple-reference signature-verification bypass disclosed in 2025.
+
+Residual requirements:
+
+- Helixis must use only the public `SAML` response-validation API and the verified assertion returned by its profile. Do not import internal `lib/xml` helpers, call deprecated `validateSignature()`, subclass validation methods, or extract identity fields from the original `SAMLResponse`.
+- Keep both Response and Assertion signatures required explicitly, even where a library default currently happens to be secure.
+- Add Helixis tests for duplicate IDs across supported ID spellings, nested/ambiguous signatures, duplicate assertions, multiple references, wrong reference target, wrapping attempts, and signature verification against the wrong pinned certificate.
+
+### 3. Issuer, audience, destination, recipient and time conditions
+
+Source inspection confirms that the library has checks for issuer, audience, time conditions and request correlation. But defaults and warning-only checks matter:
+
+- `validateInResponseTo` defaults to `never`; configure `always`.
+- `idpIssuer` is optional and can explicitly be disabled; Helixis must supply the exact institution-configured IdP entity ID.
+- `audience` has a fallback to the SP issuer; Helixis must set the exact expected SP entity ID explicitly.
+- `wantAuthnResponseSigned` currently defaults to true, while `wantAssertionsSigned` uses a library constant. Set both to true explicitly.
+- `maxAssertionAgeMs` defaults to zero (no additional maximum age cap). Set a finite maximum consistent with the institution's approved profile.
+- `acceptedClockSkewMs` defaults to zero. Set an explicit small, institution-approved value.
+- In this release, the Destination and bearer Recipient helpers issue deprecation warnings for missing or mismatched values. They do not themselves reject those values. This does not meet P88's strict Destination/Recipient requirement without an independent Helixis check over the verified Response/Assertion.
+- The exact count and values of Assertion Issuer and SubjectConfirmation entries must be checked against the P88 profile by Helixis. A library warning is not an authorization decision.
+
+**Required Helixis controls:** after library verification, independently enforce exact issuer, audience, response Destination, ACS/Recipient, bearer SubjectConfirmation, status, subject, NotBefore/NotOnOrAfter, authentication instant and maximum age against the verified XML. Missing or ambiguous required fields must reject the callback.
+
+### 4. Request correlation and replay protection
+
+The source exposes two atomic cache hooks:
+
+- `consumeAsync(key)` atomically removes and returns a request ID.
+- `saveIfAbsentAsync(key, value, expiresAtMs)` atomically stores an assertion replay marker only if absent.
+
+Important behavior:
+
+- The custom cache interface makes both methods optional.
+- If `consumeAsync` is absent, request consumption falls back to `getAsync` followed by `removeAsync`; two concurrent callbacks can race.
+- `rejectReplayedAssertions` defaults to false. Enabling it requires `saveIfAbsentAsync`.
+- The built-in cache is in-memory and process-local. It is not sufficient for multi-instance deployment, restart survival or durable institutional replay controls.
+
+**Required Helixis controls:** implement a tenant/provider-scoped persistent cache with atomic consume and atomic insert-if-absent operations; reject construction if either capability is unavailable; set `validateInResponseTo: "always"` and `rejectReplayedAssertions: true`; prove concurrent duplicate callbacks allow at most one success across multiple service instances. Request IDs must be bound to the tenant, provider, SP entity ID, ACS, browser correlation and expiry in Helixis' transaction layer.
+
+### 5. Algorithms and processing limits
+
+- The package exposes outbound `signatureAlgorithm` and `digestAlgorithm` options. The reviewed constructor options do not expose an equivalent inbound signature/digest allowlist.
+- xml-crypto supports multiple XML signature algorithms; relying on its supported set is not equivalent to the narrow P88 modern-algorithm policy.
+- The Redirect binding has `maxRedirectMessageBytes`, but `validatePostResponseAsync` decodes the supplied Base64 response and parses it without a corresponding internal POST response-size limit.
+- Parsing and XML signature verification are synchronous CPU work in the Node.js process. The library does not provide an absolute wall-clock processing deadline for POST validation.
+
+**Required Helixis controls:** enforce a strict HTTP body limit before form parsing, a decoded XML byte limit before library invocation, and a bounded request lifecycle. Independently reject SHA-1 and every signature/digest/canonicalization/transform algorithm not explicitly approved by the institution. Test oversized, compressed/expanded, deeply nested, transform-heavy and slow/aborted requests. A JavaScript request timeout alone cannot interrupt synchronous CPU work; size and structural limits are mandatory.
+
+### 6. Certificate trust and rollover
+
+- The library verifies against the configured `idpCert` values; it does not need to trust a certificate embedded in the SAML message.
+- It supports a certificate array or callback. Helixis should use only a server-controlled, versioned certificate set from the institution-controlled provider record; do not fetch or trust replacement certificates from assertion contents or browser input.
+- Rollover must remain an independently approved provider configuration change with audit history. No trust-on-first-use or automatic metadata trust changes.
+
+## Advisory and release review
+
+- Node-SAML 5.3.0's release notes include changes for transform counting, replay-key separation, safer Redirect signature-algorithm lookup and other hardening. The npm package page documents the corresponding current behavior.
+- The Node-SAML critical signature-verification issue affecting versions through 5.0.1 was fixed in 5.1.0.
+- The 2025 xml-crypto multiple-reference signature bypass affected versions below 6.0.1; Node-SAML 5.3.0's lockfile resolves xml-crypto 6.4.0.
+- xmldom 0.8.15 is the patched 0.8.x release for the published 2026 parser issues affecting versions through 0.8.14.
+- The 2026 Node-SAML advisories affecting versions through 5.2.0 were reviewed in P89.1; 5.3.0 is the first version identified as fixing the transform-counting and Redirect SigAlg issues. This still requires rechecking immediately before any future package pin.
+
+This is a version-specific advisory screen, not a guarantee that no unknown or newly disclosed issue exists. Re-run the advisory review and inspect the exact lockfile again before P89.4 selection.
+
+## Helixis repository baseline issue discovered
+
+The current Helixis `main` branch's `package.json` declares `openid-client`, `pg` and `@types/pg`, but the current `package-lock.json` root metadata does not list them and contains no corresponding package entries. The manifest and lockfile are therefore inconsistent in the inspected main revision.
+
+This is not changed by P89.2 and is not attributed to Node-SAML. It must be reconciled in a separate baseline dependency-hygiene change before adding any SAML package, so the final dependency tree and CI installation behavior are reproducible.
+
+## P89.2 exit status
+
+| Review gate | Status |
+|---|---|
+| Exact Node-SAML release and package lock inspected | Complete |
+| Production dependency tree and declared licenses enumerated | Complete |
+| Node-SAML signature verification and verified-node flow inspected | Complete |
+| Parser/DTD/external entity behavior proven with adversarial tests | Pending |
+| Full transitive dependency source/advisory review | Pending |
+| Inbound algorithm restrictions demonstrated | Pending |
+| Destination/Recipient strict fail-closed adapter demonstrated | Pending |
+| Durable atomic replay cache and concurrent multi-instance tests | Pending |
+| POST size/deadline and CPU-abuse controls tested | Pending |
+| Exact-version Helixis adversarial fixture suite | Pending |
+| Independent security review and residual-risk acceptance | Pending |
+
+**No library selection is made in P89.2.** P89.3 interface work and P89.4 final dependency decision remain blocked on the unresolved P89.2 gates. OIDC remains unchanged. No dependency, application route, migration, provider record, secret, live IdP or production setting was added or changed. No live patient data or institutional infrastructure was used. DBM-007 remains pending.
