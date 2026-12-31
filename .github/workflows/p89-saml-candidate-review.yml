@@ -129,7 +129,7 @@ jobs:
       - name: Compile the legacy scoped XSD validator helper
         working-directory: samlify-source
         run: |
-          validator_entry="$(find node_modules -path '*/@authenio/xsd-schema-validator/lib/validator.js' -print -quit)"
+          validator_entry="$(find samlify-source/node_modules -path '*/@authenio/xsd-schema-validator/lib/validator.js' -print -quit)"
           test -n "$validator_entry"
           validator_root="$(dirname "$(dirname "$validator_entry")")"
           echo "XSD validator entry: $validator_entry"
