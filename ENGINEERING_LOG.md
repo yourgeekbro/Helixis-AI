@@ -2268,3 +2268,14 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - No SAML package, runtime route, adapter, provider record, migration, secret, live IdP or clinical data path changed. OIDC unchanged. DBM-007 remains pending.
 
 **Validation evidence:** candidate-review GitHub Actions run #5 and its uploaded artifact; PR #105 normal CI is tracked separately. Exact final run results will be appended after it completes.
+
+
+## P89.2 — candidate evidence quality correction — 2026-12-31
+
+- Inspected PR #105's exact candidate-review Actions artifact (run #52918333665, artifact #18310656779; SHA-256 `7fe4ab98d2235800c375bea71aee3f664067fadee9b8ebd6cac26d45efc73cdf`).
+- Verified Node-SAML v5.3.0 upstream tests: 806 passing. Production dependency audit: 0 reported vulnerabilities across 17 locked production package entries; licenses: 16 MIT and one BlueOak-1.0.0. Full graph audit: 9 development dependency advisories (2 high, 6 moderate, 1 low), with fix availability varying by dependency.
+- Verified samlify 2.15.1 upstream tests: 481 passing and TypeScript build successful. Its isolated npm production audit reported 0 known vulnerabilities for the generated package lock.
+- **Evidence defect found:** the first samlify parser probe loaded `build/api.js`, but the exact release emits `build/src/api.js`. The probe caught the module-not-found error and mislabeled it as a rejected DOCTYPE. That parser result is invalid and is explicitly withdrawn. A correction now loads the actual emitted module and distinguishes direct DOM parser behavior from the pre-parser SAML ingress guard.
+- The samlify source probe uses static source-pattern checks for several controls; it is not a substitute for end-to-end negative fixtures. The independent reviewer checklist remains mandatory.
+- The corrected workflow additionally records a complete production dependency/license inventory for the generated samlify npm lockfile.
+- Technical disposition remains Node-SAML 5.3.0 **NO-GO** and samlify 2.15.1 **NOT APPROVED**. No SAML library is selected or integrated. Independent security review and written residual-risk acceptance cannot be self-attested and remain an external approval gate.
