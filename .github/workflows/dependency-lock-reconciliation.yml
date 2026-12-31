@@ -36,8 +36,6 @@ jobs:
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
-    env:
-      HELIXIS_TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/helixis_test
     steps:
       - name: Check out the dependency-hygiene PR branch
         uses: actions/checkout@v4
@@ -111,9 +109,13 @@ jobs:
         run: npm run build
 
       - name: PostgreSQL integration tests
+        env:
+          HELIXIS_TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/helixis_test
         run: npm run test:postgres
 
       - name: Ordered migration chain validation
+        env:
+          HELIXIS_TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/helixis_test
         run: npm run test:migrations
 
       - name: Upload reconciled lockfile evidence
