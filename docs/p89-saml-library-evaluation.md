@@ -145,3 +145,34 @@ Before a final selection or dependency addition:
 10. Record any residual risk and obtain explicit review before P89.4 selects a dependency.
 
 **P89.1 result:** comparative research recorded; two candidates retained for deeper review; no dependency selected or added. P89.2–P89.4 remain open.
+
+
+## P89.2 final technical update — 2026-12-31
+
+The P89.2 exact-source review supersedes the preliminary P89.1 preference above.
+
+### Node-SAML 5.3.0
+
+The separate candidate review workflow completed successfully:
+
+- Exact upstream tag commit: 5157a14e85df395e8a6fc906fab70668f9f31bd0.
+- Upstream suite: 806 passing tests.
+- Production dependency audit: 0 reported vulnerabilities.
+- Full graph audit: 9 vulnerable development dependency packages (2 high, 6 moderate, 1 low); the affected lockfile nodes were marked dev-only.
+- Helixis probes accepted a SHA-1-signed Response/Assertion with mismatched Destination and Recipient; parsed a DOCTYPE and malformed XML without throwing; and reproduced two concurrent acceptances when the optional atomic request-consume cache method was absent.
+
+**Revised disposition: NO-GO.** These are direct P88 blockers. Node-SAML 5.3.0 is not approved or installed.
+
+### samlify 2.15.1
+
+A targeted review of the exact 2.15.1 release source found stronger fail-closed parser/schema-validator behavior, audience restriction checks, verified-assertion extraction and explicit replay/request-correlation hooks. It also found material gaps: absent Destination/Recipient values are accepted, the inbound allowlist does not cover canonicalization or Transform algorithms, a receive-side requirement for a signed Assertion was not established by the reviewed flow, POST size/CPU limits remain external, and both request correlation and atomic replay state must be supplied by Helixis. Its schema validator is an additional dependency requiring separate review; the documented validator is old and Java-backed.
+
+The package is above the published fixed versions for CVE-2025-47949 (2.10.0), CVE-2026-46490 (2.13.0), and the maintainer-reported GHSA-63ch-w8pw-4mf2 fix (2.15.0). That does not close the P88 source gaps or substitute for a full transitive audit.
+
+**Revised disposition: NOT APPROVED.** No SAML library is selected.
+
+### Decision and gates
+
+P89.2 technical assessment is complete as a **no-go for both candidates**. The prior primary preference for Node-SAML is withdrawn. No SAML dependency, route, adapter, migration, provider record, secret, IdP connection, or production setting has been added. P89.3/P89.4 and all SAML implementation remain blocked until a different candidate (or a properly remediated release) passes exact-version adversarial tests and independent security review. The independent review must be performed by a reviewer not responsible for this implementation; it is not self-certified here.
+
+See docs/p89-saml-source-security-review.md and docs/p89-saml-independent-review-checklist.md for full evidence and review criteria.
