@@ -272,3 +272,20 @@ A subsequent advisory cross-check identified CVE-2026-142213 affecting xml2js ve
 
 References: CVE-2026-142213 advisory (VulnCheck / OSV) and upstream xml2js PR #724. The PR's proposed fix uses a global replacement and adds a multiple-sequence round-trip test; it was open and not merged in the checked upstream state.
 
+
+
+## P89.2 — reproducible exact-version candidate test harness
+
+A review-only CI harness has been added on the isolated branch `test/p89-candidate-security-repro`. It checks out Helixis and upstream Node-SAML separately; Node-SAML is pinned to the immutable `v5.3.0` tag and is installed only in the separate candidate checkout. It is not added to the Helixis package manifest or lockfile and is not imported by application code.
+
+When this PR's candidate-review workflow runs, it will:
+
+- Run `npm ci` against the candidate's own lockfile and execute the complete upstream Node-SAML test suite.
+- Generate a production dependency inventory containing each lockfile path, exact version, declared license, package source and engine constraint.
+- Run current `npm audit --omit=dev` and full-graph `npm audit`, preserve both machine-readable reports and their exit codes, and upload the raw evidence.
+- Exercise the upstream signed Response+Assertion fixture with the configured callback deliberately different from its signed Destination and bearer Recipient, and verify the exact signature/digest algorithms contained in that fixture.
+- Probe the candidate XML parser's document-type and malformed-XML behavior, the conditional xml2js multi-CDATA round-trip case, and a deterministic concurrent request-ID test contrasting the optional get/remove fallback with atomic `consumeAsync`.
+
+The Helixis probe is deliberately a **reproduction harness**, not a compliance test: a green result means that the candidate's known limitations were reproduced as expected. It must not be interpreted as security approval. If the probe or upstream suite shows behavior different from the source review, the discrepancy must be investigated before changing the candidate disposition.
+
+**Current status:** the workflow and scripts are committed to a review branch; their first CI execution and audit artifacts are pending. No runtime SAML dependency, route, adapter, migration, provider setting, secret, live IdP or clinical-data connection has been added. P89.2 remains open. Independent security review and written residual-risk acceptance remain external exit gates.
