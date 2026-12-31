@@ -1,9 +1,9 @@
 # P89 SAML independent security review and residual-risk record
 
-**Status:** Awaiting independent reviewer  
+**Status:** Awaiting independent human security reviewer  
 **Purpose:** Required before P89.4 selects a SAML library or any SAML implementation begins.
 
-This review must be completed by a security reviewer who did not implement the SAML library evaluation, candidate probes, or proposed Helixis adapter. The author of the review cannot self-approve this record.
+This review must be completed and personally attested by a qualified human security reviewer who did not implement the SAML library evaluation, candidate probes, or proposed Helixis adapter. An AI-generated assessment, automated workflow, or engineering-team self-review is supporting material only and does not satisfy this independent human gate. The reviewer must record relevant SAML/XML-signature security competence and a conflict-of-interest declaration. The author of the review cannot self-approve this record.
 
 ## Review package
 
@@ -27,9 +27,19 @@ The reviewer should independently reproduce or challenge each result, not merely
 - [ ] Raw POST form size, decoded XML size, depth, node count, attributes, transform count and processing budget are enforced before/at parser boundaries.
 - [ ] Signature verification rejects duplicate IDs, multiple or ambiguous signatures/assertions, wrapping, unexpected reference targets, external references, and untrusted embedded certificates.
 - [ ] Only the exact verified assertion node is used for identity extraction. Unsigned Response fields are never treated as authenticated.
-- [ ] Strict inbound allowlists cover SignatureMethod, DigestMethod, CanonicalizationMethod and every Transform algorithm; SHA-1 and unknown/weak algorithms are rejected.
-- [ ] Signed Response and signed Assertion requirements are both enforced fail closed.
-- [ ] Issuer, audience, status, Destination, Recipient, ACS, bearer SubjectConfirmation, NotBefore, NotOnOrAfter, authentication instant and maximum age are exact and fail closed when missing or ambiguous.
+- [ ] Exact initial SignatureMethod allowlist is enforced: RSA-SHA256 only (`http://www.w3.org/2001/04/xmldsig-more#rsa-sha256`).
+- [ ] Exact initial DigestMethod allowlist is enforced: SHA-256 only (`http://www.w3.org/2001/04/xmlenc#sha256`).
+- [ ] Exact initial SignedInfo CanonicalizationMethod allowlist is enforced: Exclusive C14N 1.0 without comments only (`http://www.w3.org/2001/10/xml-exc-c14n#`).
+- [ ] Exact Reference Transform sequence is enforced in order: Enveloped Signature (`http://www.w3.org/2000/09/xmldsig#enveloped-signature`), then Exclusive C14N 1.0 without comments (`http://www.w3.org/2001/10/xml-exc-c14n#`); no parameters or additional transforms.
+- [ ] XPath, XPath Filter 2.0, XSLT, XPointer, custom/unknown transforms, transform reordering, extra transforms, unapproved parameters, SHA-1 and all unlisted algorithms are rejected.
+- [ ] Only RSA signing keys of at least 2048 bits are accepted in the initial profile; weak keys, other key families and algorithm/key mismatches are rejected.
+- [ ] At least one valid signature cryptographically covers the exact Assertion consumed: either a signature referencing the exact Assertion ID, or a Response signature referencing the exact Response ID and covering the complete Response including that Assertion.
+- [ ] A Response signature is not required when the exact Assertion is directly signed; an Assertion signature is not required when the complete Response including the exact Assertion is signed.
+- [ ] If both signatures are present, both are independently validated. Any invalid, extra, unexpected, ambiguous or improperly targeted signature causes rejection; no fallback is allowed.
+- [ ] In Assertion-only mode, only the signed Assertion supplies identity, issuer, subject, audience, conditions, authentication statement, signed bearer Recipient and signed SubjectConfirmationData.InResponseTo. Unsigned Response fields are never trusted for identity, correlation, routing, tenant/provider selection or authorization.
+- [ ] In Assertion-only mode, Response-level Destination/InResponseTo/Issuer/Status are required consistency checks only; mismatches reject, but matching unsigned values do not establish trust. InResponseTo correlation must come from the signed Assertion and match the server-held transaction.
+- [ ] In Response-signature mode, the verified Response signature covers the complete Response and the exact Assertion consumed; covered Response fields may be relied upon only after verification.
+- [ ] Signed Assertion issuer, audience, Recipient, ACS, bearer SubjectConfirmation, NotBefore, NotOnOrAfter, authentication instant and maximum age are exact and fail closed when missing or ambiguous. Response-level fields are trusted only when covered by a verified Response signature; otherwise they are rejection-only consistency checks.
 - [ ] SP-initiated InResponseTo is bound to a server-generated request transaction, tenant, provider, SP entity ID, ACS, browser correlation and expiry.
 - [ ] Request consumption and assertion replay insertion are atomic and durable across processes, instances and restarts. Concurrent replay permits at most one success.
 - [ ] Encrypted assertions, unsolicited responses and all out-of-profile bindings are rejected.
@@ -50,13 +60,16 @@ The reviewer should independently reproduce or challenge each result, not merely
 The current engineering assessment is no-go for Node-SAML 5.3.0 and not approved for samlify 2.15.1. The reviewer should either:
 
 1. Confirm the no-go decision and require a different candidate or a remediated release; or
-2. Identify exact, testable controls that close every P88/P89 gap for a specific immutable candidate version, with evidence and residual risks.
+2. Identify exact, testable controls that close every mandatory P88/P89 gap for a specific immutable candidate version, with evidence and residual risks.
+
+A residual-risk statement or owner acceptance cannot waive a mandatory P88 requirement, an invalid signature, an unsigned/incorrectly covered Assertion, weak or unapproved cryptographic algorithms, non-atomic replay/correlation, or another fail-closed authentication requirement. A candidate with any such unresolved failure remains NO-GO / NOT APPROVED.
 
 Do not accept a warning, documentation promise, metadata flag, test-only fake cache, direct-dependency scan, or passing upstream unit suite as a substitute for a fail-closed security control.
 
 ## Independent reviewer decision (reviewer completes)
 
-- Reviewer name / organization:
+- Reviewer full name / organization:
+- Relevant SAML, XML Signature and application-security competence / experience:
 - Independence / conflict-of-interest declaration:
 - Exact candidate package and version reviewed (or “no candidate approved”):
 - Exact source commit and lockfile digest:
