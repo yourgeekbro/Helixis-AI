@@ -18,7 +18,7 @@ concurrency:
 
 jobs:
   reconcile:
-    if: github.event.pull_request.number == 106 && github.event.pull_request.head.ref == 'chore/reconcile-package-lock' && github.event.pull_request.head.repo.full_name == github.repository
+    if: github.event.pull_request.number == 106 && github.actor == 'yourgeekbro' && github.event.pull_request.head.ref == 'chore/reconcile-package-lock' && github.event.pull_request.head.repo.full_name == github.repository
     name: Regenerate, validate, and commit npm lockfile
     runs-on: ubuntu-latest
     timeout-minutes: 35
