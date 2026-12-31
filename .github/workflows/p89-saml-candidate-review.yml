@@ -1,0 +1,112 @@
+name: P89.2 Node-SAML candidate review
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "scripts/p89/**"
+      - ".github/workflows/p89-saml-candidate-review.yml"
+      - "docs/p89-saml-source-security-review.md"
+      - "ENGINEERING_LOG.md"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: p89-saml-candidate-review-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  candidate-review:
+    name: Exact-release source, tests, audit, and adversarial probes
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Check out Helixis
+        uses: actions/checkout@v4
+        with:
+          path: helixis
+
+      - name: Check out immutable Node-SAML candidate tag
+        uses: actions/checkout@v4
+        with:
+          repository: node-saml/node-saml
+          ref: v5.3.0
+          path: candidate
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Verify candidate tag and install its exact lockfile
+        working-directory: candidate
+        run: |
+          test "$(node -p "require('./package.json').version")" = "5.3.0"
+          npm ci --no-audit --no-fund
+          mkdir -p "$GITHUB_WORKSPACE/review-artifacts"
+          {
+            echo "git_tag=v5.3.0"
+            echo "git_commit=$(git rev-parse HEAD)"
+            echo "node=$(node --version)"
+            echo "npm=$(npm --version)"
+          } > "$GITHUB_WORKSPACE/review-artifacts/candidate-source.txt"
+          cp package.json package-lock.json "$GITHUB_WORKSPACE/review-artifacts/"
+
+      - name: Run complete upstream Node-SAML test suite
+        working-directory: candidate
+        run: |
+          set -o pipefail
+          npm test 2>&1 | tee "$GITHUB_WORKSPACE/review-artifacts/upstream-node-saml-tests.log"
+
+      - name: Produce production dependency and license inventory
+        run: |
+          node helixis/scripts/p89/dependency-report.cjs "$GITHUB_WORKSPACE/candidate" \
+            > "$GITHUB_WORKSPACE/review-artifacts/production-dependency-inventory.json"
+
+      - name: Audit production dependency graph
+        working-directory: candidate
+        shell: bash
+        run: |
+          set +e
+          npm audit --omit=dev --json > "$GITHUB_WORKSPACE/review-artifacts/npm-audit-production.json"
+          code=$?
+          printf '%s\n' "$code" > "$GITHUB_WORKSPACE/review-artifacts/npm-audit-production-exit-code.txt"
+          node -e '
+            const fs = require("fs");
+            const p = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
+            console.log(JSON.stringify({
+              metadata: p.metadata && p.metadata.vulnerabilities,
+              advisories: Object.entries(p.vulnerabilities || {}).map(([name, value]) => ({
+                name, severity: value.severity, isDirect: value.isDirect,
+                range: value.range, fixAvailable: value.fixAvailable,
+                via: value.via
+              }))
+            }, null, 2));
+          ' "$GITHUB_WORKSPACE/review-artifacts/npm-audit-production.json" || true
+          exit 0
+
+      - name: Audit full candidate dependency graph
+        working-directory: candidate
+        shell: bash
+        run: |
+          set +e
+          npm audit --json > "$GITHUB_WORKSPACE/review-artifacts/npm-audit-full.json"
+          code=$?
+          printf '%s\n' "$code" > "$GITHUB_WORKSPACE/review-artifacts/npm-audit-full-exit-code.txt"
+          exit 0
+
+      - name: Run Helixis candidate-specific security probes
+        run: |
+          node helixis/scripts/p89/candidate-probe.cjs "$GITHUB_WORKSPACE/candidate" \
+            | tee "$GITHUB_WORKSPACE/review-artifacts/candidate-security-probes.json"
+
+      - name: Upload reproducible review evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: p89-saml-node-saml-5.3.0-review
+          path: review-artifacts/
+          if-no-files-found: warn
+          retention-days: 30
