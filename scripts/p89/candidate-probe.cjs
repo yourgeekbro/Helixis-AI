@@ -254,12 +254,12 @@ async function main() {
   const xml2js = require(require.resolve("xml2js", { paths: [root] }));
   const cdataValue = "alpha ]]> beta ]]> gamma";
   const plainXml = new xml2js.Builder({ headless: true }).buildObject({ root: cdataValue });
-  const plainRoundTrip = await xml2js.parseStringPromise(plainXml);
+  const plainRoundTrip = await xml2js.parseStringPromise(plainXml, { explicitArray: false });
   const cdataXml = new xml2js.Builder({ headless: true, cdata: true }).buildObject({ root: cdataValue });
   let cdataRoundTripValue;
   let cdataRoundTripError = null;
   try {
-    const parsed = await xml2js.parseStringPromise(cdataXml);
+    const parsed = await xml2js.parseStringPromise(cdataXml, { explicitArray: false });
     cdataRoundTripValue = parsed.root;
   } catch (error) {
     cdataRoundTripError = String(error && error.message ? error.message : error);
