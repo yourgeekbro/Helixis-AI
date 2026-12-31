@@ -289,3 +289,52 @@ When this PR's candidate-review workflow runs, it will:
 The Helixis probe is deliberately a **reproduction harness**, not a compliance test: a green result means that the candidate's known limitations were reproduced as expected. It must not be interpreted as security approval. If the probe or upstream suite shows behavior different from the source review, the discrepancy must be investigated before changing the candidate disposition.
 
 **Current status:** the workflow and scripts are committed to a review branch; their first CI execution and audit artifacts are pending. No runtime SAML dependency, route, adapter, migration, provider setting, secret, live IdP or clinical-data connection has been added. P89.2 remains open. Independent security review and written residual-risk acceptance remain external exit gates.
+
+
+## P89.2 — exact Node-SAML v5.3.0 CI evidence and technical disposition — 2026-12-31
+
+### Reproducible upstream and Helixis checks
+
+The isolated review workflow checked out upstream tag v5.3.0 at commit 5157a14e85df395e8a6fc906fab70668f9f31bd0. It installed only inside that separate checkout and ran the complete upstream Node-SAML suite:
+
+- **806 upstream tests passed**; reported statement coverage 93.49%.
+- npm audit --omit=dev: **0 production vulnerabilities**. npm's audit metadata reported 18 production dependency nodes; the separate lock-path inventory found 17 package paths (excluding the root package), with no missing license declarations: 16 MIT and one BlueOak-1.0.0.
+- Full npm audit: **9 vulnerable development dependency packages** (2 high, 6 moderate, 1 low), all vulnerable lockfile nodes marked dev-only. High findings included js-yaml 4.3.2 / 3.15.2 resource-consumption advisory GHSA-2xrw-5p2q-h55j and serialize-javascript 6.0.2 advisories including GHSA-5c6j-r48x-rmvq. Other reported dev tooling packages included diff, glob, minimatch, mocha, nyc, rimraf and test-exclude. Preserve the full machine-readable audit artifact for package-by-package follow-up; this full-graph report does not describe the runtime production graph.
+- Helixis-owned candidate probes reproduced the expected candidate limitations:
+  - A validly signed Response and Assertion using RSA-SHA1 / SHA-1 digest were accepted even though the configured callback URL differed from both the signed Response Destination and bearer Recipient.
+  - The Node-SAML XML parser returned a DOM containing a DocumentType for a DOCTYPE input, and did not throw for the malformed XML probe.
+  - With the optional custom-cache consumeAsync missing, a deterministic two-callback race accepted both copies. With atomic consumeAsync, exactly one was accepted.
+  - xml2js 0.6.2 lost data in a value with multiple ]]> sequences when Builder cdata: true was enabled. The Node-SAML wrapper reviewed in v5.3.0 does not enable that option, so this is a conditional dependency risk rather than proven reachable through its default wrapper.
+
+The complete upstream tests being green means the library's own suite passes. It does **not** override these independently reproduced profile gaps or imply P88 compliance. Raw reports, lockfile and logs are retained in the PR #105 Actions artifact.
+
+### P89.2 technical disposition — Node-SAML 5.3.0: NO-GO
+
+The candidate is not suitable for a Helixis P88 implementation as reviewed. The reproduced SHA-1 acceptance, missing/mismatched Destination/Recipient acceptance, parser acceptance of DTD/malformed input, and concurrent double-acceptance under the supported fallback cache configuration are direct blockers. Several are not fixed by setting the documented constructor options. A Helixis wrapper would need to reject before any session creation, but the present public API does not expose a verified full Response in a way that makes all required Response-level policy checks straightforward. We will not install or integrate this release.
+
+The clean production audit and passing upstream test suite are positive evidence about the locked production dependency graph and regression baseline, not security approval. The full dev-only audit findings should be tracked separately if this package is ever reconsidered. The xml2js CDATA bug was reproduced locally in the isolated candidate checkout; CVE-2026-142213 describes the affected path as Builder CDATA serialization with multiple terminators. Static source inspection found that Node-SAML's wrapper does not enable cdata mode, so do not claim this exact path is exploitable through Node-SAML defaults.
+
+### Secondary candidate source review — samlify 2.15.1: NOT APPROVED
+
+The alternative was inspected at npm version 2.15.1 / upstream release commit be4a2cd5c0a54ebf76e1da0d10fd52a5d3baa734. The static source review found useful strengths: the default DOM parser routes parser errors to a throwing handler; schema validation is required and isValidXml rejects when no validator is registered; AudienceRestriction is checked against the SP entity ID by default; the response flow can require a signed Response; signature verification returns the signed assertion fragment and matches embedded certificates against the peer metadata; the API has per-response InResponseTo comparison and an optional atomic replayCache contract.
+
+However, the following P88 gaps remain unclosed in the exact reviewed source:
+
+1. Response@Destination is accepted when absent (not destination OR exact location); bearer SubjectConfirmationData@Recipient is accepted when absent with a warning. Mismatches are rejected. P88 requires missing as well as mismatched fields to fail closed.
+2. The inbound XML algorithm allowlist checks SignatureMethod and DigestMethod. It does not check CanonicalizationMethod or Transform algorithms, which P88 explicitly requires.
+3. The receive path passes a requireMessageSignature option but does not expose an equivalent requireAssertionSignature option in SignatureVerifierOptions. The reviewed flow does not contain a receive-side wantAssertionsSigned enforcement check; the docs describe the metadata flag, but this needs exact fixture proof before the package could be considered. We do not infer enforcement from metadata advertisement.
+4. POST parsing base64-decodes the form field before any library-level byte cap or CPU budget; ingress body/decoded XML limits remain a Helixis responsibility.
+5. Request correlation and assertion replay require application-supplied request/session state and a shared atomic replayCache. The library does not provide durable transaction storage.
+6. Schema validation is deliberately mandatory, but the package's documented validator module is a separate dev dependency, @authenio/samlify-xsd-schema-validator@1.0.5, and must be separately installed and security-reviewed. npm metadata lists MIT license and the package's publish date as three years old; its documented underlying XSD validator requires Java. No validator dependency was added to Helixis.
+
+Advisory screening for samlify records CVE-2025-47949 fixed in 2.10.0, CVE-2026-46490 fixed in 2.13.0, and the maintainer's GHSA-63ch-w8pw-4mf2 report fixed in 2.15.0. Version 2.15.1 is above those reported fixed versions, and a direct-package scanner reports no known direct vulnerabilities; that is not a complete transitive audit or a proof that the P88 controls above are satisfied.
+
+**Secondary candidate disposition: not approved.** It is not being added to the Helixis application. The exact-version test suite, full dependency audit and independent security review are not yet complete for this secondary candidate; those remain required before it could be reconsidered.
+
+### P89.2 decision
+
+**No library is selected.** The P89.2 technical comparison has reached a no-go result for both reviewed candidates. Do not begin P89.3/P89.4 or any SAML runtime implementation against either package. A future candidate must first demonstrate the P88 strict profile in exact-version tests, not rely on warnings, metadata advertisement or default behavior.
+
+The independent security review and written residual-risk acceptance are deliberately not self-attested by this engineering pass. They require a reviewer independent of this implementation work. A reviewer checklist is provided in docs/p89-saml-independent-review-checklist.md. Until that review is recorded for a future candidate, P89.2 approval remains open.
+
+No SAML package, route, adapter, provider setting, migration, secret, live IdP or clinical data path was added or changed. OIDC remains unchanged. DBM-007 remains pending.
