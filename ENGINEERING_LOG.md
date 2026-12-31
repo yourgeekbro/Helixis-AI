@@ -2239,3 +2239,7 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - No SAML dependency, runtime route, migration, provider configuration, secret or live IdP was added. P89.2 remains open; P89.3/P89.4 remain blocked.
 
 **Validation:** targeted static source inspection only. No candidate package execution, Helixis runtime test, penetration test, or security approval is claimed. PR CI result will be recorded after it completes.
+
+
+- Added CVE-2026-142213 to the candidate transitive-dependency risk register: xml2js 0.6.2 is affected when Builder cdata mode is enabled. Static Node-SAML v5.3.0 source inspection found no cdata:true configuration; its Builder wrapper uses default options and its response parser uses xml2js.Parser. Treat as conditional/unproven reachable, retain a regression constraint, and recheck upstream remediation before any package pin.
+- Upstream xml2js fix proposal PR #724 was open/unmerged when checked; proposed global CDATA terminator replacement and multi-terminator round-trip test.
