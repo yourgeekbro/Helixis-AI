@@ -136,9 +136,9 @@ jobs:
             | tee "$GITHUB_WORKSPACE/review-artifacts/samlify-security-probes.json"
 
       - name: Generate npm dependency lock for exact samlify package and audit
-        working-directory: $RUNNER_TEMP/samlify-npm-audit
         run: |
-          mkdir -p "$GITHUB_WORKSPACE/review-artifacts/samlify-npm-audit"
+          mkdir -p "$RUNNER_TEMP/samlify-npm-audit" "$GITHUB_WORKSPACE/review-artifacts/samlify-npm-audit"
+          cd "$RUNNER_TEMP/samlify-npm-audit"
           npm init -y
           npm install --ignore-scripts --no-audit --no-fund --save-exact samlify@2.15.1
           cp package.json package-lock.json "$GITHUB_WORKSPACE/review-artifacts/samlify-npm-audit/"
