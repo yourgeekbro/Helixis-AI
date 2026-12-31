@@ -2253,3 +2253,18 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - The harness is expected to reproduce candidate limitations; passing the harness does not mean the candidate is secure or approved.
 - First PR CI run, audit database results, package license review and runtime probe evidence are pending. The review branch does not add SAML to Helixis `package.json` or `package-lock.json` and does not change application runtime behavior.
 - P89.2 remains open. Independent SAML security review and residual-risk acceptance remain external gates.
+
+
+## P89.2 — completed technical assessment: no-go for both reviewed candidates — 2026-12-31
+
+- Ran the isolated Node-SAML v5.3.0 candidate workflow at exact source commit 5157a14e85df395e8a6fc906fab70668f9f31bd0; all 806 upstream tests passed.
+- Captured production npm audit --omit=dev with 0 reported vulnerabilities. Full graph audit recorded 9 development-only vulnerable packages (2 high, 6 moderate, 1 low); detailed package paths/advisories are in the Actions artifact.
+- Reproduced Node-SAML P88 blockers: signed SHA-1 Response/Assertion accepted, mismatched Destination/Recipient accepted, DOCTYPE and malformed XML parser acceptance, and non-atomic get/remove request ID race allowing two successful callbacks. Atomic consume control admitted one.
+- Reproduced CVE-2026-142213 conditional xml2js 0.6.2 CDATA-builder corruption with multiple terminators; Node-SAML does not enable cdata in its reviewed default Builder, so reachable impact is not established.
+- Re-reviewed samlify 2.15.1 at release commit be4a2cd5c0a54ebf76e1da0d10fd52a5d3baa734: parser error fail-closed defaults and schema validation requirement are positive, but missing Destination/Recipient are allowed, inbound algorithm restriction omits Canonicalization/Transform controls, assertion-signature receive enforcement is unproven, POST limits are external, and request/replay state is caller supplied.
+- Recorded advisory patch boundaries for samlify (2.10.0, 2.13.0 and 2.15.0) without treating version ranges or direct-package scans as full transitive assurance.
+- Final technical decision: Node-SAML 5.3.0 NO-GO; samlify 2.15.1 NOT APPROVED; no library selected. P89.3/P89.4 and all SAML runtime implementation remain blocked.
+- Added an independent reviewer checklist. Independent review and written residual-risk acceptance remain an external gate and are not self-attested.
+- No SAML package, runtime route, adapter, provider record, migration, secret, live IdP or clinical data path changed. OIDC unchanged. DBM-007 remains pending.
+
+**Validation evidence:** candidate-review GitHub Actions run #5 and its uploaded artifact; PR #105 normal CI is tracked separately. Exact final run results will be appended after it completes.
