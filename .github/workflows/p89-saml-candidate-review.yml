@@ -163,6 +163,8 @@ jobs:
           npm init -y
           npm install --ignore-scripts --no-audit --no-fund --save-exact samlify@2.15.1
           cp package.json package-lock.json "$GITHUB_WORKSPACE/review-artifacts/samlify-npm-audit/"
+          node helixis/scripts/p89/dependency-report.cjs "$RUNNER_TEMP/samlify-npm-audit" \
+            > "$GITHUB_WORKSPACE/review-artifacts/samlify-npm-audit/production-dependency-inventory.json"
           set +e
           npm audit --omit=dev --json > "$GITHUB_WORKSPACE/review-artifacts/samlify-npm-audit/npm-audit-production.json"
           code=$?
