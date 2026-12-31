@@ -2279,3 +2279,7 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - The samlify source probe uses static source-pattern checks for several controls; it is not a substitute for end-to-end negative fixtures. The independent reviewer checklist remains mandatory.
 - The corrected workflow additionally records a complete production dependency/license inventory for the generated samlify npm lockfile.
 - Technical disposition remains Node-SAML 5.3.0 **NO-GO** and samlify 2.15.1 **NOT APPROVED**. No SAML library is selected or integrated. Independent security review and written residual-risk acceptance cannot be self-attested and remain an external approval gate.
+
+
+- Follow-up audit coverage correction: PR #105's first samlify npm audit covered only a generated production dependency graph, not samlify's complete Yarn lockfile/dev graph. The corrected workflow now captures `yarn audit --json` against the exact frozen Yarn lockfile and a full installed-tree license inventory. Node-SAML's full npm audit and production inventory remain as previously recorded.
+- The first samlify parser probe correction was reviewed against the exact release TypeScript output path (`build/src/api.js`). The updated probe now executes the default parser on DTD-bearing and malformed XML inputs, while separately reporting the SAML ingress's pre-parser DOCTYPE guard. This corrected result must be obtained from the rerun before being cited as runtime evidence.
