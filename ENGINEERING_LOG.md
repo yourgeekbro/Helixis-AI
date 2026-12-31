@@ -2243,3 +2243,14 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 
 - Added CVE-2026-142213 to the candidate transitive-dependency risk register: xml2js 0.6.2 is affected when Builder cdata mode is enabled. Static Node-SAML v5.3.0 source inspection found no cdata:true configuration; its Builder wrapper uses default options and its response parser uses xml2js.Parser. Treat as conditional/unproven reachable, retain a regression constraint, and recheck upstream remediation before any package pin.
 - Upstream xml2js fix proposal PR #724 was open/unmerged when checked; proposed global CDATA terminator replacement and multi-terminator round-trip test.
+
+
+## Dependency hygiene — reconcile npm manifest and lockfile — 2026-12-31
+
+- Corrected the root package-lock.json manifest metadata and resolved package entries to match all dependency groups declared in package.json, including openid-client@6.9.1, pg@^8.23.1, and @types/pg@^8.23.1. No declared package versions/ranges were changed.
+- Regenerated the lockfile with npm 10.8.2 and verified a clean npm ci, npm ls --depth=0, lint, typecheck, unit tests, production build, PostgreSQL repository integration tests, and ordered migration-chain validation.
+- Updated both standard CI install steps from npm install to npm ci so CI verifies the committed lockfile reproducibly.
+- Added a dedicated reconciliation workflow that checks root manifest/lock parity and repeats the relevant validation before any future lock change is accepted.
+- Validation on PR #106: dependency-lock reconciliation run #7 (ID 52917981555) passed all steps; standard CI run #465 (ID 52917981596) passed both quality/build and PostgreSQL/migration jobs.
+- The change is isolated from P89 SAML evaluation; no SAML package, runtime behavior, route, migration, provider configuration, secret, live IdP or clinical data path was added.
+
