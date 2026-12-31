@@ -132,3 +132,14 @@ Add PostgreSQL integration tests for durable transaction consumption and asserti
 3. Implement an isolated SP-initiated SAML adapter and provider registry lifecycle with strict certificate trust and replay protection.
 4. Add isolated routes, tenant/provider binding, session integration and security tests.
 5. Complete synthetic CI validation, then institution-led interoperability and security review before any provider is enabled.
+
+
+## Java service candidate review addendum — 2027-01-01
+
+The earlier Node.js library evaluation and its P89.2 dispositions remain historical and unchanged: Node-SAML 5.3.0 is NO-GO and samlify 2.15.1 is NOT APPROVED. No Node SAML package was selected.
+
+A separate Spring Security 7.2.1 / OpenSAML 5.3.0 Java service-stack candidate is now documented for independent review in [the candidate review record](p89-spring-opensaml-candidate-review.md), with a proposed service boundary in [the Java service design](saml-java-service-boundary.md) and a separate [verified identity handoff contract](saml-java-identity-handoff.md). This is a candidate evaluation path, not a change to the P88 security profile and not a library or architecture approval.
+
+The Java proof harness currently has only local test sources and no production service source or HTTP integration. Its reported seven passing tests are preliminary fixture/provider evidence. The exact source archive, effective POM, full dependency tree, test reports and SHA-256 digests must be attached before an independent reviewer can reproduce the findings. The Java candidate must satisfy the complete P88 contract; the stock provider's default behavior is not presumed to enforce it.
+
+Until an independent human reviewer records a scoped decision for an immutable Java candidate artifact, no SAML runtime implementation, dependency pin, provider schema, route, migration, live IdP connection or production enablement is authorized. OIDC remains the supported implemented federation protocol and must remain unchanged.
