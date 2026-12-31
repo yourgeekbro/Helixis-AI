@@ -126,6 +126,13 @@ jobs:
           java -version
           javac -version
 
+      - name: Compile the legacy scoped XSD validator helper
+        working-directory: samlify-source/node_modules/@authenio/xsd-schema-validator
+        run: |
+          test -f support/XMLValidator.java
+          javac support/XMLValidator.java
+          test -f support/XMLValidator.class
+
       - name: Verify and test samlify 2.15.1 exact source
         working-directory: samlify-source
         run: |
