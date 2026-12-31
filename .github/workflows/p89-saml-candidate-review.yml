@@ -7,6 +7,8 @@ on:
       - "scripts/p89/**"
       - ".github/workflows/p89-saml-candidate-review.yml"
       - "docs/p89-saml-source-security-review.md"
+      - "docs/p89-saml-library-evaluation.md"
+      - "docs/p89-saml-independent-review-checklist.md"
       - "ENGINEERING_LOG.md"
 
 permissions:
@@ -20,7 +22,7 @@ jobs:
   candidate-review:
     name: Exact-release source, tests, audit, and adversarial probes
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 40
     steps:
       - name: Check out Helixis
         uses: actions/checkout@v4
