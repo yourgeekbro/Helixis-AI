@@ -2245,12 +2245,70 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - Upstream xml2js fix proposal PR #724 was open/unmerged when checked; proposed global CDATA terminator replacement and multi-terminator round-trip test.
 
 
-## Dependency hygiene — reconcile npm manifest and lockfile — 2026-12-31
+## P89.2 — isolated candidate test and dependency-audit harness — 2026-12-31
 
-- Corrected the root package-lock.json manifest metadata and resolved package entries to match all dependency groups declared in package.json, including openid-client@6.9.1, pg@^8.23.1, and @types/pg@^8.23.1. No declared package versions/ranges were changed.
-- Regenerated the lockfile with npm 10.8.2 and verified a clean npm ci, npm ls --depth=0, lint, typecheck, unit tests, production build, PostgreSQL repository integration tests, and ordered migration-chain validation.
-- Updated both standard CI install steps from npm install to npm ci so CI verifies the committed lockfile reproducibly.
-- Added a dedicated reconciliation workflow that checks root manifest/lock parity and repeats the relevant validation before any future lock change is accepted.
-- Validation on PR #106: dependency-lock reconciliation run #7 (ID 52917981555) passed all steps; standard CI run #465 (ID 52917981596) passed both quality/build and PostgreSQL/migration jobs.
-- The change is isolated from P89 SAML evaluation; no SAML package, runtime behavior, route, migration, provider configuration, secret, live IdP or clinical data path was added.
+- Added `scripts/p89/candidate-probe.cjs` and `scripts/p89/dependency-report.cjs` on branch `test/p89-candidate-security-repro`.
+- Added `.github/workflows/p89-saml-candidate-review.yml`, which checks out upstream Node-SAML v5.3.0 separately from Helixis, installs only in that candidate checkout, runs the complete upstream test suite, captures production and full dependency `npm audit` reports, emits a lockfile/license inventory, and uploads the evidence artifact.
+- Candidate probes cover the upstream signed SHA-1 fixture with mismatched Destination/Recipient, parser doctype/malformed-XML behavior, conditional xml2js CDATA round-trip behavior, and a deterministic concurrent request-ID race with/without atomic consume.
+- The harness is expected to reproduce candidate limitations; passing the harness does not mean the candidate is secure or approved.
+- First PR CI run, audit database results, package license review and runtime probe evidence are pending. The review branch does not add SAML to Helixis `package.json` or `package-lock.json` and does not change application runtime behavior.
+- P89.2 remains open. Independent SAML security review and residual-risk acceptance remain external gates.
 
+
+## P89.2 — completed technical assessment: no-go for both reviewed candidates — 2026-12-31
+
+- Ran the isolated Node-SAML v5.3.0 candidate workflow at exact source commit 5157a14e85df395e8a6fc906fab70668f9f31bd0; all 806 upstream tests passed.
+- Captured production npm audit --omit=dev with 0 reported vulnerabilities. Full graph audit recorded 9 development-only vulnerable packages (2 high, 6 moderate, 1 low); detailed package paths/advisories are in the Actions artifact.
+- Reproduced Node-SAML P88 blockers: signed SHA-1 Response/Assertion accepted, mismatched Destination/Recipient accepted, DOCTYPE and malformed XML parser acceptance, and non-atomic get/remove request ID race allowing two successful callbacks. Atomic consume control admitted one.
+- Reproduced CVE-2026-142213 conditional xml2js 0.6.2 CDATA-builder corruption with multiple terminators; Node-SAML does not enable cdata in its reviewed default Builder, so reachable impact is not established.
+- Re-reviewed samlify 2.15.1 at release commit be4a2cd5c0a54ebf76e1da0d10fd52a5d3baa734: parser error fail-closed defaults and schema validation requirement are positive, but missing Destination/Recipient are allowed, inbound algorithm restriction omits Canonicalization/Transform controls, assertion-signature receive enforcement is unproven, POST limits are external, and request/replay state is caller supplied.
+- Recorded advisory patch boundaries for samlify (2.10.0, 2.13.0 and 2.15.0) without treating version ranges or direct-package scans as full transitive assurance.
+- Final technical decision: Node-SAML 5.3.0 NO-GO; samlify 2.15.1 NOT APPROVED; no library selected. P89.3/P89.4 and all SAML runtime implementation remain blocked.
+- Added an independent reviewer checklist. Independent review and written residual-risk acceptance remain an external gate and are not self-attested.
+- No SAML package, runtime route, adapter, provider record, migration, secret, live IdP or clinical data path changed. OIDC unchanged. DBM-007 remains pending.
+
+**Validation evidence:** candidate-review GitHub Actions run #5 and its uploaded artifact; PR #105 normal CI is tracked separately. Exact final run results will be appended after it completes.
+
+
+## P89.2 — candidate evidence quality correction — 2026-12-31
+
+- Inspected PR #105's exact candidate-review Actions artifact (run #52918333665, artifact #18310656779; SHA-256 `7fe4ab98d2235800c375bea71aee3f664067fadee9b8ebd6cac26d45efc73cdf`).
+- Verified Node-SAML v5.3.0 upstream tests: 806 passing. Production dependency audit: 0 reported vulnerabilities across 17 locked production package entries; licenses: 16 MIT and one BlueOak-1.0.0. Full graph audit: 9 development dependency advisories (2 high, 6 moderate, 1 low), with fix availability varying by dependency.
+- Verified samlify 2.15.1 upstream tests: 481 passing and TypeScript build successful. Its isolated npm production audit reported 0 known vulnerabilities for the generated package lock.
+- **Evidence defect found:** the first samlify parser probe loaded `build/api.js`, but the exact release emits `build/src/api.js`. The probe caught the module-not-found error and mislabeled it as a rejected DOCTYPE. That parser result is invalid and is explicitly withdrawn. A correction now loads the actual emitted module and distinguishes direct DOM parser behavior from the pre-parser SAML ingress guard.
+- The samlify source probe uses static source-pattern checks for several controls; it is not a substitute for end-to-end negative fixtures. The independent reviewer checklist remains mandatory.
+- The corrected workflow additionally records a complete production dependency/license inventory for the generated samlify npm lockfile.
+- Technical disposition remains Node-SAML 5.3.0 **NO-GO** and samlify 2.15.1 **NOT APPROVED**. No SAML library is selected or integrated. Independent security review and written residual-risk acceptance cannot be self-attested and remain an external approval gate.
+
+
+- Follow-up audit coverage correction: PR #105's first samlify npm audit covered only a generated production dependency graph, not samlify's complete Yarn lockfile/dev graph. The corrected workflow now captures `yarn audit --json` against the exact frozen Yarn lockfile and a full installed-tree license inventory. Node-SAML's full npm audit and production inventory remain as previously recorded.
+- The first samlify parser probe correction was reviewed against the exact release TypeScript output path (`build/src/api.js`). The updated probe now executes the default parser on DTD-bearing and malformed XML inputs, while separately reporting the SAML ingress's pre-parser DOCTYPE guard. This corrected result must be obtained from the rerun before being cited as runtime evidence.
+
+
+## P89.2 — final candidate-review workflow evidence — 2026-12-31
+
+**Workflow results**
+- PR #105 merged at `96338020e7e1db27176ab8d64f55823f0603fdb0`.
+- Final candidate-review workflow run #52921657209 completed successfully. Its sole job, **Exact-release source, tests, audit, and adversarial probes**, completed all 18 substantive steps, including Node-SAML exact-tag checkout and upstream tests, production/full dependency audits, Helixis candidate probes, samlify exact-release tests/build, full Yarn audit, and evidence upload.
+- Final regular CI run #52921657167 passed both required jobs: lint/typecheck/unit tests/production build; and PostgreSQL repository integration plus clean ordered migration-chain validation.
+- Candidate evidence artifact #18311992109 (`p89-saml-node-saml-5.3.0-review`, SHA-256 `173efb8f03d4dfa115f1749681367ee9749e53d2ac8bba558316482b9b3cbe36`) was downloaded and inspected.
+
+**Verified Node-SAML evidence**
+- Exact candidate: `@node-saml/node-saml@5.3.0`; upstream suite: 806 passing.
+- Production dependency audit: 0 reported vulnerabilities. Full dependency graph audit: 9 advisories (2 high, 6 moderate, 1 low).
+- Executed candidate probes reproduced acceptance of signed SHA-1 signatures/digests and mismatched Destination/Recipient; DOCTYPE was accepted and remained present in the DOM; malformed XML was not rejected by the tested parser path.
+- Deterministic request-ID race: get/remove fallback accepted both concurrent callbacks; atomic consume control accepted one and rejected the other.
+- xml2js 0.6.2 CDATA multi-terminator round-trip failed in the probe. The reviewed Node-SAML Builder does not enable CDATA, so reachable impact in this candidate configuration is not established.
+
+**Verified samlify evidence**
+- Exact candidate: `samlify@2.15.1`, source commit `be4a2cd5c0a54ebf76e1da0d10fd52a5d3baa734`; upstream suite: 481 passing; TypeScript build passed.
+- Full frozen Yarn lockfile audit covered 343 dependencies and reported 2 critical, 3 high and 15 moderate advisories. The isolated generated production npm audit reported zero vulnerabilities; that narrower result must not be confused with the full graph audit.
+- Corrected exact-release parser probe: DOCTYPE input was rejected by the tested default parser; malformed XML was not rejected by that parser probe. The SAML ingress pre-parser DOCTYPE guard was separately detected. These probe outcomes do not prove all parser attack classes are blocked.
+- Static/source probes found missing strict controls around canonicalization/transform allowlisting, assertion-signature enforcement, response Destination/Recipient handling, and POST resource bounds. These are review findings, not end-to-end exploit demonstrations.
+
+**Disposition and remaining gates**
+- Technical disposition remains Node-SAML 5.3.0 **NO-GO** and samlify 2.15.1 **NOT APPROVED**. No library is selected; no SAML dependency or runtime implementation is permitted by this assessment.
+- P89.2's reproducible candidate evidence is now recorded. Independent reviewer examination of the evidence and written residual-risk acceptance remain mandatory external approval gates; they are not self-attested by this project work.
+- P89.3/P89.4 and SAML implementation remain blocked pending an acceptable candidate and the independent security gate. No change to OIDC, application runtime, migrations, provider configuration, secrets, live IdP connectivity or clinical data paths occurred. DBM-007 remains pending.
+
+**Evidence interpretation:** a green workflow means the reproducibility harness completed and captured evidence. It does not mean either SAML candidate passed the security contract.
