@@ -20,17 +20,58 @@ The first implementation, if approved, should support only SP-initiated SSO usin
 
 Each tenant/provider registration must be institution-controlled and DISABLED by default. It must bind an exact tenant ID, provider ID, IdP entity ID, SP entity ID, ACS URL, allowed response/assertion signing certificates, NameID policy, accepted bindings and clock-skew policy. The browser may select an already registered tenant/provider identifier, but must never supply an IdP entity ID, metadata URL, certificate, ACS URL or trust policy.
 
-## Message and assertion validation requirements
+## XML message and cryptographic verification requirements
 
-A production adapter must fail closed unless all applicable checks succeed:
+A production adapter must fail closed unless all applicable checks succeed.
 
-1. Parse XML with DTDs, external entities, external schemas, XInclude and network resolution disabled. Enforce strict message-size, nesting, node-count and processing-time limits. Reject ambiguous/multiple signature or assertion structures.
-2. Verify XML signatures using a maintained, security-reviewed SAML implementation. Never implement XML canonicalization, signature transforms or signature verification by hand. Pin trust to institution-approved signing certificates; do not trust certificates embedded in an incoming message.
-3. Accept only explicitly allowed modern signature and digest algorithms. Reject SHA-1, unknown algorithms, weak keys, unsigned responses/assertions and algorithm downgrade.
-4. Validate exact IdP issuer, SP audience, recipient, destination, ACS URL, response correlation (`InResponseTo`), status, subject confirmation method and subject-confirmation recipient/time bounds.
-5. Require signed assertions and signed responses according to the approved profile; the initial profile should require a valid signature covering the exact assertion consumed by the application. Defend against XML Signature Wrapping by using the library's verified-node result rather than re-querying arbitrary XML nodes.
-6. Validate `NotBefore`, `NotOnOrAfter`, `IssueInstant`, authentication instant and maximum authentication age with a small, configured clock-skew allowance. Reject expired, future-dated or otherwise out-of-window messages.
-7. Enforce one-time response/assertion IDs with an atomic, expiring replay store. Consume the matching AuthnRequest transaction exactly once. Replayed, unsolicited, mismatched or concurrent callbacks must fail closed.
+### Initial cryptographic allowlist
+
+The first implementation profile has a fixed allowlist. A library default, generic label such as "modern", or developer-selected interpretation is not sufficient.
+
+- **SignatureMethod:** RSA-SHA256 only — `http://www.w3.org/2001/04/xmldsig-more#rsa-sha256`.
+- **DigestMethod:** SHA-256 only — `http://www.w3.org/2001/04/xmlenc#sha256`.
+- **SignedInfo CanonicalizationMethod:** Exclusive XML Canonicalization 1.0 without comments only — `http://www.w3.org/2001/10/xml-exc-c14n#`.
+- **Reference Transform sequence:** exactly two transforms, in this order: Enveloped Signature — `http://www.w3.org/2000/09/xmldsig#enveloped-signature`, followed by Exclusive XML Canonicalization 1.0 without comments — `http://www.w3.org/2001/10/xml-exc-c14n#`. No parameters or additional transforms are permitted in this initial profile.
+- **Signing key:** RSA public keys with a modulus of at least 2048 bits. Reject smaller keys, DSA, HMAC, unapproved elliptic-curve or other key types, unknown key encodings, and algorithm/key mismatches. A future profile may add another signature family only through an explicit P88 amendment, compatibility analysis and security review.
+- **Reference target:** only one same-document reference to the exact unique ID of the permitted signed object; reject empty, external, detached, ambiguous or multiply resolved references.
+- **Certificate trust:** verify using the exact institution-approved, versioned signing certificate set bound to the registered tenant/provider. Never establish trust from a certificate or key embedded in the incoming message. Validate the configured certificate's validity and key usage under the institution-approved trust policy.
+
+Reject SHA-1, unknown algorithms, unapproved canonicalization, XPath, XPath Filter 2.0, XSLT, XPointer, custom transforms, extra transforms, unapproved transform parameters, weak keys, algorithm downgrade and any signature that does not meet every item above. Do not silently substitute a default algorithm.
+
+The algorithm identifiers above follow the W3C XML Signature algorithm registry. The 2048-bit RSA minimum is consistent with the 112-bit minimum security-strength guidance in NIST SP 800-131A Rev. 2. References: [W3C XML Signature 1.1](https://www.w3.org/TR/xmldsig-core1/) and [NIST SP 800-131A Rev. 2](https://csrc.nist.gov/pubs/sp/800/131/a/r2/final).
+
+### Required XML and message validation
+
+1. Parse XML with DTDs, external entities, external schemas, XInclude and network/file resolution disabled. Enforce strict raw form-body size before form parsing, decoded XML byte size before XML parsing, nesting depth, node count, attribute count/size, transform count and bounded processing. Reject malformed XML, ambiguous/multiple assertions and unexpected XML structures.
+2. Verify signatures using a maintained, security-reviewed SAML implementation. Never implement XML canonicalization, signature transforms or signature verification by hand. Use the exact pinned certificate set above and the library's verified-node result; do not re-query arbitrary document nodes after verification.
+3. Require exactly one Assertion in the accepted Response. Reject duplicate IDs, multiple/ambiguous signatures, unexpected signature placement, wrapping, external references, and any attempt to make the library verify one node while the application consumes another.
+4. Validate the IdP issuer from the cryptographically covered Assertion against the exact configured IdP entity ID. Validate the SP audience from the covered Assertion against the exact configured SP entity ID. Validate the bearer SubjectConfirmation method, Recipient, time bounds and all applicable subject conditions.
+5. Validate `NotBefore`, `NotOnOrAfter`, `IssueInstant`, authentication instant and maximum authentication age with a small, configured clock-skew allowance. Reject expired, future-dated or otherwise out-of-window messages.
+
+### Signature coverage and authenticated-field policy
+
+At least one valid signature must cryptographically cover the **exact Assertion node consumed by Helixis**. The initial profile accepts either of these two forms:
+
+1. **Directly signed Assertion:** the Assertion contains a valid signature whose sole same-document reference resolves to that exact Assertion ID. The verifier must return that exact verified Assertion, and identity, issuer, subject, audience, conditions, authentication statement, bearer Recipient and `SubjectConfirmationData.InResponseTo` must be extracted only from that verified node.
+2. **Signed Response:** the Response contains a valid signature whose sole same-document reference resolves to the exact Response ID. The verified Response must cover the entire Response element, including the single exact Assertion consumed by Helixis. Response-level fields may be relied upon only after this exact Response is verified.
+
+A Response signature is not additionally mandatory when the exact Assertion is independently signed and verified. An Assertion signature is not additionally mandatory when a verified Response signature covers the complete Response and the exact Assertion within it.
+
+If both Response and Assertion signatures are present, **every present signature must independently pass the complete certificate, algorithm, reference-target and signature-validation policy** and target only its permitted exact object. Reject an invalid, unexpected, extra, ambiguous or improperly targeted signature. Never ignore a bad additional signature or fall back to another signature that happens to verify.
+
+When only the Assertion is signed, the Response envelope is unauthenticated. In that mode:
+
+- The Response-level `InResponseTo`, `Destination`, `Issuer` and `Status` are not cryptographic proof and must never be used as the source of identity, trust, transaction correlation, tenant/provider selection or authorization.
+- The signed Assertion's bearer `SubjectConfirmationData.InResponseTo` must exactly match the outstanding server-held AuthnRequest transaction. Its signed `Recipient` must exactly match the registered ACS URL. The Assertion's signed `Issuer` and `Audience` must match the institution-configured IdP and SP values.
+- Response-level `Destination` and `InResponseTo` must be present and match the registered ACS and the signed Assertion's correlation value as fail-closed consistency checks. Because they are unsigned in this mode, matching values do not authenticate the envelope and they do not replace the signed Assertion checks.
+- Require a success Response status as a fail-closed profile consistency check, but do not treat the unsigned status as positive authentication evidence. It cannot override any failed signature, Assertion, issuer, audience, recipient, time or transaction check.
+
+When the Response is signed, Response-level fields may be relied upon only because they are included in the exact verified Response. In either signature mode, callback tenant/provider context must come from the server-held transaction and institution-controlled provider registry, never from Response or Assertion attributes.
+
+### Transaction, replay and certificate lifecycle validation
+
+6. Require SP-initiated correlation. The signed Assertion's `SubjectConfirmationData.InResponseTo` must match the exact outstanding server-generated AuthnRequest transaction. When a Response signature is used, the covered Response `InResponseTo` must also match that transaction. Any present Response-level correlation field in Assertion-only mode is a consistency check only, never the trust source.
+7. Enforce one-time Response and Assertion IDs with a durable, atomic, expiring replay store. Consume the matching AuthnRequest transaction exactly once. Replayed, unsolicited, mismatched or concurrent callbacks must fail closed across processes, service instances and restarts.
 8. Validate certificate rollover only through a controlled provider-version update and independent approval. Never silently fetch and trust replacement signing certificates during login.
 9. Reject encrypted assertions until a separately specified key-management and decryption profile is approved. Do not log raw SAML requests, responses, assertions, NameIDs, attributes or private keys.
 
@@ -57,7 +98,24 @@ The implementation must not use a general-purpose XML parser directly on untrust
 
 ## Required test plan before enablement
 
-Use synthetic keys, certificates, XML fixtures and in-memory stores. Tests must cover valid SP-initiated login; wrong issuer/audience/recipient/destination/ACS; unsigned or invalidly signed response/assertion; signature wrapping and duplicate XML IDs; SHA-1 and weak-key rejection; expired/future conditions and clock skew; mismatched or missing `InResponseTo`; unsolicited response rejection; replay and concurrent callback races; oversized/deep XML and XXE/DTD payloads; certificate rollover/version mismatch; cross-tenant provider substitution; request tampering; callback timeout; and proof that a verified identity alone does not grant tenant or clinical access. Add PostgreSQL integration tests for transaction/replay atomicity if persistent storage is introduced.
+Use synthetic keys, certificates, XML fixtures and stores. Tests must demonstrate both accepted signature-coverage modes and fail-closed behavior:
+
+- Valid SP-initiated login with a directly signed Assertion and unsigned Response envelope; prove the exact verified Assertion supplies identity and that signed Assertion `SubjectConfirmationData.InResponseTo` and Recipient match the server-held transaction and registered ACS.
+- Valid SP-initiated login with a signed Response covering the complete Response and its exact, single Assertion; prove the consumed Assertion is the child of the exact verified Response.
+- Valid Response and Assertion signatures together; verify both independently.
+- Invalid, malformed, unexpected, extra, duplicate, ambiguously placed or improperly targeted additional signature alongside an otherwise valid signature; every case must reject, with no fallback to the other signature.
+- Tampering with the Assertion, signed Response, signature, reference URI, ID, namespace or covered field; every case must reject.
+- In Assertion-only mode, tamper with or substitute unsigned Response `InResponseTo`, `Destination`, `Issuer` and `Status`; prove these fields never establish identity, trust, transaction correlation or routing. Mismatches must reject as consistency failures. Prove correlation is derived from the signed Assertion `SubjectConfirmationData.InResponseTo`.
+- Response-only signature mode: tamper with Response `InResponseTo`, `Destination`, `Issuer`, `Status` or Assertion contents; every case must reject because the signature covers the complete Response.
+- Exact allowlist positive tests for the specified RSA-SHA256, SHA-256 digest, Exclusive C14N 1.0 and ordered Enveloped-Signature then Exclusive C14N transform sequence.
+- Negative tests for SHA-1, every unknown/unlisted SignatureMethod and DigestMethod, inclusive or with-comments canonicalization, XPath/XPath Filter 2.0, XSLT, XPointer, custom transforms, reordered/extra transforms, unapproved transform parameters, RSA keys below 2048 bits, weak/incorrect key types and algorithm/key mismatches.
+- Wrong issuer, audience, recipient, destination, ACS, status, bearer SubjectConfirmation, expired/future conditions, clock-skew boundary and excessive authentication age.
+- Signature wrapping, duplicate XML IDs, multiple assertions, multiple references, external references, embedded certificate substitution and certificate rollover/version mismatch.
+- Mismatched or missing signed `InResponseTo`, unsolicited response rejection, replay and concurrent callback races across separate database connections and service instances.
+- Raw oversized POST form, oversized base64 payload, decoded XML size, deep XML, excessive nodes/attributes, DTD/XXE/external schema/XInclude and parser-differential fixtures; prove limits apply before or during parsing and processing.
+- Cross-tenant provider substitution, request tampering, callback deadline and proof that a verified identity alone does not grant tenant or clinical access.
+
+Add PostgreSQL integration tests for durable transaction consumption and assertion replay atomicity. Passing upstream unit tests or a static source probe is not a substitute for these Helixis adapter-level adversarial tests.
 
 ## Explicit exclusions and gates
 

@@ -2312,3 +2312,27 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - P89.3/P89.4 and SAML implementation remain blocked pending an acceptable candidate and the independent security gate. No change to OIDC, application runtime, migrations, provider configuration, secrets, live IdP connectivity or clinical data paths occurred. DBM-007 remains pending.
 
 **Evidence interpretation:** a green workflow means the reproducibility harness completed and captured evidence. It does not mean either SAML candidate passed the security contract.
+
+
+## P88 — signature coverage and cryptographic allowlist clarification — 2026-12-31
+
+**Approved contract clarification**
+- The approved first-profile signature policy accepts one valid signature when it cryptographically covers the exact Assertion consumed by Helixis: either a direct Assertion signature referencing the exact Assertion ID, or a Response signature referencing the exact Response ID and covering the complete Response including the single Assertion.
+- A Response signature is not additionally mandatory for the directly signed Assertion mode; an Assertion signature is not additionally mandatory when the complete Response is validly signed.
+- If both signatures are present, every present signature must independently pass the certificate, algorithm, reference-target and verification requirements. Any invalid, unexpected, extra, ambiguous or improperly targeted signature rejects the message; there is no fallback.
+- In Assertion-only mode, the Response envelope is unauthenticated. Signed Assertion `SubjectConfirmationData.InResponseTo` and Recipient bind the callback to the server-held transaction and registered ACS. Unsigned Response `InResponseTo`, `Destination`, `Issuer` and `Status` are consistency checks only and never establish identity, trust, correlation, routing or authorization.
+- In Response-signature mode, the signature must cover the complete Response and the exact Assertion consumed. Response-level values may be relied upon only after that exact Response is verified.
+
+**Initial cryptographic allowlist**
+- SignatureMethod: RSA-SHA256 URI `http://www.w3.org/2001/04/xmldsig-more#rsa-sha256` only.
+- DigestMethod: SHA-256 URI `http://www.w3.org/2001/04/xmlenc#sha256` only.
+- SignedInfo CanonicalizationMethod: Exclusive C14N 1.0 without comments URI `http://www.w3.org/2001/10/xml-exc-c14n#` only.
+- Reference transforms, in exact order: Enveloped Signature URI `http://www.w3.org/2000/09/xmldsig#enveloped-signature`, then Exclusive C14N 1.0 without comments URI `http://www.w3.org/2001/10/xml-exc-c14n#`; no parameters or additional transforms.
+- RSA signing keys must be at least 2048 bits. Reject SHA-1, unknown/unlisted algorithms, DSA/HMAC/unapproved key families, XPath/XPath Filter 2.0/XSLT/XPointer/custom transforms, weak keys, algorithm downgrade and invalid or additional signatures.
+- Algorithm identifiers follow W3C XML Signature 1.1; the RSA key-size floor follows the 112-bit security-strength guidance in NIST SP 800-131A Rev. 2. Future algorithm expansion requires a separate P88 amendment and security review.
+
+**Validation plan**
+- P88 synthetic adversarial fixtures now explicitly cover both signature modes, invalid extra signatures, signature/reference tampering, unsigned Response-envelope manipulation, exact URI allowlists, transform ordering, key-strength checks, and transaction/authorization boundaries.
+- This is an architecture/security-contract clarification only. No SAML dependency, runtime code, route, migration, provider record, secret, IdP connection or clinical data path is added. OIDC remains unchanged. P89.3/P89.4 and SAML implementation remain blocked by the independent human review and candidate-approval gates.
+- References: [W3C XML Signature 1.1](https://www.w3.org/TR/xmldsig-core1/); [NIST SP 800-131A Rev. 2](https://csrc.nist.gov/pubs/sp/800/131/a/r2/final).
+
