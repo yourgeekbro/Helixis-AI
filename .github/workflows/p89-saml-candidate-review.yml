@@ -150,6 +150,12 @@ jobs:
           set -o pipefail
           yarn test 2>&1 | tee "$GITHUB_WORKSPACE/review-artifacts/upstream-samlify-tests.log"
           yarn build 2>&1 | tee "$GITHUB_WORKSPACE/review-artifacts/upstream-samlify-build.log"
+          set +e
+          yarn audit --json > "$GITHUB_WORKSPACE/review-artifacts/samlify-yarn-audit-full.json"
+          audit_code=$?
+          printf '%s\\n' "$audit_code" > "$GITHUB_WORKSPACE/review-artifacts/samlify-yarn-audit-full-exit-code.txt"
+          npx --yes license-checker@25.0.1 --json > "$GITHUB_WORKSPACE/review-artifacts/samlify-license-inventory-full.json"
+          exit 0
 
       - name: Run Helixis samlify source gate probes
         run: |
