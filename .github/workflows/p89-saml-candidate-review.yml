@@ -1,4 +1,4 @@
-name: P89.2 Node-SAML candidate review
+name: P89.2 SAML candidate review
 
 on:
   pull_request:
@@ -101,6 +101,52 @@ jobs:
         run: |
           node helixis/scripts/p89/candidate-probe.cjs "$GITHUB_WORKSPACE/candidate" \
             | tee "$GITHUB_WORKSPACE/review-artifacts/candidate-security-probes.json"
+
+      - name: Check out exact samlify 2.15.1 release source
+        uses: actions/checkout@v4
+        with:
+          repository: tngan/samlify
+          ref: be4a2cd5c0a54ebf76e1da0d10fd52a5d3baa734
+          path: samlify-source
+          persist-credentials: false
+
+      - name: Install Yarn 1 for the pinned samlify lockfile
+        run: npm install --global yarn@1.22.22
+
+      - name: Verify and test samlify 2.15.1 exact source
+        working-directory: samlify-source
+        run: |
+          test "$(node -p "require('./package.json').version")" = "2.15.1"
+          mkdir -p "$GITHUB_WORKSPACE/review-artifacts"
+          {
+            echo "git_commit=$(git rev-parse HEAD)"
+            echo "npm_gitHead=$(npm view samlify@2.15.1 gitHead)"
+            echo "node=$(node --version)"
+            echo "npm=$(npm --version)"
+            echo "yarn=$(yarn --version)"
+          } > "$GITHUB_WORKSPACE/review-artifacts/samlify-source.txt"
+          yarn install --frozen-lockfile --non-interactive --ignore-scripts
+          set -o pipefail
+          yarn test 2>&1 | tee "$GITHUB_WORKSPACE/review-artifacts/upstream-samlify-tests.log"
+          yarn build 2>&1 | tee "$GITHUB_WORKSPACE/review-artifacts/upstream-samlify-build.log"
+
+      - name: Run Helixis samlify source gate probes
+        run: |
+          node helixis/scripts/p89/samlify-probe.cjs "$GITHUB_WORKSPACE/samlify-source" \
+            | tee "$GITHUB_WORKSPACE/review-artifacts/samlify-security-probes.json"
+
+      - name: Generate npm dependency lock for exact samlify package and audit
+        working-directory: $RUNNER_TEMP/samlify-npm-audit
+        run: |
+          mkdir -p "$GITHUB_WORKSPACE/review-artifacts/samlify-npm-audit"
+          npm init -y
+          npm install --ignore-scripts --no-audit --no-fund --save-exact samlify@2.15.1
+          cp package.json package-lock.json "$GITHUB_WORKSPACE/review-artifacts/samlify-npm-audit/"
+          set +e
+          npm audit --omit=dev --json > "$GITHUB_WORKSPACE/review-artifacts/samlify-npm-audit/npm-audit-production.json"
+          code=$?
+          printf '%s\n' "$code" > "$GITHUB_WORKSPACE/review-artifacts/samlify-npm-audit/npm-audit-production-exit-code.txt"
+          exit 0
 
       - name: Upload reproducible review evidence
         if: always()
