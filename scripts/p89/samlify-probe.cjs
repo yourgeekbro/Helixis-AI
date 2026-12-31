@@ -33,12 +33,17 @@ async function main() {
 
   let doctypeAccepted = null;
   let doctypeError = null;
+  let doctypePresentInDom = null;
+  let entityText = null;
   try {
-    const { getContext, setDOMParserOptions } = require(path.join(root, "build", "api.js"));
+    const { getContext, setDOMParserOptions } = require(path.join(root, "build", "src", "api.js"));
     setDOMParserOptions();
     const dom = getContext().dom;
-    dom.parseFromString('<!DOCTYPE r [<!ENTITY xxe "secret">]><r>&xxe;</r>', "text/xml");
+    const parsed = dom.parseFromString('<!DOCTYPE r [<!ENTITY xxe "secret">]><r>&xxe;</r>', "text/xml");
     doctypeAccepted = true;
+    doctypePresentInDom = Boolean(parsed.doctype) ||
+      Array.from(parsed.childNodes || []).some((node) => node.nodeType === 10);
+    entityText = parsed.documentElement ? parsed.documentElement.textContent : null;
   } catch (error) {
     doctypeAccepted = false;
     doctypeError = String(error && error.message ? error.message : error);
@@ -58,6 +63,10 @@ async function main() {
       defaultHandlerThrowsOnParseErrors: /if \(level === 'error'\)[\s\S]*?throw new Error/.test(api),
       doctypeAccepted,
       doctypeError,
+      doctypePresentInDom,
+      internalEntityText: entityText,
+      ingressRejectsDoctypeBeforeParser: /input\\.includes\\('<!DOCTYPE'\\)/.test(saml) && /assertPlainXml\\(input\\)/.test(saml),
+      malformedXmlRejectedByDefaultParser: /if \\(level === 'error'\\)[\\s\\S]*?throw new Error/.test(api),
       isValidXmlRejectsWhenSchemaValidatorMissing: /if \(!validate\)[\s\S]*?Promise\.reject\(new Error/.test(saml),
       explicitSchemaValidatorRegistrationRequired: /setSchemaValidator/.test(api) && /await validate\(input\)/.test(saml),
       explicitResourceOrBodyLimitsFound: /maxBodyBytes|maxPost|bodyLimit|maxXmlBytes|maxMessageBytes/.test(flow + api),
@@ -69,7 +78,7 @@ async function main() {
       publicAssertionSignatureRequirementOption: /requireAssertionSignature/.test(saml + flow),
       responseSignatureRequirementOption: /requireMessageSignature/.test(saml + flow),
       flowReadsWantAssertionsSigned: /wantAssertionsSigned/.test(flow),
-      embeddedCertificateMustMatchMetadata: /must never be used unless it matches/.test(saml),
+      embeddedCertificateMustMatchMetadata: /ERROR_UNMATCH_CERTIFICATE_DECLARATION_IN_METADATA/.test(saml) && /getX509Certificate\\(certUse\\.signing\\)/.test(saml),
       verifiedAssertionIsReturnedFromSignatureCoveredXml: /getSignedReferences\(\)\[0\]/.test(saml),
     },
     endpointValidation: {
