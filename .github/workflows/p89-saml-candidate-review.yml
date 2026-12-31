@@ -126,18 +126,6 @@ jobs:
           java -version
           javac -version
 
-      - name: Compile the legacy scoped XSD validator helper
-        working-directory: samlify-source
-        run: |
-          validator_entry="$(find node_modules -path '*/@authenio/xsd-schema-validator/lib/validator.js' -print -quit)"
-          test -n "$validator_entry"
-          validator_root="$(dirname "$(dirname "$validator_entry")")"
-          echo "XSD validator entry: $validator_entry"
-          echo "XSD validator root: $validator_root"
-          test -f "$validator_root/support/XMLValidator.java"
-          (cd "$validator_root" && javac support/XMLValidator.java)
-          test -f "$validator_root/support/XMLValidator.class"
-
       - name: Verify and test samlify 2.15.1 exact source
         working-directory: samlify-source
         run: |
@@ -151,6 +139,14 @@ jobs:
             echo "yarn=$(yarn --version)"
           } > "$GITHUB_WORKSPACE/review-artifacts/samlify-source.txt"
           yarn install --frozen-lockfile --non-interactive --ignore-scripts
+          validator_entry="$(find node_modules -path '*/@authenio/xsd-schema-validator/lib/validator.js' -print -quit)"
+          test -n "$validator_entry"
+          validator_root="$(dirname "$(dirname "$validator_entry")")"
+          echo "XSD validator entry: $validator_entry"
+          echo "XSD validator root: $validator_root"
+          test -f "$validator_root/support/XMLValidator.java"
+          (cd "$validator_root" && javac support/XMLValidator.java)
+          test -f "$validator_root/support/XMLValidator.class"
           set -o pipefail
           yarn test 2>&1 | tee "$GITHUB_WORKSPACE/review-artifacts/upstream-samlify-tests.log"
           yarn build 2>&1 | tee "$GITHUB_WORKSPACE/review-artifacts/upstream-samlify-build.log"
