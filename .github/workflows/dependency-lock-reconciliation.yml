@@ -7,22 +7,44 @@ on:
       - "package.json"
       - "package-lock.json"
       - ".github/workflows/dependency-lock-reconciliation.yml"
+      - ".github/workflows/ci.yml"
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
-  group: dependency-lock-reconciliation
-  cancel-in-progress: true
+  group: dependency-lock-reconciliation-\${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   reconcile:
-    name: Regenerate and verify npm lockfile
+    if: github.event.pull_request.number == 106 && github.event.pull_request.head.ref == 'chore/reconcile-package-lock' && github.event.pull_request.head.repo.full_name == github.repository
+    name: Regenerate, validate, and commit npm lockfile
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 35
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: helixis_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d helixis_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      HELIXIS_TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/helixis_test
     steps:
-      - name: Check out repository
+      - name: Check out the dependency-hygiene PR branch
         uses: actions/checkout@v4
+        with:
+          ref: \${{ github.head_ref }}
+          fetch-depth: 0
+          persist-credentials: true
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -41,7 +63,6 @@ jobs:
             echo "before_lockfile_sha=$(sha256sum package-lock.json | cut -d' ' -f1)"
           } > lock-reconciliation/lock-reconciliation.txt
           npm install --package-lock-only --ignore-scripts --no-audit --no-fund
-          cp package-lock.json lock-reconciliation/package-lock.json
           node <<'NODE' | tee -a lock-reconciliation/lock-reconciliation.txt
           const pkg = require('./package.json');
           const lock = require('./package-lock.json');
@@ -72,16 +93,46 @@ jobs:
           echo "after_lockfile_sha=$(sha256sum package-lock.json | cut -d' ' -f1)" >> lock-reconciliation/lock-reconciliation.txt
 
       - name: Verify clean npm ci install
-        run: npm ci --ignore-scripts --no-audit --no-fund
+        run: npm ci --no-audit --no-fund
 
       - name: Verify declared top-level dependency tree
         run: npm ls --depth=0
 
-      - name: Upload regenerated lockfile for review
-        if: always()
+      - name: Lint
+        run: npm run lint
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Unit tests
+        run: npm test
+
+      - name: Production build
+        run: npm run build
+
+      - name: PostgreSQL integration tests
+        run: npm run test:postgres
+
+      - name: Ordered migration chain validation
+        run: npm run test:migrations
+
+      - name: Upload reconciled lockfile evidence
         uses: actions/upload-artifact@v4
         with:
           name: helixis-reconciled-package-lock
-          path: lock-reconciliation/
-          if-no-files-found: warn
+          path: |
+            package-lock.json
+            lock-reconciliation/
           retention-days: 30
+
+      - name: Commit regenerated lockfile to the restricted PR branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package-lock.json
+          if git diff --cached --quiet; then
+            echo "package-lock.json already matches package.json"
+            exit 0
+          fi
+          git commit -m "chore: reconcile package lock with manifest"
+          git push origin "HEAD:refs/heads/\${GITHUB_HEAD_REF}"
