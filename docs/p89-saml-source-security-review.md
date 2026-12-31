@@ -262,3 +262,13 @@ Before P89.2 can close, produce a machine-generated advisory report against the 
 | Independent SAML security review and residual-risk acceptance | Pending |
 
 **P89.2 remains open. Node-SAML 5.3.0 remains an unapproved candidate, not a selected dependency.** The exact-tag source review narrowed several claims and confirmed that some protections are warnings rather than enforcement. No SAML dependency, route, adapter, provider setting, migration, secret, or live IdP was added. P89.3/P89.4 and all SAML implementation work remain blocked.
+
+
+### Additional transitive dependency finding — xml2js 0.6.2
+
+A subsequent advisory cross-check identified CVE-2026-142213 affecting xml2js versions through 0.6.2. The affected behavior is in Builder CDATA serialization: when Builder is explicitly configured with cdata: true, escapeCDATA replaces only the first `]]>` sequence, so a value containing multiple sequences can corrupt output or inject XML. The advisory lists 0.6.2 as affected; the upstream proposed fix is PR #724, which was still open at the time of this review.
+
+**Reachability assessment for Node-SAML v5.3.0:** the reviewed Node-SAML wrapper constructs xml2js.Builder with only rootName and headless options; it does not enable cdata. The package source search found no cdata: true builder configuration. The SAML response path uses xml2js.Parser for inbound XML. Therefore, the specific CDATA builder path is not currently demonstrated reachable through Node-SAML's default wrapper. This is a conditional dependency risk, not a claim that Node-SAML is directly exploitable by this CVE. Keep it in the dependency inventory; test that Helixis never enables CDATA builder mode for untrusted values, and recheck whether an upstream fixed release exists before any future pin. The finding reinforces why a machine-generated scan must be paired with reachability/source analysis.
+
+References: CVE-2026-142213 advisory (VulnCheck / OSV) and upstream xml2js PR #724. The PR's proposed fix uses a global replacement and adds a multiple-sequence round-trip test; it was open and not merged in the checked upstream state.
+
