@@ -13,7 +13,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: dependency-lock-reconciliation-\${{ github.ref }}
+  group: dependency-lock-reconciliation-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -42,7 +42,7 @@ jobs:
       - name: Check out the dependency-hygiene PR branch
         uses: actions/checkout@v4
         with:
-          ref: \${{ github.head_ref }}
+          ref: ${{ github.head_ref }}
           fetch-depth: 0
           persist-credentials: true
 
@@ -135,4 +135,4 @@ jobs:
             exit 0
           fi
           git commit -m "chore: reconcile package lock with manifest"
-          git push origin "HEAD:refs/heads/\${GITHUB_HEAD_REF}"
+          git push origin "HEAD:refs/heads/${GITHUB_HEAD_REF}"
