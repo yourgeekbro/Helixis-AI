@@ -129,7 +129,8 @@ jobs:
       - name: Compile the legacy scoped XSD validator helper
         working-directory: samlify-source
         run: |
-          validator_entry="$(node -p "require.resolve('@authenio/xsd-schema-validator')")"
+          wrapper_root="$(node -p "require('node:path').resolve('node_modules/@authenio/samlify-xsd-schema-validator')")"
+          validator_entry="$(node -e "console.log(require.resolve('@authenio/xsd-schema-validator', { paths: [process.argv[1]] }))" "$wrapper_root")"
           validator_root="$(dirname "$(dirname "$validator_entry")")"
           echo "XSD validator entry: $validator_entry"
           echo "XSD validator root: $validator_root"
