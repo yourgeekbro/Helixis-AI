@@ -338,3 +338,14 @@ Advisory screening for samlify records CVE-2025-47949 fixed in 2.10.0, CVE-2026-
 The independent security review and written residual-risk acceptance are deliberately not self-attested by this engineering pass. They require a reviewer independent of this implementation work. A reviewer checklist is provided in docs/p89-saml-independent-review-checklist.md. Until that review is recorded for a future candidate, P89.2 approval remains open.
 
 No SAML package, route, adapter, provider setting, migration, secret, live IdP or clinical data path was added or changed. OIDC remains unchanged. DBM-007 remains pending.
+
+
+### Probe correction — samlify parser evidence
+
+The first P89.2 candidate artifact's samlify DOCTYPE probe was invalid: it attempted to load `build/api.js`, but the exact release TypeScript configuration emits the API module at `build/src/api.js`. The caught module-resolution error was incorrectly serialized as `doctypeAccepted: false`. That value is **not** evidence that samlify rejected a DOCTYPE.
+
+The corrected probe loads the API module from the exact emitted path, records direct DOM-parser behavior separately from the SAML ingress guard, and records whether the default parser rejects malformed XML. The source review also confirms that `assertPlainXml` checks for the XML DOCTYPE token before parsing; this source guard is distinct from the underlying DOM parser's own behavior. The corrected workflow must pass before its result is used.
+
+The samlify security probe remains a source-inspection aid, not a complete exploit harness. Its regex checks do not prove end-to-end enforcement. The upstream 481-test suite is regression evidence only. Missing Destination/Recipient, incomplete XMLDSig algorithm coverage, signature requirements, POST resource limits, transaction storage, and assertion replay must be reviewed against exact source and dedicated fixtures before any future candidate can be approved.
+
+The candidate workflow now also records a production transitive dependency/license inventory for samlify's generated npm lockfile. A zero-vulnerability npm audit is time-stamped screening evidence, not proof of source safety or absence of unknown vulnerabilities.
