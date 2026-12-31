@@ -1,0 +1,87 @@
+name: Dependency lock reconciliation
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/dependency-lock-reconciliation.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dependency-lock-reconciliation
+  cancel-in-progress: true
+
+jobs:
+  reconcile:
+    name: Regenerate and verify npm lockfile
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Pin npm lockfile generator
+        run: npm install --global npm@10.8.2
+
+      - name: Regenerate lockfile from package manifest
+        run: |
+          mkdir -p lock-reconciliation
+          {
+            echo "node=$(node --version)"
+            echo "npm=$(npm --version)"
+            echo "before_lockfile_sha=$(sha256sum package-lock.json | cut -d' ' -f1)"
+          } > lock-reconciliation/lock-reconciliation.txt
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+          cp package-lock.json lock-reconciliation/package-lock.json
+          node <<'NODE' | tee -a lock-reconciliation/lock-reconciliation.txt
+          const pkg = require('./package.json');
+          const lock = require('./package-lock.json');
+          const root = lock.packages[''];
+          const groups = ['dependencies', 'devDependencies', 'optionalDependencies'];
+          const mismatches = [];
+          for (const group of groups) {
+            const expected = pkg[group] || {};
+            const actual = root[group] || {};
+            for (const [name, range] of Object.entries(expected)) {
+              if (actual[name] !== range) mismatches.push({ group, name, expected: range, actual: actual[name] });
+            }
+            for (const name of Object.keys(actual)) {
+              if (!(name in expected)) mismatches.push({ group, name, expected: null, actual: actual[name] });
+            }
+          }
+          const report = {
+            package: pkg.name,
+            version: pkg.version,
+            lockfileVersion: lock.lockfileVersion,
+            packageEntryCount: Object.keys(lock.packages || {}).length,
+            rootManifestMatches: mismatches.length === 0,
+            mismatches,
+          };
+          console.log(JSON.stringify(report, null, 2));
+          if (mismatches.length) process.exit(1);
+          NODE
+          echo "after_lockfile_sha=$(sha256sum package-lock.json | cut -d' ' -f1)" >> lock-reconciliation/lock-reconciliation.txt
+
+      - name: Verify clean npm ci install
+        run: npm ci --ignore-scripts --no-audit --no-fund
+
+      - name: Verify declared top-level dependency tree
+        run: npm ls --depth=0
+
+      - name: Upload regenerated lockfile for review
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: helixis-reconciled-package-lock
+          path: lock-reconciliation/
+          if-no-files-found: warn
+          retention-days: 30
