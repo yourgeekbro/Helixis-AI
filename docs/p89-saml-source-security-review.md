@@ -349,3 +349,8 @@ The corrected probe loads the API module from the exact emitted path, records di
 The samlify security probe remains a source-inspection aid, not a complete exploit harness. Its regex checks do not prove end-to-end enforcement. The upstream 481-test suite is regression evidence only. Missing Destination/Recipient, incomplete XMLDSig algorithm coverage, signature requirements, POST resource limits, transaction storage, and assertion replay must be reviewed against exact source and dedicated fixtures before any future candidate can be approved.
 
 The candidate workflow now also records a production transitive dependency/license inventory for samlify's generated npm lockfile. A zero-vulnerability npm audit is time-stamped screening evidence, not proof of source safety or absence of unknown vulnerabilities.
+
+
+### Full graph evidence boundary
+
+The exact Node-SAML artifact contains a full npm audit of its lock graph (including development dependencies) and a production lockfile/license inventory. The initial samlify artifact contains only a generated production npm audit; it does not constitute a full samlify development/transitive audit or complete license inventory. The corrected workflow now adds Yarn's full-lock audit and a full installed-tree license inventory for samlify. Audit commands are allowed to report findings without failing the reproduction job; every finding must be triaged and retained in the artifact. A clean scanner result is not a source audit and does not prove absence of unknown vulnerabilities.
