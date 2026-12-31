@@ -222,3 +222,53 @@ The current advisory index identifies three additional issues fixed in 5.3.0, al
 | [GHSA-p963-3f26-437m](https://github.com/node-saml/node-saml/security/advisories/GHSA-p963-3f26-437m) | In 5.2.0, an `InResponseTo`/assertion replay-cache key collision could undo replay rejection. | Require the fixed release and Helixis-specific replay-cache isolation, namespacing and concurrency tests. |
 
 This advisory cross-check is based on the current public advisory index and package documentation, not an independent exploit reproduction. It does not replace inspection of the exact tagged source or adversarial tests. Node-SAML 5.3.0 remains only a candidate; the dependency is not installed or selected.
+
+
+## P89.2 exact-tag source recheck — 2026-12-31
+
+The immutable upstream v5.3.0 source was re-read directly for package.json, src/xml.ts, src/saml.ts, src/types.ts, src/algorithms.ts, src/in-memory-cache-provider.ts, and the package README. This is a targeted source recheck, not a complete line-by-line audit of every source file or a runtime test.
+
+### Confirmed implementation details and precise limitations
+
+- **Request replay cache is a real fail-open configuration risk.** CacheProvider.consumeAsync and saveIfAbsentAsync are optional in the public TypeScript interface. With validateInResponseTo enabled but no consumeAsync, v5.3.0 emits a deprecation warning and falls back to separate getAsync then removeAsync calls; the constructor does not reject that configuration. Concurrent callbacks can race. With rejectReplayedAssertions: true, the constructor does reject a cache lacking saveIfAbsentAsync. Helixis must fail startup unless both atomic methods exist; the database implementation must prove atomicity across processes.
+- **The built-in cache does implement both methods atomically within one process**, but its own source explicitly says it cannot share request IDs across servers/processes. It is not a multi-instance deployment solution. A per-IdP cache instance is required to avoid cross-IdP request substitution; Helixis must also namespace tenant/provider/request/replay keys.
+- **Issuer/correlation options are not enforced by defaults.** idpIssuer unset only warns and means issuer checking is skipped. validateInResponseTo defaults to never; replay rejection defaults to false; maxAssertionAgeMs defaults to 0 (no extra maximum age); clock skew defaults to 0. Helixis must set explicit institution-approved values and reject absent/ambiguous issuer and correlation fields.
+- **Destination and Recipient are warning-only in this exact release.** The verified Response Destination and timely bearer Recipient helpers call the deprecation warning path for absent or mismatched values. A warning is not rejection. Helixis must enforce exact Destination and bearer Recipient against the verified Response/Assertion, and reject missing or mismatched values.
+- **POST processing limits are outside the package.** validatePostResponseAsync base64-decodes the supplied SAMLResponse and parses it directly. maxRedirectMessageBytes is specifically a Redirect-binding limit; it does not cap POST form body or decoded XML. Parsing and signature verification include synchronous CPU work. Helixis needs pre-parser HTTP body and decoded-byte caps, structural bounds, and isolation/availability tests; an asynchronous request timeout alone cannot interrupt synchronous parsing.
+- **Inbound algorithm restrictions are not an option in SamlConstructorConfig.** The signing helper's outbound allowlist is not an inbound verification allowlist. src/algorithms.ts also confirms outbound SHA-1 fallback for omitted or unrecognized signature/digest option values (including spelling errors); warnings do not make a bad value safe. If outbound signing is ever enabled, require explicit approved values and independently reject unknown configuration at startup. On inbound messages, inspect the verified XML signature structure and reject any unapproved signature, digest, canonicalization, and transform algorithm before trusting the assertion.
+- **Only verified assertion material is suitable for identity.** The public API documentation and implementation distinguish getAssertionXml()/getAssertion() from getSamlResponseXml(), which returns the original unverified Response. Do not use the deprecated Response accessor, do not use deprecated validateSignature(), and do not subclass/override protected validation paths. The verified assertion is the only identity-bearing input. Response-level fields are trusted only if a verified Response signature covers them.
+- **Encrypted assertions remain out of profile.** The library has XML-encryption support. P88 excludes encrypted assertions; Helixis must not set decryptionPvk and must reject encrypted assertion input explicitly rather than allow library decryption paths.
+- **Parser behavior needs stronger evidence than a patched version label.** parseDomFromString installs an error handler that rejects reported parser errors, but it does not explicitly reject a DocumentType node before returning the DOM. The 0.8.15 release fixes published 0.8.14 parser issues, but some fixes report malformed-input conditions as recoverable errors; strict rejection depends on the caller escalating parser errors. Test the exact Node-SAML parser path for malformed end tags, DTD/internal and external entities, parameter entities, XInclude, duplicate IDs, deep nesting, namespace expansion, huge attributes, and parser differential cases. No claim of XXE/DTD safety is made without those tests.
+
+### Advisory review boundary
+
+The targeted advisory cross-check confirms the candidate's locked xml-crypto@6.4.0 is above the published fixes for the 2025 multiple-reference and DigestValue-comment signature-bypass advisories (patched at 6.0.1), and above the 6.0.0 fix for untrusted KeyInfo certificate selection. The locked @xmldom/xmldom@0.8.15 is the patched 0.8.x release for the 2026 parser advisories affecting versions through 0.8.14. These are version-range checks, not proof that all dependency advisories, all transitive source, or unknown vulnerabilities have been exhausted.
+
+Before P89.2 can close, produce a machine-generated advisory report against the exact 17-entry production lock graph using a current advisory database (including transitive/nested copies), archive the exact report/date, and review every result. The previous static list of package versions and licenses is not a substitute for that scan. Re-run it immediately before any future pin.
+
+### Updated P89.2 disposition
+
+| Gate | Status after exact-tag recheck |
+|---|---|
+| Exact 5.3.0 source paths and package manifest rechecked | Complete (targeted; not a full source audit) |
+| XMLDSig verification / verified assertion accessor reviewed | Static review complete; adversarial proof pending |
+| Cache default/atomic-operation behavior clarified | Static review complete; Helixis durable implementation and race tests pending |
+| Full production lock-graph advisory scan | Pending |
+| Full transitive source review and license-policy approval | Pending |
+| DTD/entity, malformed XML and parser-resource adversarial tests | Pending |
+| Inbound algorithm allowlist and Destination/Recipient fail-closed enforcement proof | Pending |
+| POST size/structural bounds and CPU-abuse tests | Pending |
+| Exact-version candidate fixture suite, including concurrent/multi-instance replay | Pending |
+| Independent SAML security review and residual-risk acceptance | Pending |
+
+**P89.2 remains open. Node-SAML 5.3.0 remains an unapproved candidate, not a selected dependency.** The exact-tag source review narrowed several claims and confirmed that some protections are warnings rather than enforcement. No SAML dependency, route, adapter, provider setting, migration, secret, or live IdP was added. P89.3/P89.4 and all SAML implementation work remain blocked.
+
+
+### Additional transitive dependency finding — xml2js 0.6.2
+
+A subsequent advisory cross-check identified CVE-2026-142213 affecting xml2js versions through 0.6.2. The affected behavior is in Builder CDATA serialization: when Builder is explicitly configured with cdata: true, escapeCDATA replaces only the first `]]>` sequence, so a value containing multiple sequences can corrupt output or inject XML. The advisory lists 0.6.2 as affected; the upstream proposed fix is PR #724, which was still open at the time of this review.
+
+**Reachability assessment for Node-SAML v5.3.0:** the reviewed Node-SAML wrapper constructs xml2js.Builder with only rootName and headless options; it does not enable cdata. The package source search found no cdata: true builder configuration. The SAML response path uses xml2js.Parser for inbound XML. Therefore, the specific CDATA builder path is not currently demonstrated reachable through Node-SAML's default wrapper. This is a conditional dependency risk, not a claim that Node-SAML is directly exploitable by this CVE. Keep it in the dependency inventory; test that Helixis never enables CDATA builder mode for untrusted values, and recheck whether an upstream fixed release exists before any future pin. The finding reinforces why a machine-generated scan must be paired with reachability/source analysis.
+
+References: CVE-2026-142213 advisory (VulnCheck / OSV) and upstream xml2js PR #724. The PR's proposed fix uses a global replacement and adds a multiple-sequence round-trip test; it was open and not merged in the checked upstream state.
+

@@ -2224,3 +2224,22 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 **Additional advisory cross-check**
 - Recorded the three Node-SAML advisories reported fixed in 5.3.0: GHSA-595x-9cv7-rg8f (XMLDSig Transform-counting CPU exhaustion), GHSA-5v8g-mvp7-q3pr (Redirect `SigAlg` ReDoS), and GHSA-p963-3f26-437m (replay-cache collision).
 - These fixes support keeping the exact 5.3.0 release as the leading candidate only; they do not close Helixis' independent input-bound, algorithm, namespacing or replay-concurrency test gates.
+
+
+## P89.2 — exact-tag source recheck — 2026-12-31
+
+- Re-read the immutable Node-SAML v5.3.0 package manifest, src/xml.ts, src/saml.ts, src/types.ts, src/algorithms.ts, src/in-memory-cache-provider.ts, and README.
+- Clarified that the optional consumeAsync hook is not rejected at construction when request correlation is enabled: v5.3.0 warns and falls back to non-atomic get/remove. Helixis must fail closed unless both atomic cache operations are present.
+- Confirmed issuer, request-correlation, replay, assertion-age and clock-skew defaults; Destination/Recipient checks are deprecation warnings, not strict rejection.
+- Confirmed POST body/XML size and CPU processing bounds are not supplied by the library; Redirect size limit does not cover POST.
+- Confirmed outbound signing helpers fall back to SHA-1 for omitted/unrecognized options; this does not supply an inbound algorithm allowlist.
+- Confirmed getSamlResponseXml() returns original unverified Response XML; only verified assertion output may supply identity fields.
+- Expanded parser test requirements for DTD/entity/XInclude, malformed XML, namespace/attribute exhaustion and strict error escalation.
+- Updated the P89.2 exit matrix. Full lock-graph advisory scan, full transitive source/license review, adversarial runtime fixtures, durable multi-instance replay proof and independent security review remain pending.
+- No SAML dependency, runtime route, migration, provider configuration, secret or live IdP was added. P89.2 remains open; P89.3/P89.4 remain blocked.
+
+**Validation:** targeted static source inspection only. No candidate package execution, Helixis runtime test, penetration test, or security approval is claimed. PR CI result will be recorded after it completes.
+
+
+- Added CVE-2026-142213 to the candidate transitive-dependency risk register: xml2js 0.6.2 is affected when Builder cdata mode is enabled. Static Node-SAML v5.3.0 source inspection found no cdata:true configuration; its Builder wrapper uses default options and its response parser uses xml2js.Parser. Treat as conditional/unproven reachable, retain a regression constraint, and recheck upstream remediation before any package pin.
+- Upstream xml2js fix proposal PR #724 was open/unmerged when checked; proposed global CDATA terminator replacement and multi-terminator round-trip test.
