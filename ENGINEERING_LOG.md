@@ -2243,3 +2243,13 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 
 - Added CVE-2026-142213 to the candidate transitive-dependency risk register: xml2js 0.6.2 is affected when Builder cdata mode is enabled. Static Node-SAML v5.3.0 source inspection found no cdata:true configuration; its Builder wrapper uses default options and its response parser uses xml2js.Parser. Treat as conditional/unproven reachable, retain a regression constraint, and recheck upstream remediation before any package pin.
 - Upstream xml2js fix proposal PR #724 was open/unmerged when checked; proposed global CDATA terminator replacement and multi-terminator round-trip test.
+
+
+## P89.2 — isolated candidate test and dependency-audit harness — 2026-12-31
+
+- Added `scripts/p89/candidate-probe.cjs` and `scripts/p89/dependency-report.cjs` on branch `test/p89-candidate-security-repro`.
+- Added `.github/workflows/p89-saml-candidate-review.yml`, which checks out upstream Node-SAML v5.3.0 separately from Helixis, installs only in that candidate checkout, runs the complete upstream test suite, captures production and full dependency `npm audit` reports, emits a lockfile/license inventory, and uploads the evidence artifact.
+- Candidate probes cover the upstream signed SHA-1 fixture with mismatched Destination/Recipient, parser doctype/malformed-XML behavior, conditional xml2js CDATA round-trip behavior, and a deterministic concurrent request-ID race with/without atomic consume.
+- The harness is expected to reproduce candidate limitations; passing the harness does not mean the candidate is secure or approved.
+- First PR CI run, audit database results, package license review and runtime probe evidence are pending. The review branch does not add SAML to Helixis `package.json` or `package-lock.json` and does not change application runtime behavior.
+- P89.2 remains open. Independent SAML security review and residual-risk acceptance remain external gates.
