@@ -115,6 +115,17 @@ jobs:
       - name: Install Yarn 1 for the pinned samlify lockfile
         run: npm install --global yarn@1.22.22
 
+      - name: Set up Java for the upstream XSD validator
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Verify Java validator prerequisite
+        run: |
+          java -version
+          javac -version
+
       - name: Verify and test samlify 2.15.1 exact source
         working-directory: samlify-source
         run: |
