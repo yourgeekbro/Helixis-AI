@@ -81,3 +81,24 @@ Do not accept a warning, documentation promise, metadata flag, test-only fake ca
 - Signature / ticket / report reference:
 
 **Approval boundary:** Even a P89.4 library-selection approval does not authorize institutional IdP activation, production deployment, clinical access, clinical data import, or database migration. Those retain their independent institutional gates.
+
+
+## Additional candidate submitted for review — Spring Security / OpenSAML
+
+The engineering team has prepared a separate, unapproved Java candidate record: [P89 Spring Security/OpenSAML candidate review](p89-spring-opensaml-candidate-review.md). The proposed service topology and handoff are documented in [the Java service boundary](saml-java-service-boundary.md) and [the identity handoff contract](saml-java-identity-handoff.md).
+
+This Java candidate is distinct from the previously reviewed Node-SAML 5.3.0 (NO-GO) and samlify 2.15.1 (NOT APPROVED) candidates. Those dispositions are not reversed. The Java proof harness currently has two local test source files, no production service source, and seven engineering-reported passing tests. Its POM overrides the OpenSAML module family to 5.3.0 although the Spring Security 7.2.1 SAML provider POM declares 5.2.3. The exact compatibility and security implications must be independently reviewed.
+
+Additional Java-specific review items:
+
+- [ ] Obtain the immutable proof-harness source archive/revision, POM, raw test output, Surefire reports, effective POM, full dependency tree and SHA-256 digests; independently reproduce all seven tests.
+- [ ] Review Spring Security 7.2.1 and OpenSAML 5.3.0 exact source and complete dependency graph, including the 5.2.3-to-5.3.0 override and every OpenSAML module.
+- [ ] Review current Spring/OpenSAML/XML-security advisories and licenses at the review date; archive machine-readable reports.
+- [ ] Independently reproduce stock-provider SHA-1 signature, SHA-1 digest and trusted RSA-1024 acceptance, and assess the exact custom validator policies and their composition with defaults.
+- [ ] Verify every present signature, exact verified-node identity, response/assertion cardinality, reference target, transforms and P88 algorithm/key policy.
+- [ ] Review the Spring SAML filter chain, response converter, SecurityContext persistence and session behavior against the proposed stateless Java-to-Next.js handoff.
+- [ ] Review parser hardening and ingress resource limits at a real HTTP boundary; fixture-level XML tests are insufficient.
+- [ ] Review durable transaction consumption, Response/Assertion replay, browser correlation, mTLS, handoff issuance/consumption, service database roles and failure/race behavior.
+- [ ] Confirm no SAML-derived identity can create membership, facility scope, role, permission, product grant or clinical access.
+
+The reviewer must issue a separate scoped decision for this exact Java candidate. A positive decision may authorize only a bounded service implementation experiment if the reviewer explicitly says so. It does not approve production deployment, institutional IdP activation, database migration or clinical access. See the candidate review record for the requested decision categories and attestation fields.
