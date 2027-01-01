@@ -5,6 +5,7 @@ import java.net.URI;
 import java.security.MessageDigest;
 import java.security.cert.CertificateFactory;
 import java.security.cert.X509Certificate;
+import java.security.interfaces.RSAPublicKey;
 import java.sql.PreparedStatement;
 import java.sql.Timestamp;
 import java.time.Instant;
@@ -155,7 +156,15 @@ public final class JdbcSamlProviderAdministration implements SamlProviderAdminis
         }
         Instant notBefore = certificate.getNotBefore().toInstant();
         Instant notAfter = certificate.getNotAfter().toInstant();
-        if (!notAfter.isAfter(notBefore)) {
+        if (!(certificate.getPublicKey() instanceof RSAPublicKey rsa)
+                || rsa.getModulus().bitLength() < 2048) {
+            throw new IllegalArgumentException("IdP signing certificate must contain an RSA key of at least 2048 bits");
+        }
+        boolean[] keyUsage = certificate.getKeyUsage();
+        if (keyUsage == null || keyUsage.length == 0 || !keyUsage[0]) {
+            throw new IllegalArgumentException("IdP signing certificate must explicitly permit digital signatures");
+        }
+        if (!notAfter.isAfter(Instant.now()) || !notAfter.isAfter(notBefore)) {
             throw new IllegalArgumentException("Certificate validity interval is invalid");
         }
         inTenant(actor, () -> {
