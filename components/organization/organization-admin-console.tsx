@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { OidcProviderAdminPanel } from "./oidc-provider-admin-panel";
+import { SamlProviderAdminPanel } from "./saml-provider-admin-panel";
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 
 type FacilityOption = { facilityId: string; name: string };
@@ -705,7 +706,10 @@ export function OrganizationAdminConsole(props: Props) {
           </div> : <div className="org-empty-state">No access lifecycle events have been recorded.</div>}
           <p className="org-audit-note">This view displays the database append-only access event stream. It is not represented as a cryptographically signed or externally anchored ledger.</p>
         </section>}
-        {activeTab === "identity" && canManageIdentityProviders && <OidcProviderAdminPanel tenantId={tenantId} />}
+        {activeTab === "identity" && canManageIdentityProviders && <>
+          <OidcProviderAdminPanel tenantId={tenantId} />
+          <SamlProviderAdminPanel tenantId={tenantId} />
+        </>}
       </>}
     </section>
     <footer className="org-console-footer">
