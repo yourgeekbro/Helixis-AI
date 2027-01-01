@@ -109,3 +109,21 @@
   .tabs {gap:12px}
   .table table {min-width:490px}
 }
+
+.inspection {
+  margin-block: 1rem;
+  padding: .85rem;
+  border: 1px solid #d7e1e8;
+  border-radius: .7rem;
+  overflow-wrap: anywhere;
+}
+.inspection summary {
+  font-weight: 650;
+  cursor: pointer;
+}
+.inspectionList {
+  padding-inline-start: 1.25rem;
+}
+.inspectionList > li {
+  margin-block: .7rem;
+}

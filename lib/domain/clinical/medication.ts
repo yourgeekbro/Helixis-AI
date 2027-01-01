@@ -193,6 +193,8 @@ export function validateCoverageRecord(record: CoverageRecord): string[] {
  * Deterministic evidence-state assessment for a single medication concept.
  * Conflicts are surfaced ahead of coverage/freshness in the primary label;
  * secondary signals remain available so no uncertainty is hidden.
+ * @deprecated This retains historical single-set semantics. New reconciliation
+ * should use the source/scope/window-aware assessScopedMedicationEvidence.
  */
 export function assessMedicationEvidence(
   evidence: MedicationEvidenceSet,

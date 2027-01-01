@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { SyntheticReviewForm } from "../../../components/clinical/synthetic-review-form";
+import { EvidenceInspection, StoredProofInspection } from "../../../components/clinical/evidence-inspection";
 import { CaseDirectory } from "../../../components/clinical/case-directory";
 import Link from "next/link";
 import { ClinicalShell } from "../../../components/clinical/clinical-shell";
@@ -45,27 +46,32 @@ export default async function ClinicalWorkspacePage(props:ClinicalPageProps) {
             <p>Review requirement · {group.review.coverage.replaceAll("_"," ")}</p>
             <div className={styles.table} tabIndex={0} role="region" aria-label="Source evidence">
               <table><thead><tr><th scope="col">Source</th><th scope="col">Reported status</th><th scope="col">Recorded at</th></tr></thead>
-              <tbody>{group.assertions.map(assertion=><tr key={assertion.id}>
+              <tbody>{group.assertions.map(assertion=><tr key={assertion.id} id={assertion.id}>
                 <td><details><summary>{assertion.source.displayName}</summary>
                   <dl><dt>Record</dt><dd>{assertion.source.sourceRecordId}</dd>
                     <dt>Effective from</dt><dd>{assertion.temporal.effectiveFrom}</dd>
                     <dt>Effective until</dt><dd>{assertion.temporal.effectiveTo ?? "No end recorded"}</dd>
                     <dt>Captured</dt><dd>{assertion.source.capturedAt}</dd>
+                    <dt>Effective at evaluation</dt><dd>{group.evidenceInspection.assertionChecks.find(item=>item.assertionId===assertion.id)?.disposition.replaceAll("_"," ")}</dd>
+                    {group.evidenceInspection.assertionChecks.find(item=>item.assertionId===assertion.id)?.stale && <><dt>Freshness</dt><dd>Stale recorded assertion</dd></>}
                   </dl>
                 </details></td>
                 <td>{assertion.assertedStatus}</td><td>{assertion.temporal.recordedAt}</td>
               </tr>)}</tbody></table>
             </div>
+            <EvidenceInspection group={group}/>
           </article>)}
           </section>
           <div className={styles.split}>
           <section id="proof" className={styles.panel}>
-            {result.proofs.map(({proofId,proof})=><article key={proofId}>
+            {result.proofs.map(({proofId,proof,currentSupport})=><article key={proofId}>
               <h2>Stored claim proof: {proof.status}</h2>
               <p>{proof.statement}</p>
               <ul>{proof.reasons.map(reason=><li key={reason}>{reason}</li>)}</ul>
               <code>{proofId}</code>
-              <p>Evaluated {proof.evaluatedAt}</p>
+              <p>Evaluated {proof.evaluatedAt}. Scoped support: <strong>{currentSupport?"Established by supplied evidence":"Not established"}</strong>.</p>
+              {proof.status==="PROVEN"&&!currentSupport&&<p role="status">The stored proof remains unchanged; current scoped reconciliation does not establish support. Review the coverage and timing.</p>}
+              <StoredProofInspection proof={proof}/>
             </article>)}
             {result.importProvenance ? <article className="synthetic-evidence-group">
             <h3>Local synthetic import provenance</h3>

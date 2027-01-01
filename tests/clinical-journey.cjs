@@ -422,6 +422,13 @@ test("Synthetic OIDC through clinician review and grant revocation",{timeout:420
   await open(list);await see(/CAT-28/);await follow(v2Case);
   await see(/Stored claim proof: CONFLICTED/i);await see(/Stored claim proof: PROVEN/i);
   await see(/Catalogue evidence is read-only/i);
+  await run("Array.from(document.querySelectorAll('[data-evidence-inspection],[data-proof-inspection]')).forEach(d=>d.open=true)");
+  await see(/Inspect medication-specific coverage and timing/i);
+  await see(/Inspect stored proof checks and citations/i);
+  await see(/Declared source coverage complete: Passed/i);
+  await see(/Scoped support: Established by supplied evidence/i);
+  await see(/Scoped support: Not established/i);
+
   assert.equal(await run("document.querySelector('form.synthetic-evidence-group')===null"),true);
   assert.equal((await post(reviewPath,{...cmd,subjectRef:v2Ref},403)).result,"DENIED");
   await follow(v2Brief);await see(/Encounter evidence brief/i);await see(/Claim proof · CONFLICTED/i);await see(/Claim proof · PROVEN/i);
