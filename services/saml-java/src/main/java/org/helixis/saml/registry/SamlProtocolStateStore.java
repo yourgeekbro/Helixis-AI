@@ -11,6 +11,13 @@ public interface SamlProtocolStateStore {
 
     void createTransaction(SamlAuthenticationTransaction transaction);
 
+    Optional<SamlAuthenticationTransaction> findOutstandingTransaction(
+            String tenantId,
+            String providerId,
+            long providerVersion,
+            String stateDigest,
+            String browserCorrelationDigest);
+
     /**
      * Atomically consumes the outstanding RelayState transaction and inserts
      * both Response and Assertion replay digests. A duplicate replay digest
