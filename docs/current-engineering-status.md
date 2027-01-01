@@ -21,6 +21,10 @@ The versioned 30-case catalogue and snapshot contract are merged in PRs #160 and
 
 P98 introduces source-, scope-, period- and medication-specific coverage assessment, independent freshness and temporal checks, and an inspectable evidence/proof view. Fixed V1/V2 publications remain unchanged. See [scoped reconciliation](scoped-medication-reconciliation.md). Clinical validation and reviewed release remain separate gates.
 
+## P99 synthetic review candidate
+
+Per-claim multi-reviewer V2 assessment revisions, explicit correction/escalation flags, immutable audit and encounter readback are introduced without altering published evidence. See [synthetic catalogue review](synthetic-catalogue-review.md). Full CI, operator approval and independent clinical/security evaluation remain required.
+
 ## Historical milestones
 
 - P94.7 [PR #139](https://github.com/yourgeekbro/Helixis-AI/pull/139) merged at `d01e376aa72aa727f46db96cf674c68cea034d48`; exact-head [CI](https://github.com/yourgeekbro/Helixis-AI/actions/runs/53163215618) and [candidate review](https://github.com/yourgeekbro/Helixis-AI/actions/runs/53163215435) passed. Independent human security review and institutional key decisions remain outstanding.
@@ -55,7 +59,7 @@ Use the dashboard facility link with integration.registry.read. The [console set
 | Clinical domain | Typed evidence, medication reconciliation, deterministic claim proof, narrative reconciliation, review services and persistence | Additional case scenarios, longitudinal review, real subject mapping and clinical evaluation |
 | Integration | Registry, certification, institutional authorization, preflight, attestations, receipts, readiness evaluator | Operator tooling, external connector execution, synchronization runtime and identity mapping |
 | Governance | Versioned registers, approval lifecycle, audit chains and platform governance | Approved key custody, operational archive/checkpoints, telemetry, response procedures |
-| Database | 43 ordered migrations, checksum ledger, verification and restricted roles | Approved staging/production provisioning and DBM-007 operational recovery rehearsal |
+| Database | 44 ordered migrations, checksum ledger, verification and restricted roles | Approved staging/production provisioning and DBM-007 operational recovery rehearsal |
 | UI | Public portal and administration pages, isolated synthetic workspaces | Evaluate search, navigation and assessment usability across a larger case catalogue |
 
 ## Active work sequence

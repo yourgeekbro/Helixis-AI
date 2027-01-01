@@ -57,7 +57,7 @@ test("Synthetic OIDC through clinician review and grant revocation",{timeout:420
     const scoped=redirect+"/stage-institution/demo";
     await client.query("GRANT EXECUTE ON FUNCTION public.helixis_list_session_organizations(uuid,text) TO stageauth");
     await client.query("GRANT SELECT ON helixis_synthetic_clinical_subjects,helixis_synthetic_clinical_subject_grants,helixis_synthetic_evidence_publications,helixis_synthetic_import_publications,helixis_synthetic_catalogue_publications TO stageauth");
-    await client.query("GRANT SELECT,INSERT ON helixis_synthetic_review_events TO stageauth");
+    await client.query("GRANT SELECT,INSERT ON helixis_synthetic_review_events,helixis_synthetic_catalogue_review_events TO stageauth");
     await client.query("GRANT DELETE ON helixis_membership_roles TO stageauth");
     const authUrl="postgres://stageauth:"+password+"@127.0.0.1:39473/postgres?sslmode=verify-full&sslrootcert="+encodeURIComponent(cert);
     const crypto=require("node:crypto");
@@ -421,7 +421,7 @@ test("Synthetic OIDC through clinician review and grant revocation",{timeout:420
   assert.equal(await assignSyntheticCatalogueCase(db,{...catalogueScope,membershipId:mid,expiresAt:new Date(Date.now()+3600000).toISOString()}),"ASSIGNED");
   await open(list);await see(/CAT-28/);await follow(v2Case);
   await see(/Stored claim proof: CONFLICTED/i);await see(/Stored claim proof: PROVEN/i);
-  await see(/Catalogue evidence is read-only/i);
+  await see(/Catalogue source evidence and stored claim proofs are immutable/i);
   await run("Array.from(document.querySelectorAll('[data-evidence-inspection],[data-proof-inspection]')).forEach(d=>d.open=true)");
   await see(/Inspect medication-specific coverage and timing/i);
   await see(/Inspect stored proof checks and citations/i);
@@ -429,10 +429,25 @@ test("Synthetic OIDC through clinician review and grant revocation",{timeout:420
   await see(/Scoped support: Established by supplied evidence/i);
   await see(/Scoped support: Not established/i);
 
-  assert.equal(await run("document.querySelector('form.synthetic-evidence-group')===null"),true);
+  assert.equal(await run("document.querySelectorAll('[data-catalogue-review-form]').length"),2);
   assert.equal((await post(reviewPath,{...cmd,subjectRef:v2Ref},403)).result,"DENIED");
+  const catalogueReviewPath="/api/clinical/"+tenant+"/catalogue-review";
+  const v2snapshot=async()=> (await client.query("SELECT snapshot FROM helixis_synthetic_catalogue_publications WHERE tenant_id=$1 AND subject_ref=$2",[tenant,v2Ref])).rows;
+  const v2Original=await v2snapshot();
+  await run("document.querySelector('[data-catalogue-review-form] button').click()");
+  await until(async()=>/Revision 1 · ACKNOWLEDGED/.test(await page()));
+  const firstReview=(await client.query("SELECT proof_id,request_id FROM helixis_synthetic_catalogue_review_events WHERE tenant_id=$1 AND subject_ref=$2",[tenant,v2Ref])).rows[0];
+  assert.equal(firstReview.proof_id,"CAT-28-g1-claim-proof-v2");
+  const correction={facilityId:ward,subjectRef:v2Ref,proofId:firstReview.proof_id,requestId:randomUUID(),supersedesRequestId:firstReview.request_id,
+    outcome:"CORRECTION_PROPOSED",rationaleCode:"SOURCE_ASSERTION_DISPUTED",correctionAssertionId:"CAT-28-g1-a1",proposedStatus:"STOPPED"};
+  assert.equal((await post(catalogueReviewPath,correction,201)).result,"CREATED");
+  assert.equal((await post(catalogueReviewPath,correction,200)).result,"REPLAYED");
+  await open(v2Case);await see(/Revision 2 · CORRECTION PROPOSED/i);
   await follow(v2Brief);await see(/Encounter evidence brief/i);await see(/Claim proof · CONFLICTED/i);await see(/Claim proof · PROVEN/i);
+  await see(/Your latest assessment: CORRECTION PROPOSED/i);
+  assert.deepEqual(await v2snapshot(),v2Original);
   assert.equal(await revokeSyntheticCatalogueCase(db,{...catalogueScope,membershipId:mid}),"REVOKED");
+  assert.equal((await post(catalogueReviewPath,correction,403)).result,"DENIED");
   await open(v2Case);await see(/Clinical access not established/i);
   await open(v2Brief);await see(/Encounter brief unavailable/i);
   await logout();

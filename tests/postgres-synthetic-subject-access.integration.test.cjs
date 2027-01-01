@@ -44,12 +44,12 @@ test("synthetic subject grants are exact to tenant, facility, identity and live 
   await client.connect();
   try {
     await client.query("BEGIN");
-    for(const file of ["0001_review_decisions.sql","0002_clinical_evidence.sql","0003_claim_proofs.sql","0008_oidc_sessions.sql","0009_tenant_authorization.sql","0037_synthetic_clinical_subject_access.sql","0038_synthetic_evidence_publications.sql","0039_synthetic_review_events.sql","0024_durable_integration_onboarding_registry.sql","0025_institutional_connection_authorization_persistence.sql","0026_durable_source_receipts_import_events.sql","0029_enforce_source_receipt_authorization_binding.sql","0040_synthetic_import_publications.sql","0041_synthetic_catalogue_provisioning.sql"])
+    for(const file of ["0001_review_decisions.sql","0002_clinical_evidence.sql","0003_claim_proofs.sql","0008_oidc_sessions.sql","0009_tenant_authorization.sql","0037_synthetic_clinical_subject_access.sql","0038_synthetic_evidence_publications.sql","0039_synthetic_review_events.sql","0024_durable_integration_onboarding_registry.sql","0025_institutional_connection_authorization_persistence.sql","0026_durable_source_receipts_import_events.sql","0029_enforce_source_receipt_authorization_binding.sql","0040_synthetic_import_publications.sql","0041_synthetic_catalogue_provisioning.sql","0042_synthetic_catalogue_reviews.sql"])
       await client.query(fs.readFileSync("db/migrations/"+file,"utf8"));
     await client.query("CREATE ROLE "+role+" NOLOGIN NOSUPERUSER NOCREATEROLE NOCREATEDB NOINHERIT NOREPLICATION NOBYPASSRLS");
     await client.query("GRANT USAGE ON SCHEMA public TO "+role);
     await client.query("GRANT SELECT ON helixis_web_sessions,helixis_organizations,helixis_organization_facilities,helixis_organization_memberships,helixis_organization_roles,helixis_membership_roles,helixis_membership_facilities,helixis_synthetic_clinical_subjects,helixis_synthetic_clinical_subject_grants,helixis_synthetic_evidence_publications,helixis_synthetic_import_publications,helixis_synthetic_catalogue_publications TO "+role);
-    await client.query("GRANT SELECT, INSERT ON helixis_synthetic_review_events TO "+role);
+    await client.query("GRANT SELECT, INSERT ON helixis_synthetic_review_events,helixis_synthetic_catalogue_review_events TO "+role);
     for(const t of [tenant,otherTenant]){
       await client.query("INSERT INTO helixis_organizations(tenant_id,name,organization_type,status,owner_issuer,owner_subject,created_at,updated_at) VALUES($1,'Synthetic','HOSPITAL','ACTIVE',$2,$3,$4,$4)",[t,issuer,subject,now]);
       for(const f of [facility,otherFacility]) await client.query("INSERT INTO helixis_organization_facilities(tenant_id,facility_id,name,status,time_zone,created_at,updated_at) VALUES($1,$2,'Synthetic','ACTIVE','UTC',$3,$3)",[t,f,now]);
@@ -183,8 +183,54 @@ test("synthetic subject grants are exact to tenant, facility, identity and live 
     for(const privilege of ["INSERT","UPDATE","DELETE","TRUNCATE"])
       assert.equal((await client.query("SELECT has_table_privilege($1,'helixis_synthetic_catalogue_publications',$2) AS allowed",[role,privilege])).rows[0].allowed,false);
     await setAdmin();
+    const {PostgresSyntheticCatalogueReviewRepository}=require("../.test-dist/lib/server/clinical/postgres-synthetic-catalogue-review.js");
+    const {submitCatalogueReview}=require("../.test-dist/lib/server/clinical/synthetic-catalogue-review.js");
+    const catalogueReviews=new PostgresSyntheticCatalogueReviewRepository(db);
+    const reviewDepsV2={memberships:repo,roles:repo,reviews:catalogueReviews};
+    const bodyV2={facilityId:catalogueFacility,subjectRef:scopes[27].subjectRef,proofId:"CAT-28-g1-claim-proof-v2",
+      requestId:randomUUID(),supersedesRequestId:null,outcome:"ACKNOWLEDGED",rationaleCode:"REVIEW_COMPLETED",correctionAssertionId:null,proposedStatus:null};
+    await client.query("INSERT INTO helixis_membership_facilities VALUES($1,$2,$3)",[tenant,otherMember,catalogueFacility]);
+    await assignSyntheticCatalogueCase(catalogueDb,{...scopes[27],membershipId:otherMember,expiresAt:later.toISOString()});
+    const v2Perms=["clinical.patient_context.read","clinical.evidence.read","clinical.evidence.review","clinical.audit.read"];
+    await client.query("UPDATE helixis_organization_roles SET permissions=$2 WHERE tenant_id=$1 AND role_id='clinician'",[tenant,v2Perms]);
+    const secondCookie=randomBytes(32).toString("base64url"),secondSessionRef=randomUUID();
+    await client.query("INSERT INTO helixis_web_sessions(session_ref,session_token_digest,issuer,subject,display_name,authenticated_at,token_expires_at,issued_at,expires_at,last_authenticated_at,mfa_authenticated_at,mfa_method) VALUES($1,$2,$3,$4,'Second synthetic reviewer',$5,$6,$5,$6,$5,now(),'PASSKEY')",
+      [secondSessionRef,createHash("sha256").update(secondCookie).digest("hex"),issuer,otherSubject,earlier,later]);
+    const secondSession={...session,sessionRef:secondSessionRef,principal:{...session.principal,subject:otherSubject,displayName:"Second synthetic reviewer"},mfaAuthenticatedAt:now.toISOString(),mfaMethod:"PASSKEY"};
+    await setRuntime();
+    assert.equal(await submitCatalogueReview(session,cookie,tenant,bodyV2,reviewDepsV2),"STEP_UP_REQUIRED");
+    await setAdmin();
+    await client.query("UPDATE helixis_web_sessions SET mfa_authenticated_at=now(),mfa_method='PASSKEY' WHERE session_ref=$1",[sessionRef]);
+    const mfaV2={...session,mfaAuthenticatedAt:now.toISOString(),mfaMethod:"PASSKEY"};
+    await setRuntime();
+    const v2Submit=(body)=>submitCatalogueReview(mfaV2,cookie,tenant,body,reviewDepsV2);
+    assert.equal(await v2Submit(bodyV2),"CREATED");assert.equal(await v2Submit(bodyV2),"REPLAYED");
+    assert.equal(await v2Submit({...bodyV2,requestId:randomUUID()}),"CONFLICT");
+    assert.equal(await v2Submit({...bodyV2,proofId:"CAT-29-g1-claim-proof-v2",requestId:randomUUID()}),"DENIED");
+    const proposed={...bodyV2,requestId:randomUUID(),supersedesRequestId:bodyV2.requestId,outcome:"CORRECTION_PROPOSED",
+      rationaleCode:"SOURCE_ASSERTION_DISPUTED",correctionAssertionId:"CAT-28-g1-a1",proposedStatus:"STOPPED"};
+    assert.equal(await v2Submit({...proposed,correctionAssertionId:"CAT-28-g2-a1"}),"DENIED");
+    assert.equal(await v2Submit({...proposed,proposedStatus:"ACTIVE"}),"DENIED");
+    assert.equal(await v2Submit(proposed),"CREATED");
+    assert.equal(await v2Submit(bodyV2),"REPLAYED");
+    assert.equal(await v2Submit({...bodyV2,requestId:randomUUID(),supersedesRequestId:bodyV2.requestId}),"CONFLICT");
+    assert.equal(await submitCatalogueReview(secondSession,secondCookie,tenant,{...bodyV2,requestId:randomUUID(),outcome:"ESCALATED",rationaleCode:"CONFLICTING_SOURCES"},reviewDepsV2),"CREATED");
+    const reviewedV2=await resolveSyntheticClinicalWorkspace(mfaV2,cookie,{tenantId:tenant,facilityId:catalogueFacility,subjectRef:scopes[27].subjectRef},{memberships:repo,roles:repo,subjects});
+    assert.equal(reviewedV2.ok,true);assert.equal(reviewedV2.catalogueReviewAllowed,true);
+    assert.equal(reviewedV2.catalogueMyReviews.length,1);assert.equal(reviewedV2.catalogueMyReviews[0].requestId,proposed.requestId);
+    assert.equal(reviewedV2.catalogueReviewHistory.length,3);
+    assert.deepEqual(reviewedV2.catalogueReviewSummary,[{proofId:bodyV2.proofId,reviewerCount:2,disagreement:true,escalated:true,correctionProposed:true}]);
+    assert.equal(reviewedV2.proofs[0].proof.status,"CONFLICTED");
+    assert.equal(reviewedV2.cases[0].catalogueMyReviews,undefined);
+    assert.equal((await subjects.readAuthorizedCases({...query,facilityId:catalogueFacility,subjectRef:scopes[27].subjectRef,includeEvidence:true,includeAudit:false}))[0].catalogueReviewHistory,undefined);
+    await setAdmin();
+    await client.query("SAVEPOINT immutable_catalogue_review");
+    await assert.rejects(()=>client.query("UPDATE helixis_synthetic_catalogue_review_events SET outcome='DEFERRED' WHERE tenant_id=$1",[tenant]),/append-only/);
+    await client.query("ROLLBACK TO SAVEPOINT immutable_catalogue_review");
+    await client.query("UPDATE helixis_organization_roles SET permissions=$2 WHERE tenant_id=$1 AND role_id='clinician'",[tenant,["clinical.patient_context.read","clinical.evidence.read"]]);
+    await client.query("UPDATE helixis_web_sessions SET mfa_authenticated_at=NULL,mfa_method=NULL WHERE session_ref=$1",[sessionRef]);
     assert.equal(await revokeSyntheticCatalogueCase(catalogueDb,{...scopes[27],membershipId:membership}),"REVOKED");
-    assert.equal((await client.query("SELECT count(*)::int AS n FROM helixis_synthetic_catalogue_grant_events")).rows[0].n,31);
+    assert.equal((await client.query("SELECT count(*)::int AS n FROM helixis_synthetic_catalogue_grant_events")).rows[0].n,32);
     await client.query("SAVEPOINT catalogue_immutable");
     await assert.rejects(()=>client.query("DELETE FROM helixis_synthetic_catalogue_grant_events WHERE tenant_id=$1",[tenant]),/append-only/);
     await client.query("ROLLBACK TO SAVEPOINT catalogue_immutable");

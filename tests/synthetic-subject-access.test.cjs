@@ -164,7 +164,7 @@ test("V2 selected cases expose every stored proof but never V1 review or raw lis
   const brief=await run([selected],{...input,purpose:"ENCOUNTER"});
   assert.equal(brief.ok,true);assert.equal(brief.encounter.conflicts.length,1);assert.equal(brief.encounter.expectedStatus,null);
   const list=await run([{...selected,progress:"To review"}],{tenantId:input.tenantId,facilityId:input.facilityId});
-  assert.equal(list.ok,true);assert.equal(list.cases[0].cataloguePublication,undefined);assert.equal(list.cases[0].progress,"Published");assert.deepEqual(list.proofs,[]);
+  assert.equal(list.ok,true);assert.equal(list.cases[0].cataloguePublication,undefined);assert.equal(list.cases[0].progress,"To review");assert.deepEqual(list.proofs,[]);
   const context=await run([selected],input,["clinical.patient_context.read"]);
   assert.equal(context.ok,true);assert.equal(context.evidenceState,"DENIED");assert.deepEqual(context.proofs,[]);
   assert.deepEqual(await run([{...selected,caseCode:"MEDICATION_CATALOGUE_V2:CAT-29"}]),{ok:false,reason:"UNAVAILABLE"});

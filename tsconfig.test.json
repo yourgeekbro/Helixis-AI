@@ -15,6 +15,7 @@
   "include": [
     "lib/**/*.ts",
     "app/api/auth/logout/route.ts",
+    "app/api/clinical/[tenantId]/catalogue-review/route.ts",
     "app/api/auth/saml/start/[tenantId]/[providerId]/route.ts",
     "app/api/auth/saml/acs/[tenantId]/[providerId]/route.ts",
     "app/api/organizations/route.ts",
