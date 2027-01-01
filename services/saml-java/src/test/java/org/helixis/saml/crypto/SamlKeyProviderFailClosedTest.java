@@ -104,6 +104,15 @@ class SamlKeyProviderFailClosedTest {
                 .getMessage().contains("BACKEND_UNAVAILABLE"));
     }
 
+    @Test
+    void wrongProviderVersionRejectsVerificationKeys() {
+        SamlVerificationKeyProvider stale = p -> new SamlVerificationKeySet(
+                p.tenantId(), p.providerId(), p.version() - 1, p.signingCertificates());
+        var resolver = new SamlVerificationCertificateResolver(stale);
+        assertThrows(IllegalStateException.class,
+                () -> resolver.resolveActiveCertificates(provider, Instant.now()));
+    }
+
     private static SamlProviderConfiguration provider(
             String pem, String fingerprint, Instant notBefore, Instant notAfter,
             SamlProviderConfiguration.CertificateStatus status) {
