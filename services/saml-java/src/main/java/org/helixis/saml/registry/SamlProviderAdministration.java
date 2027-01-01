@@ -14,27 +14,28 @@ import java.util.Set;
  */
 public interface SamlProviderAdministration {
 
-    SamlProviderConfiguration register(
+    ProviderAdminResult register(
             SamlProviderAdminActor actor,
+            String providerId,
             RegistrationDraft draft);
 
-    SamlProviderConfiguration updateConfiguration(
+    ProviderAdminResult updateConfiguration(
             SamlProviderAdminActor actor,
             String providerId,
             long expectedVersion,
             RegistrationDraft draft);
 
-    SamlProviderConfiguration requestEnable(
+    ProviderAdminResult requestEnable(
             SamlProviderAdminActor actor,
             String providerId,
             long expectedVersion);
 
-    SamlProviderConfiguration approveEnable(
+    ProviderAdminResult approveEnable(
             SamlProviderAdminActor actor,
             String providerId,
             long expectedVersion);
 
-    SamlProviderConfiguration disable(
+    ProviderAdminResult disable(
             SamlProviderAdminActor actor,
             String providerId,
             long expectedVersion);
