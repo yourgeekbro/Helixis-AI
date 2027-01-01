@@ -15,6 +15,7 @@ import org.helixis.saml.registry.SamlProviderAdminActor;
 import org.helixis.saml.registry.SamlProviderAdministration;
 import org.helixis.saml.registry.SamlProviderConfiguration;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
@@ -34,6 +35,7 @@ import org.springframework.web.server.ResponseStatusException;
 @RestController
 @RequestMapping("/internal/v1/saml/admin")
 @ConditionalOnProperty(prefix = "helixis.saml.admin-api", name = "enabled", havingValue = "true")
+@ConditionalOnBean(SamlProviderAdministration.class)
 public final class SamlProviderAdminController {
 
     private final SamlProviderAdministration administration;
