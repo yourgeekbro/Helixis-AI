@@ -224,7 +224,7 @@ test("Synthetic external OIDC and institutional onboarding with PostgreSQL and C
   await client.query("GRANT INSERT ON helixis_organization_facilities,helixis_membership_facilities TO stageauth");
   await client.query("GRANT UPDATE(status) ON helixis_organization_facilities,helixis_organization_roles TO stageauth");
   await client.query("GRANT SELECT,INSERT ON helixis_organization_invitations,helixis_invitation_roles,helixis_invitation_facilities TO stageauth");
-  await client.query("GRANT UPDATE(status) ON helixis_organization_invitations TO stageauth");
+  await client.query("GRANT UPDATE(status,accepted_at,accepted_issuer,accepted_subject) ON helixis_organization_invitations TO stageauth");
   await client.query("INSERT INTO helixis_platform_operators(issuer,subject,status) VALUES ($1,'reviewer','ACTIVE')",[issuer]);
   const post=async(path,body,expected)=>{
     const r=await api(path,"POST",body);
