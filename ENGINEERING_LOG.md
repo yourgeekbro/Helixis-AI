@@ -2360,3 +2360,13 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - Security/availability tradeoff: any trust-set mutation increments provider version and invalidates outstanding SAML authentication transactions from the prior version. An in-flight browser login may need to restart, while the provider remains enabled and fresh logins can use the overlap set. Do not describe this as preserving in-flight transactions.
 - PostgreSQL integration tests cover add-new-key while enabled, overlap with a RETIRING key, immediate revocation, last-key fail-closed state, version/audit records and blocking mutation during PENDING_APPROVAL. Java tests cover future-dated certificate staging and acceptance of RETIRING keys. Results are determined only by the corresponding CI jobs.
 - This remains vendor-neutral: no AWS KMS SDK, IAM policy, ARN, cloud topology or other concrete KMS/HSM integration is selected. Keycloak and Microsoft Entra ID remain IdPs; Helixis remains the authorization authority; OIDC is unchanged.
+
+
+## P89.8 — SP-initiated AuthnRequest Redirect signing contract — 2027-01-01
+
+- Added contract tests around the actual OpenSAML AuthnRequest factory, not only the standalone signing-key interface. The test signer uses an ephemeral in-memory 2048-bit RSA key and verifies the resulting Redirect signature over the exact encoded `SAMLRequest`, `RelayState`, and `SigAlg` bytes in the required order. No test private key is written to a file or committed.
+- Tests assert the signer receives the exact tenant ID, provider ID and provider version, and that the raw-DEFLATE request decodes to the expected destination, ACS URL, SP issuer and persistent NameID policy. The signer returns signature bytes only; the production application receives no private-key object or bytes.
+- Added negative coverage for no signer bean / fail-closed default, unreachable signer, invalid signature length, mismatched transaction binding, and reserved SAML query parameters. A reserved or ambiguous destination is rejected before invoking the signing backend.
+- Corrected transaction binding enforcement to include `idpSsoBinding`, in addition to tenant, provider, version, SP entity ID, ACS URL and IdP SSO URL. A transaction with a stale or mismatched transport binding cannot be used to construct a request.
+- This is a protocol-boundary/test improvement only. It does not implement or select a production signing backend, KMS/HSM vendor, cloud topology or key custody model. AWS KMS SDK, IAM assumptions and ARN config remain prohibited; OIDC is unchanged. Production remains disabled pending institutional provisioning and independent security review.
+- CI determines test status; this entry makes no test-pass or approval claim.
