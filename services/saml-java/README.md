@@ -154,3 +154,12 @@ The certificate administration lifecycle supports an overlap rotation without di
 Each certificate add/retire/revoke operation increments the provider version and emits both a provider trust-set-version event and a certificate lifecycle event in the same database transaction. This invalidates authentication transactions started against the prior provider version; users may need to restart a login already in flight during a trust-set change. A certificate whose notBefore is in the future can be staged, but the registry does not return it for validation until it becomes valid. Certificate writes are blocked while a two-person enable approval is pending, so the approval cannot be applied to a changed trust set.
 
 The read-only provider registry uses a repeatable-read database snapshot for its provider row and certificate query. This prevents a concurrent rotation from pairing an old provider version with a newly committed certificate set.
+
+
+## SP-initiated AuthnRequest signing contract
+
+For HTTP-Redirect requests, the factory applies raw DEFLATE and Base64 to the AuthnRequest, then asks the provider-neutral signer to sign the exact UTF-8 encoded `SAMLRequest`, `RelayState` and `SigAlg` query components in binding order. The signer receives tenant ID, provider ID and provider version, and returns only signature bytes. It must not return private-key material to the application.
+
+The request factory rejects transaction data whose tenant, provider, provider version, IdP SSO URL, IdP binding, SP entity ID or ACS URL differs from the current provider configuration. Configured destinations containing reserved Redirect binding parameters are rejected before the signing provider is invoked. Missing or unreachable signing backends and malformed signature output fail closed.
+
+The Java test suite verifies the binding contract with a temporary in-memory RSA key and verifies the resulting signature over the exact encoded query bytes. This is test-only behavior; no production signer implementation or KMS/HSM vendor is included or selected.
