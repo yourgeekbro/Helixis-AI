@@ -84,6 +84,26 @@ class SamlKeyProviderFailClosedTest {
     }
 
     @Test
+    void retiringCertificateRemainsTrustedDuringOverlap() {
+        var retiringProvider = provider(certificatePem, fingerprintUnchecked(certificate),
+                certificate.getNotBefore().toInstant(), certificate.getNotAfter().toInstant(),
+                SamlProviderConfiguration.CertificateStatus.RETIRING);
+        var resolver = new SamlVerificationCertificateResolver(p ->
+                new SamlVerificationKeySet(p.tenantId(), p.providerId(), p.version(),
+                        retiringProvider.signingCertificates()));
+
+        assertEquals(1, resolver.resolveActiveCertificates(retiringProvider, Instant.now()).size());
+    }
+
+    private static String fingerprintUnchecked(X509Certificate value) {
+        try {
+            return fingerprint(value);
+        } catch (Exception failure) {
+            throw new IllegalStateException(failure);
+        }
+    }
+
+    @Test
     void fingerprintMismatchRejectsCertificate() throws Exception {
         var badProvider = provider(certificatePem, "0".repeat(64),
                 certificate.getNotBefore().toInstant(), certificate.getNotAfter().toInstant(),
