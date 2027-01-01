@@ -77,6 +77,8 @@ public interface SamlProviderAdministration {
             SamlProviderConfiguration.Binding idpSsoBinding,
             String spEntityId,
             URI assertionConsumerServiceUrl,
+            boolean allowAssertionSignature,
+            boolean allowResponseSignature,
             boolean authnRequestsSigned,
             Set<String> allowedNameIdFormats,
             int maxAuthenticationAgeSeconds) {
@@ -101,6 +103,9 @@ public interface SamlProviderAdministration {
                     || assertionConsumerServiceUrl.getUserInfo() != null
                     || assertionConsumerServiceUrl.getFragment() != null) {
                 throw new IllegalArgumentException("assertionConsumerServiceUrl must be an absolute HTTPS URI");
+            }
+            if (!allowAssertionSignature && !allowResponseSignature) {
+                throw new IllegalArgumentException("At least one signed Assertion or signed Response mode must be allowed");
             }
             if (idpSsoBinding == null) {
                 throw new IllegalArgumentException("idpSsoBinding is required");
