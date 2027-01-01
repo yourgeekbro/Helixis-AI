@@ -5,6 +5,7 @@ import java.net.URI;
 import java.security.MessageDigest;
 import java.security.cert.CertificateFactory;
 import java.security.cert.X509Certificate;
+import java.security.interfaces.RSAPublicKey;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Base64;
@@ -148,6 +149,14 @@ public final class JdbcSamlProviderRegistry implements SamlProviderRegistry {
                     .generateCertificate(new ByteArrayInputStream(der));
             Instant now = Instant.now();
             certificate.checkValidity(java.util.Date.from(now));
+            if (!(certificate.getPublicKey() instanceof RSAPublicKey rsa)
+                    || rsa.getModulus().bitLength() < 2048) {
+                throw new IllegalStateException("Stored IdP certificate does not meet the RSA key-strength policy");
+            }
+            boolean[] keyUsage = certificate.getKeyUsage();
+            if (keyUsage == null || keyUsage.length == 0 || !keyUsage[0]) {
+                throw new IllegalStateException("Stored IdP certificate does not permit digital signatures");
+            }
             String actualFingerprint = HexFormat.of().formatHex(
                     MessageDigest.getInstance("SHA-256").digest(certificate.getEncoded()));
             if (!MessageDigest.isEqual(
