@@ -334,11 +334,11 @@ CREATE OR REPLACE FUNCTION public.helixis_reject_saml_provider_delete()
 RETURNS trigger
 LANGUAGE plpgsql
 SET search_path = public, pg_temp
-AS $
+AS $$
 BEGIN
   RAISE EXCEPTION 'SAML provider registrations and certificate records cannot be deleted';
 END;
-$;
+$$;
 
 CREATE TRIGGER helixis_saml_provider_no_delete
   BEFORE DELETE ON public.helixis_saml_provider_registrations
