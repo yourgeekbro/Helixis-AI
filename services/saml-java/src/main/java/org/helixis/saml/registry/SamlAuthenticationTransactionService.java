@@ -81,6 +81,19 @@ public final class SamlAuthenticationTransactionService {
                 provider.assertionConsumerServiceUrl());
     }
 
+    public Optional<SamlAuthenticationTransaction> findOutstanding(
+            String tenantId,
+            String providerId,
+            long providerVersion,
+            String relayState,
+            String browserCorrelationValue) {
+        requireOpaqueValue(relayState, "relayState");
+        requireCorrelation(browserCorrelationValue);
+        return stateStore.findOutstandingTransaction(
+                tenantId, providerId, providerVersion,
+                sha256(relayState), sha256(browserCorrelationValue));
+    }
+
     /**
      * Call only after signature, issuer, destination, audience, recipient,
      * time, correlation and assertion-count checks have all succeeded.
