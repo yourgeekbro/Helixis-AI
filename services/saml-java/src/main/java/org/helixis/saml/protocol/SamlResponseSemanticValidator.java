@@ -272,7 +272,8 @@ public final class SamlResponseSemanticValidator {
             Instant now,
             String field) {
         if (value == null || value.isAfter(now.plus(CLOCK_SKEW))
-                || value.isBefore(transaction.createdAt().minus(CLOCK_SKEW))) {
+                || value.isBefore(transaction.createdAt().minus(CLOCK_SKEW))
+                || value.isAfter(transaction.expiresAt().plus(CLOCK_SKEW))) {
             throw invalid(field + " is outside the outstanding transaction window");
         }
     }
