@@ -4,6 +4,7 @@ import { getPostgresAuthDatabase, getPostgresAuthRepository } from "../../../../
 import { getPostgresOrganizationAccessRepository } from "../../../../../lib/server/auth/postgres-authorization-runtime";
 import { requireWebSession } from "../../../../../lib/server/auth/session-security";
 import { HELIXIS_SESSION_COOKIE } from "../../../../../lib/server/auth/require-current-session";
+import { enforceBetaMutation } from "../../../../../lib/server/auth/beta-mutation-limit";
 import { readBoundedJson } from "../../../../../lib/server/auth/bounded-json";
 import { PostgresSyntheticCatalogueReviewRepository } from "../../../../../lib/server/clinical/postgres-synthetic-catalogue-review";
 import { submitCatalogueReview } from "../../../../../lib/server/clinical/synthetic-catalogue-review";
@@ -20,6 +21,8 @@ export async function POST(request:NextRequest,{params}:{params:Promise<{tenantI
     const cookie=request.cookies.get(HELIXIS_SESSION_COOKIE)?.value;
     const session=await requireWebSession(cookie,getPostgresAuthRepository(config));
     if (!session.ok) return response("DENIED",401);
+    const limited=await enforceBetaMutation(config,session.session.principal,"CLINICAL_REVIEW");
+    if(limited)return limited;
     const parsed=await readBoundedJson(request,2048);
     if (!parsed.ok) return response(parsed.error,parsed.status);
     const {tenantId}=await params;

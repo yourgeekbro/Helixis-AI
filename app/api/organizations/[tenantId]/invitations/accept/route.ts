@@ -14,7 +14,7 @@ export async function POST(
   { params }: { params: Promise<{ tenantId: string }> },
 ) {
   const { tenantId } = await params;
-  const resolved = await resolveAuthenticatedApiContext(request, true);
+  const resolved = await resolveAuthenticatedApiContext(request, true, "INVITATION_ACCEPT");
   if (!resolved.ok) return resolved.response;
   if (!isOrganizationId(tenantId)) return jsonApiError("REQUEST_INVALID", 400);
   const parsed = await readBoundedJson(request);

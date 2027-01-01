@@ -43,9 +43,13 @@ export function OrganizationOnboardingForm({ canSubmit }: { canSubmit: boolean }
       });
       const result = await response.json();
       const created = parseRecord(result.organization);
-      if (response.status === 201 && created?.status === "PENDING_REVIEW") {
+      if ((response.status===201||response.status===200) && created) {
         setRecord(created);
         setSubmitted(true);
+      } else if(response.status===429) {
+        setError("Too many requests. Try again after the indicated waiting period.");
+      } else if(response.status===409) {
+        setError("An existing request cannot be replayed for this identity. Contact the platform administrator.");
       } else if (response.status === 400) {
         setError("Enter a valid organization name and type.");
       } else if (response.status === 403) {
@@ -102,7 +106,7 @@ export function OrganizationOnboardingForm({ canSubmit }: { canSubmit: boolean }
     {record && <div className="auth-blocked" role="status">
       <strong>{record.name}</strong><span>{states[record.status]}</span>
       <span>Organization identifier: <code>{record.tenantId}</code></span>
-      <span>Keep this identifier to check your request again.</span>
+      <span>Keep this identifier to check your request again. Repeating the same beta request returns its existing status rather than creating a duplicate.</span>
       {record.status === "ACTIVE" && <Link className="portal-button" href={"/dashboard?tenantId=" + encodeURIComponent(record.tenantId)}>Open organization</Link>}
     </div>}
     <form method="post" className="auth-fields onboarding-fields" onSubmit={checkStatus}>

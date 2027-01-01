@@ -4,6 +4,7 @@ import { getPostgresAuthRepository } from "./postgres-auth-runtime";
 import { loadOidcInfrastructureConfiguration } from "./oidc-runtime-config";
 import { getPostgresOrganizationAccessRepository } from "./postgres-authorization-runtime";
 import { resolveOrganizationAccess, type OrganizationAccessContext } from "./organization-access";
+import { enforceBetaMutation, type BetaMutationAction } from "./beta-mutation-limit";
 import type { VerifiedIdentity } from "./contracts";
 
 export type OrganizationApiContext = {
@@ -37,6 +38,7 @@ export type AuthenticatedApiContextResult =
 export async function resolveAuthenticatedApiContext(
   request: NextRequest,
   mutation = false,
+  action:BetaMutationAction="ORGANIZATION_MUTATION",
 ): Promise<AuthenticatedApiContextResult> {
   let runtime: ReturnType<typeof loadOidcInfrastructureConfiguration>;
   try {
@@ -53,6 +55,10 @@ export async function resolveAuthenticatedApiContext(
     const token = request.cookies.get("__Host-helixis_session")?.value;
     const session = await requireWebSession(token, getPostgresAuthRepository(runtime));
     if (!session.ok) return { ok: false, response: jsonError("SESSION_REQUIRED", 401) };
+    if(mutation) {
+      const limited=await enforceBetaMutation(runtime,session.session.principal,action);
+      if(limited)return {ok:false,response:limited};
+    }
     return {
       ok: true,
       context: {
@@ -92,6 +98,10 @@ export async function resolveOrganizationApiContext(
       session.session.principal, tenantId, undefined, repository, repository,
     );
     if (!access.ok) return { ok: false, response: jsonError("ORGANIZATION_ACCESS_DENIED", 403) };
+    if(mutation) {
+      const limited=await enforceBetaMutation(runtime,session.session.principal,"ORGANIZATION_MUTATION");
+      if(limited)return {ok:false,response:limited};
+    }
     return {
       ok: true,
       context: {

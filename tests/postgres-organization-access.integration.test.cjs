@@ -18,6 +18,7 @@ test("PostgreSQL tenant authorization enforces RLS, granular roles, facility sco
   const password = randomBytes(24).toString("hex");
   let appPool;
   const tables = [
+    "helixis_beta_onboarding_keys","helixis_beta_mutation_limits",
     "helixis_platform_governance_alert_resolutions", "helixis_platform_governance_alert_verifications", "helixis_platform_governance_alert_followups", "helixis_platform_governance_alert_events", "helixis_platform_governance_alert_outbox", "helixis_platform_governance_quorum_policy", "helixis_platform_operator_recovery_provisioning_events", "helixis_platform_operator_recovery_events", "helixis_platform_operator_recovery_approvals", "helixis_platform_operator_recovery_requests", "helixis_platform_operator_recovery_custodians", "helixis_platform_operator_recertification_events", "helixis_platform_operator_recertifications", "helixis_platform_operator_recertification_cycles", "helixis_platform_operator_provisioning_events", "helixis_platform_operator_change_events", "helixis_platform_operator_change_approvals", "helixis_platform_operator_change_requests", "helixis_platform_organization_evidence_events", "helixis_platform_organization_evidence", "helixis_platform_organization_review_events", "helixis_platform_organization_review_queue", "helixis_platform_operators", "helixis_organization_ownership_transfers", "helixis_organization_access_events", "helixis_invitation_facilities", "helixis_invitation_roles",
     "helixis_organization_invitations", "helixis_membership_facilities",
     "helixis_membership_roles", "helixis_organization_memberships",
@@ -60,6 +61,7 @@ test("PostgreSQL tenant authorization enforces RLS, granular roles, facility sco
     await admin.query(fs.readFileSync("db/migrations/0021_platform_governance_alert_independent_verification.sql", "utf8"));
     await admin.query(fs.readFileSync("db/migrations/0022_platform_governance_alert_controlled_resolution.sql", "utf8"));
     await admin.query(fs.readFileSync("db/migrations/0023_platform_governance_alert_lifecycle_projection.sql", "utf8"));
+    await admin.query(fs.readFileSync("db/migrations/0043_beta_mutation_limits.sql","utf8"));
     // This focused fixture intentionally applies the tenant-access migrations only.
     // Keep its role permission constraint aligned with P81's expanded server contract;
     // the full ordered-migration integration test validates migration 0031 itself.
@@ -82,6 +84,8 @@ test("PostgreSQL tenant authorization enforces RLS, granular roles, facility sco
     await admin.query("CREATE ROLE " + role + " LOGIN PASSWORD '" + password +
       "' NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS");
     await admin.query("GRANT USAGE ON SCHEMA public TO " + role);
+    await admin.query("GRANT SELECT,INSERT,UPDATE ON helixis_beta_mutation_limits TO "+role);
+    await admin.query("GRANT SELECT,INSERT ON helixis_beta_onboarding_keys TO "+role);
     await admin.query("GRANT SELECT,INSERT ON " +
       "helixis_organizations,helixis_organization_facilities,helixis_organization_roles," +
       "helixis_organization_memberships,helixis_membership_roles,helixis_membership_facilities," +
@@ -1279,9 +1283,34 @@ test("PostgreSQL tenant authorization enforces RLS, granular roles, facility sco
     const ownershipEvents = await repository.listAccessEvents({tenantId:"tenant-one",limit:100});
     assert.ok(ownershipEvents.some((event)=>event.eventType==="OWNERSHIP_TRANSFER_REQUESTED"));
     assert.ok(ownershipEvents.some((event)=>event.eventType==="OWNERSHIP_TRANSFER_ACCEPTED"));
+    // Retry deduplication is owner-scoped and atomic even under concurrent calls.
+    const {submitOrganizationRequest}=require("../.test-dist/lib/server/auth/organization-onboarding.js");
+    const ownerBeta={...owner,authenticatedAt:new Date(Date.now()-1000).toISOString(),expiresAt:new Date(Date.now()+600000).toISOString()};
+    const [first,replayed]=await Promise.all([submitOrganizationRequest({name:"Synthetic Beta Clinic",type:"HOSPITAL"},ownerBeta,repository),
+      submitOrganizationRequest({name:" synthetic  beta clinic ",type:"HOSPITAL"},ownerBeta,repository)]);
+    assert.equal(first.tenantId,replayed.tenantId);
+    assert.equal((await admin.query("SELECT count(*)::int AS n FROM helixis_beta_onboarding_keys WHERE tenant_id=$1",[first.tenantId])).rows[0].n,1);
+    assert.equal((await admin.query("SELECT count(*)::int AS n FROM helixis_organization_memberships WHERE tenant_id=$1",[first.tenantId])).rows[0].n,1);
+    const different=await submitOrganizationRequest({name:"Synthetic Beta Clinic",type:"HOSPITAL"},{...ownerBeta,subject:"another-beta-owner"},repository);
+    assert.notEqual(first.tenantId,different.tenantId);
+    const {consumeBetaMutation,betaIdentityDigest,BETA_MUTATION_LIMITS}=require("../.test-dist/lib/server/auth/beta-mutation-limit.js");
+    const quotaDb={transaction:work=>transaction(appPool,work)};
+    const action="INVITATION_ACCEPT",limit=BETA_MUTATION_LIMITS[action].max,quotaIdentity={issuer:owner.issuer,subject:"synthetic-quota-test"};
+    const attempts=await Promise.all(Array.from({length:limit+2},()=>consumeBetaMutation(quotaDb,quotaIdentity,action)));
+    assert.equal(attempts.filter(x=>x.allowed).length,limit);
+    assert.equal(attempts.filter(x=>!x.allowed).length,2);
+    assert.equal((await consumeBetaMutation(quotaDb,{...quotaIdentity,subject:"independent-quota"},action)).allowed,true);
+    await transaction(appPool,async tx=>{
+      await tx.query("SELECT set_config('helixis.beta_identity_digest',$1,true)",[betaIdentityDigest(quotaIdentity)]);
+      const counters=await tx.query("SELECT action,hits FROM helixis_beta_mutation_limits");
+      assert.deepEqual(counters.rows,[{action,hits:limit}]);
+      assert.equal((await tx.query("SELECT * FROM helixis_beta_onboarding_keys")).rows.length,0);
+    });
+
   } finally {
     if (appPool) await appPool.end();
     await admin.query("DROP TABLE IF EXISTS " + tables + " CASCADE");
+    await admin.query("DROP FUNCTION IF EXISTS public.helixis_reject_beta_onboarding_key_mutation()");
     await admin.query("DROP FUNCTION IF EXISTS public.helixis_expire_pending_platform_operator_recovery_requests()");
     await admin.query("DROP FUNCTION IF EXISTS public.helixis_refresh_platform_governance_alerts(interval)");
     await admin.query("DROP FUNCTION IF EXISTS public.helixis_acknowledge_platform_governance_alert(uuid,text,text,text)");

@@ -1,3 +1,5 @@
+import { betaIdentityDigest,onboardingRequestDigest,normalizedOrganizationName } from "./beta-identity-key";
+import { OrganizationLifecycleError } from "../../domain/identity/organization-lifecycle";
 import { randomUUID } from "node:crypto";
 import type { FacilityRecord, OrganizationMembership, OrganizationRole, OrganizationRecord } from "../../domain/identity/identity-model";
 import { SYSTEM_ROLE_PERMISSIONS, validateRolePermissions, type Permission } from "../../domain/identity/identity-model";
@@ -116,7 +118,32 @@ export class PostgresOrganizationAccessRepository implements
         !input.ownerMembership.issuer.trim() || !input.ownerMembership.subject.trim()) {
       throw new Error("ORGANIZATION_OWNER_INPUT_INVALID");
     }
-    return this.inTenant(organization.tenantId, async (tx) => {
+    return this.database.transaction(async (tx) => {
+      if(input.replayExactOwner){
+        if(organization.status!=="PENDING_REVIEW"||organization.owner.issuer!==input.ownerMembership.issuer||
+          organization.owner.subject!==input.ownerMembership.subject)throw new Error("ORGANIZATION_OWNER_INPUT_INVALID");
+        const digest=betaIdentityDigest(organization.owner),request=onboardingRequestDigest(organization.name,organization.type);
+        await tx.query("SELECT set_config('helixis.beta_identity_digest',$1,true)",[digest]);
+        const reservation=await tx.query<{tenant_id:string}>(
+          "INSERT INTO public.helixis_beta_onboarding_keys(identity_digest,request_digest,tenant_id) VALUES($1,$2,$3) ON CONFLICT(identity_digest,request_digest) DO NOTHING RETURNING tenant_id",
+          [digest,request,organization.tenantId]);
+        if(!reservation.rows.length){
+          const existing=await tx.query<{tenant_id:string}>("SELECT tenant_id FROM public.helixis_beta_onboarding_keys WHERE identity_digest=$1 AND request_digest=$2",[digest,request]);
+          if(existing.rows.length!==1||!validTenantId(existing.rows[0].tenant_id))throw Error("ORGANIZATION_RESERVATION_INVALID");
+          const tenantId=existing.rows[0].tenant_id;
+          await tx.query("SELECT set_config('helixis.tenant_id',$1,true)",[tenantId]);
+          const record=await tx.query<{tenant_id:string;name:string;organization_type:OrganizationRecord["type"];status:OrganizationRecord["status"];
+            owner_issuer:string;owner_subject:string;created_at:string|Date;updated_at:string|Date}>(
+            "SELECT tenant_id,name,organization_type,status,owner_issuer,owner_subject,created_at,updated_at FROM public.helixis_organizations WHERE tenant_id=$1",[tenantId]);
+          const item=record.rows[0];
+          if(record.rows.length!==1||item.owner_issuer!==organization.owner.issuer||item.owner_subject!==organization.owner.subject||
+             item.organization_type!==organization.type||normalizedOrganizationName(item.name)!==normalizedOrganizationName(organization.name))
+            throw new OrganizationLifecycleError("ORGANIZATION_REQUEST_CONFLICT");
+          return {tenantId:item.tenant_id,name:item.name,type:item.organization_type,status:item.status,
+            owner:{issuer:item.owner_issuer,subject:item.owner_subject},createdAt:toIso(item.created_at),updatedAt:toIso(item.updated_at)};
+        }
+      }
+      await tx.query("SELECT set_config('helixis.tenant_id',$1,true)",[organization.tenantId]);
       await tx.query(
         "INSERT INTO helixis_organizations " +
         "(tenant_id,name,organization_type,status,owner_issuer,owner_subject,created_at,updated_at) " +

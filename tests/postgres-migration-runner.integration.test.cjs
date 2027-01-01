@@ -128,6 +128,7 @@ test("migration runner validates, serializes and applies the complete PostgreSQL
       assert.ok(ledger.rows.some(row => row.migration_id === "0040_synthetic_import_publications.sql"));
       assert.ok(ledger.rows.some(row => row.migration_id === "0041_synthetic_catalogue_provisioning.sql"));
       assert.ok(ledger.rows.some(row => row.migration_id === "0042_synthetic_catalogue_reviews.sql"));
+      assert.ok(ledger.rows.some(row => row.migration_id === "0043_beta_mutation_limits.sql"));
       assert.equal(new Set(ledger.rows.map((row) => row.migration_id)).size, migrations.length);
       assert.equal(new Set(ledger.rows.map((row) => row.sequence)).size, migrations.length);
 
@@ -138,14 +139,15 @@ test("migration runner validates, serializes and applies the complete PostgreSQL
 
       const verification = await verifyDatabaseSchema(client, migrations);
       assert.deepEqual(verification.verifiedChecks, {
-        relations: 20,
+        relations: 22,
         columns: 28,
-        triggers: 14,
+        triggers: 15,
         hardenedExecutorRoles: 4,
         executorRolePrivilegesAndMemberships: true,
         oidcStorageFormatConstraint: true,
         sessionOrganizationDirectory: true,
         syntheticSubjectRls: true,
+        betaMutationRls: true,
         oidcProviderRegistryRls: true,
         oidcProviderAdminAudit: true,
         sourceReceiptAuthorizationBinding: true,

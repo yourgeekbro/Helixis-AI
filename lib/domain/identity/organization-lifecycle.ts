@@ -8,6 +8,7 @@ export interface OrganizationCreationRepository {
   /** Must atomically create a PENDING_REVIEW tenant and its initial owner membership. */
   createWithOwner(input: {
     organization: OrganizationRecord;
+    replayExactOwner?:boolean;
     ownerMembership: {
       issuer: string; subject: string; roleIds: string[]; facilityIds: [];
       status: "ACTIVE";
@@ -19,7 +20,7 @@ export interface FacilityRepository {
 }
 export type OrganizationLifecycleErrorCode =
   | "IDENTITY_INVALID" | "EMAIL_NOT_VERIFIED" | "ORGANIZATION_NAME_INVALID"
-  | "ORGANIZATION_TYPE_INVALID" | "FACILITY_PERMISSION_DENIED"
+  | "ORGANIZATION_REQUEST_CONFLICT" | "ORGANIZATION_TYPE_INVALID" | "FACILITY_PERMISSION_DENIED"
   | "FACILITY_SCOPE_INVALID" | "FACILITY_INPUT_INVALID";
 export class OrganizationLifecycleError extends Error {
   constructor(public readonly code: OrganizationLifecycleErrorCode) {
@@ -29,7 +30,7 @@ export class OrganizationLifecycleError extends Error {
 }
 const validTime = (value: string) => Number.isFinite(Date.parse(value));
 export async function createOrganization(
-  input: { name: string; type: OrganizationType; tenantId: string; ownerRoleId: string },
+  input: { name: string; type: OrganizationType; tenantId: string; ownerRoleId: string; replayExactOwner?:boolean },
   principal: VerifiedIdentity & { email: string; emailVerified: boolean },
   repository: OrganizationCreationRepository,
   now: string,
@@ -52,6 +53,7 @@ export async function createOrganization(
   };
   return repository.createWithOwner({
     organization,
+    ...(input.replayExactOwner?{replayExactOwner:true}:{}),
     ownerMembership: {
       issuer: principal.issuer, subject: principal.subject,
       roleIds: [input.ownerRoleId], facilityIds: [], status: "ACTIVE",

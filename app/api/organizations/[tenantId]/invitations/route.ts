@@ -1,3 +1,4 @@
+import { readBoundedJson } from "../../../../../lib/server/auth/bounded-json";
 import { randomUUID } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { createOrganizationInvitation, InvitationError } from "../../../../../lib/server/auth/invitations";
@@ -49,23 +50,14 @@ export async function POST(
   if (!hasOrganizationPermission(resolved.context, "organization.members.manage")) {
     return jsonApiError("PERMISSION_DENIED", 403);
   }
-  const contentType = request.headers.get("content-type")?.toLowerCase() ?? "";
-  if (!contentType.startsWith("application/json")) return jsonApiError("JSON_REQUIRED", 415);
-  const declaredLength = Number(request.headers.get("content-length") ?? "0");
-  if (Number.isFinite(declaredLength) && declaredLength > 16384) {
-    return jsonApiError("REQUEST_TOO_LARGE", 413);
-  }
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return jsonApiError("REQUEST_INVALID", 400);
-  }
+  const parsed=await readBoundedJson(request,16384);
+  if(!parsed.ok)return jsonApiError(parsed.error,parsed.status);
+  const body=parsed.value;
   if (!body || typeof body !== "object" || Array.isArray(body)) {
     return jsonApiError("REQUEST_INVALID", 400);
   }
   const value = body as Record<string, unknown>;
-  if (typeof value.email !== "string" ||
+  if (Object.keys(value).length!==3 || typeof value.email !== "string" ||
       !Array.isArray(value.roleIds) || !value.roleIds.every((entry) => typeof entry === "string") ||
       !Array.isArray(value.facilityIds) || !value.facilityIds.every((entry) => typeof entry === "string")) {
     return jsonApiError("REQUEST_INVALID", 400);

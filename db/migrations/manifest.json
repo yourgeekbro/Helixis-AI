@@ -378,6 +378,15 @@
         "0001_review_decisions.sql",
         "0003_claim_proofs.sql"
       ]
+    },
+    {
+      "id": "0043_beta_mutation_limits.sql",
+      "filename": "0043_beta_mutation_limits.sql",
+      "sequence": 45,
+      "dependsOn": [
+        "0008_oidc_sessions.sql",
+        "0009_tenant_authorization.sql"
+      ]
     }
   ]
 }

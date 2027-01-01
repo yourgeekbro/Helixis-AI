@@ -25,7 +25,8 @@ export function SyntheticReviewForm({tenantId,facilityId,subjectRef,requestId}:{
         setFinished(true);setMessage("Synthetic evidence review recorded.");router.refresh();
       } else if (response.status===409) {
         setFinished(true);setMessage("This reviewer already has a recorded assessment or the request conflicts. Refresh to see the current state.");router.refresh();
-      } else if (data.result==="STEP_UP_REQUIRED") setMessage("Recent MFA is required. Reauthenticate through an approved provider before retrying.");
+      } else if (response.status===429) setMessage("Too many review requests. Wait before retrying the same request.");
+      else if (data.result==="STEP_UP_REQUIRED") setMessage("Recent MFA is required. Reauthenticate through an approved provider before retrying.");
       else setMessage("Review not recorded. Check authorization and retry if appropriate.");
     } catch {setMessage("Review outcome unavailable. Retry the same request to avoid duplicate records.");}
     finally {setPending(false);}

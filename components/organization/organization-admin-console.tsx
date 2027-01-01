@@ -446,9 +446,13 @@ export function OrganizationAdminConsole(props: Props) {
   async function copyToken() {
     if (!issuedToken) return;
     try {
-      await navigator.clipboard.writeText(issuedToken.token);
+      await navigator.clipboard.writeText(
+        "Helixis invitation for "+issuedToken.email+"\nOrganization identifier: "+tenantId+
+        "\nOne-time invitation token: "+issuedToken.token+"\nExpires: "+issuedToken.expiresAt+
+        "\nSign in with your approved institutional identity, then open /accept-invitation. Enter the identifier and token there. Do not include the token in a URL or forward it to anyone else."
+      );
       setCopied(true);
-      setNotice("Invitation token copied. Store or share it securely; it is only displayed once.");
+      setNotice("Invitation details copied. Share only with the intended recipient through an approved secure channel.");
     } catch {
       setActionError("Clipboard access is unavailable in this browser. Select and copy the token manually.");
     }
@@ -556,8 +560,9 @@ export function OrganizationAdminConsole(props: Props) {
             {issuedToken && <div className="org-token-reveal" role="status">
               <div><strong>One-time invitation token created</strong><span>{issuedToken.email} · expires {dateLabel(issuedToken.expiresAt)}</span></div>
               <code>{issuedToken.token}</code>
-              <button type="button" className="org-secondary-button" onClick={() => void copyToken()}>{copied ? "Copied" : "Copy token"}</button>
-              <small>This token is shown only in this response. Securely deliver it and the organization identifier <code>{tenantId}</code> to the intended recipient. Ask them to sign in and open /accept-invitation; never include the token in a URL, ticket or public message.</small>
+              <button type="button" className="org-secondary-button" onClick={() => void copyToken()}>{copied ? "Copied" : "Copy invitation details"}</button>
+              <button type="button" className="org-secondary-button" onClick={()=>setIssuedToken(null)}>Hide token</button>
+              <small>If this token is lost or expires, revoke the pending invitation and issue a new one. This token is shown only in this response. Securely deliver it and the organization identifier <code>{tenantId}</code> to the intended recipient. Ask them to sign in and open /accept-invitation; never include the token in a URL, ticket or public message.</small>
             </div>}
           </section> : <div className="org-alert">You can view memberships, but role assignment requires the organization role-management permission.</div>}
 

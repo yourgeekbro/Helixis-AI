@@ -45,12 +45,14 @@ test("onboarding and invitation routes authenticate the exact person, reject for
   };
   const old = Object.fromEntries(Object.keys(env).map(k=>[k,process.env[k]]));
   const originalAuth = runtime.getPostgresAuthRepository;
+  const originalDatabase=runtime.getPostgresAuthDatabase;
   const originalRepo = authz.getPostgresOrganizationAccessRepository;
   let principal = {issuer:"https://synthetic-idp.test",subject:"synthetic-person",displayName:"Synthetic Person",
     authenticatedAt:date(-60000),expiresAt:date(600000),email:"person@example.test",emailVerified:true};
-  let authenticated = true, creationCalls = 0, invitationCalls = 0, statusCalls = 0, record;
+  let authenticated = true, creationCalls = 0, invitationCalls = 0, statusCalls = 0, record, limited=false;
   try {
     for (const [k,v] of Object.entries(env)) { if(v === undefined) delete process.env[k]; else process.env[k]=v; }
+    runtime.getPostgresAuthDatabase=()=>({transaction:async work=>work({query:async sql=>sql.includes("set_config")?{rows:[]}:{rows:limited?[]:[{hits:1}]}})});
     runtime.getPostgresAuthRepository = () => ({
       async resolveSession(cookie) {
         assert.equal(cookie,"synthetic-cookie");
@@ -122,8 +124,14 @@ test("onboarding and invitation routes authenticate the exact person, reject for
     assert.equal(JSON.stringify(result).includes(TOKEN),false);
     assert.equal((await invite.POST(req(invitePath,{token:TOKEN}),context())).status,409);
     assert.equal(creationCalls,1);assert.equal(invitationCalls,2);
+    limited=true;
+    const throttled=await create.POST(req(requestPath,{name:"Synthetic Hospital",type:"HOSPITAL"}));
+    assert.equal(throttled.status,429);assert.ok(Number(throttled.headers.get("retry-after"))>0);
+    assert.equal((await invite.POST(req(invitePath,{token:TOKEN}),context())).status,429);
+    assert.equal(creationCalls,1);assert.equal(invitationCalls,2);
   } finally {
     runtime.getPostgresAuthRepository=originalAuth;
+    runtime.getPostgresAuthDatabase=originalDatabase;
     authz.getPostgresOrganizationAccessRepository=originalRepo;
     for (const [k,v] of Object.entries(old)) { if(v === undefined) delete process.env[k]; else process.env[k]=v; }
   }

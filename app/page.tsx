@@ -11,14 +11,14 @@ export default function HomePage() {
     <main className="portal-landing">
       <header className="portal-header">
         <Link className="portal-brand" href="/">helixis<span>.</span></Link>
-        <nav><Link href="/sign-in">Sign in</Link><Link className="portal-button portal-button-outline" href="/sign-up">Create account</Link></nav>
+        <nav><Link href="/sign-in">Sign in</Link><Link className="portal-button portal-button-outline" href="/sign-up">Beta access</Link></nav>
       </header>
       <section className="portal-hero">
         <div className="portal-eyebrow">ONE IDENTITY · TWO PRODUCT AREAS · SHARED TRUST MODEL</div>
         <h1>Healthcare integrations and clinical intelligence, together.</h1>
         <p>One Helixis account connects the people, organizations and facilities behind your authorized integrations and clinical workspace.</p>
-        <div className="portal-actions"><Link className="portal-button" href="/sign-up">Create your account</Link><Link className="portal-button portal-button-light" href="/sign-in">Sign in</Link></div>
-        <div className="portal-notice"><strong>Account service not connected in this environment.</strong><span>Registration and sign-in screens are prepared, but credentials are not accepted until an identity provider is selected and configured.</span></div>
+        <div className="portal-actions"><Link className="portal-button" href="/sign-up">Request beta access information</Link><Link className="portal-button portal-button-light" href="/sign-in">Sign in</Link></div>
+        <div className="portal-notice"><strong>Invitation-only synthetic beta.</strong><span>Access requires an approved identity provider and independently verified organization membership. Public registration and live clinical data access are not enabled.</span></div>
       </section>
       <section className="portal-feature-grid">
         {features.map((feature) => <article key={feature.title}><h2>{feature.title}</h2><p>{feature.detail}</p></article>)}
