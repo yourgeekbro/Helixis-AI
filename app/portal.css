@@ -193,3 +193,17 @@
   .oidc-admin-heading-actions{width:100%}
   .oidc-admin-heading-actions button{flex:1}
 }
+
+/* Authenticated organization selection; no synthetic workspace state. */
+.dashboard-organization-form{display:grid;gap:8px;max-width:630px;margin-top:24px}
+.dashboard-organization-form label{font-size:12px;font-weight:700;color:#365766}
+.dashboard-organization-form>div{display:flex;gap:10px;flex-wrap:wrap}
+.dashboard-organization-form input{flex:1;min-width:180px;min-height:44px;border:1px solid #dce7e9;border-radius:8px;background:#fff;padding:10px 12px}
+.dashboard-organization-form button{border:0}
+.dashboard-organization-result{max-width:760px;margin-top:24px;border:1px solid #e4ecee;background:#fff;border-radius:12px;padding:22px}
+.dashboard-organization-result h2,.dashboard-organization-result h3{margin:0 0 12px;color:#16313d}
+.dashboard-organization-result p,.dashboard-organization-result li{font-size:13px;color:#607580;line-height:1.6}
+.dashboard-organization-result ul{list-style:none;padding:0;margin:0}
+.dashboard-organization-result li{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid #edf1f2}
+.dashboard-organization-result li a{color:#176b68;font-weight:700}
+.dashboard-organization-result .workspace-links{margin:14px 0 24px;flex-wrap:wrap}
