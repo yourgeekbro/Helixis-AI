@@ -38,7 +38,7 @@ From this directory:
 mvn -B -ntp clean package
 ```
 
-Validation is intentionally deferred to the consolidated post-implementation phase. Do not treat this scaffold as a completed or security-validated SAML service.
+Consolidated Maven, PostgreSQL, Node and migration checks run in CI against the exact commit under review. A successful CI run is not independent security validation, institutional interoperability approval or production authorization.
 
 
 ## Provider registry foundation
@@ -67,7 +67,7 @@ Migration `0033_saml_provider_admin_lifecycle.sql` adds controlled provider admi
 - Requires provider disablement before configuration or signing-certificate changes. Certificate material and identity are immutable; rollover adds a new certificate, while retirement and revocation are explicit transitions.
 - Blocks provider and certificate deletion and appends actor-attributed lifecycle evidence to the immutable event ledger.
 
-The Java `SamlProviderAdminActor` and `SamlProviderAdministration` types define the control-plane contract. `JdbcSamlProviderAdministration` implements registration, versioned configuration updates, enable requests, independent approval, disablement and certificate add/retire/revoke operations. It is enabled only when `helixis.saml.admin.enabled=true` and uses a separately configured administration datasource. No HTTP control-plane endpoints are exposed yet.
+The Java `SamlProviderAdminActor` and `SamlProviderAdministration` types define the control-plane contract. `JdbcSamlProviderAdministration` implements registration, versioned configuration updates, enable requests, independent approval, disablement and certificate add/retire/revoke operations. It is enabled only when `helixis.saml.admin.enabled=true` and uses a separately configured administration datasource. Private HTTP administration endpoints are implemented under `/internal/v1/saml/admin`; they remain disabled unless their API and datasource channels are explicitly enabled and workload-authenticated.
 
 ## Authentication-time registry lookup
 
