@@ -63,7 +63,7 @@ public record SamlProviderConfiguration(
             throw new IllegalArgumentException("at least one IdP signing certificate is required");
         }
         if (!allowAssertionSignature && !allowResponseSignature) {
-            throw new IllegalArgumentException("signed assertions and signed responses are required");
+            throw new IllegalArgumentException("at least one signed Assertion or signed Response mode must be enabled");
         }
     }
 
