@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { randomUUID } from "node:crypto";
+import { SyntheticReviewForm } from "../../../components/clinical/synthetic-review-form";
 import { cookies } from "next/headers";
 import { requireCurrentSession, HELIXIS_SESSION_COOKIE } from "../../../lib/server/auth/require-current-session";
 import { getPostgresAuthDatabase } from "../../../lib/server/auth/postgres-auth-runtime";
@@ -34,7 +36,7 @@ export default async function ClinicalWorkspacePage({ params, searchParams }: {
     <Link className="portal-brand" href="/">helixis<span>.</span></Link>
     <div className="portal-eyebrow">CLINICAL INTELLIGENCE</div>
     <h1>Synthetic clinical workspace</h1>
-    <p>Signed in as {session.principal.displayName}. Only explicitly assigned fabricated cases are available. No patient records, EHR connections, prescribing advice or clinical review writes are enabled.</p>
+    <p>Signed in as {session.principal.displayName}. Only explicitly assigned fabricated cases are available. No patient records, EHR connections, prescribing advice or live clinical decisions are enabled.</p>
     {!result.ok ? <div className="auth-blocked" role="status">
       <strong>{result.reason === "UNAVAILABLE" ? "Clinical directory unavailable" : "Clinical access not established"}</strong>
       <span>Open an assigned active facility from the dashboard. A case requires a separately provisioned, current subject grant.</span>
@@ -56,7 +58,7 @@ export default async function ClinicalWorkspacePage({ params, searchParams }: {
           <p>Server-computed from the published synthetic evidence snapshot, evaluated at {result.reconciliation.evaluatedAt}. This is evidence reconciliation, not a prescribing decision.</p>
           {result.reconciliation.groups.map(group => <article className="synthetic-evidence-group" key={group.groupKey}>
             <h3>{group.medication.display} {group.medication.strength}</h3>
-            <p><strong>Evidence state: {group.assessment.state}</strong> · Review: {group.review.coverage.replaceAll("_", " ")}</p>
+            <p><strong>Evidence state: {group.assessment.state}</strong> · Evidence review requirement: {group.review.coverage.replaceAll("_", " ")}</p>
             <ul>{group.assessment.reasons.map(reason => <li key={reason}>{reason}</li>)}</ul>
             <div className="synthetic-evidence-table"><table>
               <thead><tr><th scope="col">Source</th><th scope="col">Reported status</th><th scope="col">Recorded at</th></tr></thead>
@@ -69,7 +71,18 @@ export default async function ClinicalWorkspacePage({ params, searchParams }: {
             <p>{result.proof.statement}</p>
             <ul>{result.proof.reasons.map(reason => <li key={reason}>{reason}</li>)}</ul>
           </article>}
-          <p>Published evidence and proof are durable fabricated snapshots. No clinician review decision has been written.</p>
+          {result.alreadyReviewed ? <p role="status">Your immutable synthetic assessment is recorded.</p> :
+            result.reviewAllowed ? <SyntheticReviewForm tenantId={tenantId} facilityId={facilityId} subjectRef={result.cases[0].subjectRef} requestId={randomUUID()}/> :
+              <p>Recording a synthetic assessment requires the evidence-review permission and recent MFA.</p>}
+          {result.reviewHistory !== null && <section className="synthetic-evidence-group">
+            <h3>Audit history</h3>
+            {result.reviewHistory.length===0 ? <p>No synthetic assessments recorded.</p> :
+              <ul>{result.reviewHistory.slice(0,50).map(item=><li key={item.requestId}>
+                {item.actorDisplayName} · {item.outcome} · {item.rationaleCode.replaceAll("_"," ")} · {item.recordedAt}
+              </li>)}</ul>}
+            {result.reviewHistory.length>50 && <p>Showing the latest 50 recorded assessments.</p>}
+          </section>}
+          <p>Published evidence and proof are durable fabricated snapshots. A review never changes the evidence or claim proof.</p>
         </>}
       </section>}
     </>}

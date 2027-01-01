@@ -7,6 +7,8 @@ const { PostgresSyntheticSubjectAccessRepository } = require("../.test-dist/lib/
 const { PostgresOrganizationAccessRepository } = require("../.test-dist/lib/server/auth/postgres-organization-access-repository.js");
 const { resolveSyntheticClinicalWorkspace } = require("../.test-dist/lib/server/clinical/synthetic-subject-access.js");
 const { provisionSyntheticEvidence } = require("../.test-dist/lib/server/clinical/postgres-synthetic-evidence-provisioner.js");
+const {PostgresSyntheticReviewRepository}=require("../.test-dist/lib/server/clinical/postgres-synthetic-review.js");
+const {submitSyntheticReview}=require("../.test-dist/lib/server/clinical/synthetic-review.js");
 const databaseUrl = process.env.HELIXIS_TEST_DATABASE_URL;
 
 test("synthetic subject grants are exact to tenant, facility, identity and live session; lifecycle revokes access", {skip:!databaseUrl}, async()=>{
@@ -24,6 +26,7 @@ test("synthetic subject grants are exact to tenant, facility, identity and live 
   const tx={query:(sql,params)=>client.query(sql,params)};
   const db={query:tx.query,transaction:async work=>work(tx)};
   const subjects=new PostgresSyntheticSubjectAccessRepository(db);
+  const reviews=new PostgresSyntheticReviewRepository(db);
   const repo=new PostgresOrganizationAccessRepository(db);
   const query={tenantId:tenant,facilityId:facility,membershipId:membership,issuer,subject,sessionRef,opaqueCookie:cookie};
   const session={sessionRef,revoked:false,principal:{issuer,subject,displayName:"Synthetic person",authenticatedAt:earlier.toISOString(),expiresAt:later.toISOString()}};
@@ -39,11 +42,12 @@ test("synthetic subject grants are exact to tenant, facility, identity and live 
   await client.connect();
   try {
     await client.query("BEGIN");
-    for(const file of ["0002_clinical_evidence.sql","0003_claim_proofs.sql","0008_oidc_sessions.sql","0009_tenant_authorization.sql","0037_synthetic_clinical_subject_access.sql","0038_synthetic_evidence_publications.sql"])
+    for(const file of ["0001_review_decisions.sql","0002_clinical_evidence.sql","0003_claim_proofs.sql","0008_oidc_sessions.sql","0009_tenant_authorization.sql","0037_synthetic_clinical_subject_access.sql","0038_synthetic_evidence_publications.sql","0039_synthetic_review_events.sql"])
       await client.query(fs.readFileSync("db/migrations/"+file,"utf8"));
     await client.query("CREATE ROLE "+role+" NOLOGIN NOSUPERUSER NOCREATEROLE NOCREATEDB NOINHERIT NOREPLICATION NOBYPASSRLS");
     await client.query("GRANT USAGE ON SCHEMA public TO "+role);
     await client.query("GRANT SELECT ON helixis_web_sessions,helixis_organizations,helixis_organization_facilities,helixis_organization_memberships,helixis_organization_roles,helixis_membership_roles,helixis_membership_facilities,helixis_synthetic_clinical_subjects,helixis_synthetic_clinical_subject_grants,helixis_synthetic_evidence_publications TO "+role);
+    await client.query("GRANT SELECT, INSERT ON helixis_synthetic_review_events TO "+role);
     for(const t of [tenant,otherTenant]){
       await client.query("INSERT INTO helixis_organizations(tenant_id,name,organization_type,status,owner_issuer,owner_subject,created_at,updated_at) VALUES($1,'Synthetic','HOSPITAL','ACTIVE',$2,$3,$4,$4)",[t,issuer,subject,now]);
       for(const f of [facility,otherFacility]) await client.query("INSERT INTO helixis_organization_facilities(tenant_id,facility_id,name,status,time_zone,created_at,updated_at) VALUES($1,$2,'Synthetic','ACTIVE','UTC',$3,$3)",[t,f,now]);
@@ -105,10 +109,53 @@ test("synthetic subject grants are exact to tenant, facility, identity and live 
     assert.equal(actual.evidenceState,"PUBLISHED");assert.equal(actual.proof.status,"CONFLICTED");
     assert.equal((await subjects.readAuthorizedCases({...query,subjectRef:unrelated,includeEvidence:true})).length,0);
     assert.equal((await subjects.readAuthorizedCases({...query,subjectRef:active,includeEvidence:false}))[0].publication,undefined);
+    const reviewBody={facilityId:facility,subjectRef:active,requestId:randomUUID(),outcome:"ACKNOWLEDGED",rationaleCode:"CONFLICTING_SOURCES"};
+    const reviewInput={...query,...reviewBody};
+    const reviewDeps={memberships:repo,roles:repo,reviews};
+    assert.equal(await reviews.appendAuthorized(reviewInput),"DENIED");
+    await setAdmin();
+    const permissions=["clinical.patient_context.read","clinical.evidence.read","clinical.evidence.review","clinical.audit.read"];
+    await client.query("UPDATE helixis_organization_roles SET permissions=$2 WHERE tenant_id=$1 AND role_id='clinician'",[tenant,permissions]);
+    await setRuntime();
+    assert.equal(await reviews.appendAuthorized(reviewInput),"DENIED"); // no MFA
+    await setAdmin();
+    await client.query("UPDATE helixis_web_sessions SET mfa_authenticated_at=now()-interval '11 minutes',mfa_method='PASSKEY' WHERE session_ref=$1",[sessionRef]);
+    await setRuntime();
+    assert.equal(await reviews.appendAuthorized(reviewInput),"DENIED"); // stale MFA
+    await setAdmin();
+    await client.query("UPDATE helixis_web_sessions SET mfa_authenticated_at=now(),mfa_method='PASSKEY' WHERE session_ref=$1",[sessionRef]);
+    await setRuntime();
+    const mfaSession={...session,mfaAuthenticatedAt:now.toISOString(),mfaMethod:"PASSKEY"};
+    assert.equal(await reviews.appendAuthorized({...reviewInput,subjectRef:unrelated}),"DENIED");
+    assert.equal(await reviews.appendAuthorized({...reviewInput,subjectRef:elsewhere}),"DENIED");
+    assert.equal(await reviews.appendAuthorized({...reviewInput,subjectRef:crossTenant}),"DENIED");
+    assert.equal(await reviews.appendAuthorized({...reviewInput,opaqueCookie:randomBytes(32).toString("base64url")}),"DENIED");
+    assert.equal(await submitSyntheticReview(mfaSession,cookie,tenant,reviewBody,reviewDeps),"CREATED");
+    assert.equal(await submitSyntheticReview(mfaSession,cookie,tenant,reviewBody,reviewDeps),"REPLAYED");
+    assert.equal(await reviews.appendAuthorized({...reviewInput,outcome:"DEFERRED"}),"CONFLICT");
+    assert.equal(await reviews.appendAuthorized({...reviewInput,requestId:randomUUID()}),"CONFLICT");
+    const checked=await resolveSyntheticClinicalWorkspace(mfaSession,cookie,{tenantId:tenant,facilityId:facility,subjectRef:active},{memberships:repo,roles:repo,subjects});
+    assert.equal(checked.ok,true);assert.equal(checked.alreadyReviewed,true);assert.equal(checked.reviewHistory.length,1);
+    assert.equal(checked.reviewHistory[0].actorDisplayName,"Synthetic person");assert.equal(checked.reviewHistory[0].requestId,reviewBody.requestId);
+    assert.equal(checked.proof.status,"CONFLICTED");
+    assert.equal((await subjects.readAuthorizedCases({...query,subjectRef:active,includeEvidence:true,includeAudit:false}))[0].reviewHistory,undefined);
+    await client.query("SELECT set_config('helixis.tenant_id',$1,true)",[otherTenant]);
+    assert.equal((await client.query("SELECT * FROM helixis_synthetic_review_events")).rowCount,0);
+    await setAdmin();
+    for(const privilege of ["UPDATE","DELETE","TRUNCATE"]) {
+      assert.equal((await client.query("SELECT has_table_privilege($1,'helixis_synthetic_review_events',$2) AS allowed",[role,privilege])).rows[0].allowed,false);
+    }
+    await client.query("SAVEPOINT immutable_review");
+    await assert.rejects(()=>client.query("UPDATE helixis_synthetic_review_events SET outcome='DEFERRED' WHERE tenant_id=$1",[tenant]),/append-only/);
+    await client.query("ROLLBACK TO SAVEPOINT immutable_review");
+    await client.query("UPDATE helixis_organization_roles SET permissions=$2 WHERE tenant_id=$1 AND role_id='clinician'",[tenant,permissions.slice(0,3)]);
+    await setRuntime();
+    assert.equal((await subjects.readAuthorizedCases({...query,subjectRef:active,includeEvidence:true,includeAudit:true}))[0].reviewHistory,undefined);
     await setAdmin();
     await client.query("UPDATE helixis_organization_roles SET permissions=$2 WHERE tenant_id=$1 AND role_id='clinician'",[tenant,["clinical.patient_context.read"]]);
     await setRuntime();
     assert.deepEqual(await list(),[{...expected[0],canReadEvidence:false}]);
+    assert.equal(await reviews.appendAuthorized(reviewInput),"DENIED");
     assert.equal((await subjects.readAuthorizedCases({...query,subjectRef:active,includeEvidence:true}))[0].publication,undefined);
     await setAdmin();
     await client.query("UPDATE helixis_organization_roles SET status='RETIRED' WHERE tenant_id=$1 AND role_id='clinician'",[tenant]);

@@ -2621,3 +2621,10 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - Migration 0038 binds an immutable, forced-RLS synthetic publication to the existing synthetic subject and persisted claim proof. Operator-only provisioning writes the fixed fabricated evidence and proof via existing repositories in a pinned transaction, validates readback, and publishes a point-in-time copy. Web runtime does not require raw clinical table privileges.
 - Selected-case reads recheck the exact current session/grant/role in one authorization statement, validate the publication against the fixed catalogue, display persisted proof and recomputed reconciliation, and fail closed on missing or malformed content. No implicit fixture substitution, automatic seed, clinical decision write, or production activation.
 - Exact-head CI and approved synthetic staging provisioning remain required. See [synthetic publication boundary](docs/synthetic-evidence-publication.md). SAML and independent institutional release gates remain unchanged.
+
+## Synthetic clinical workspace — evidence review and audit history — 2027-01-01
+
+- PR #146 merged at `cea703b24a29dd753bdb8a68a81c161ef82fbb70`; [post-merge CI](https://github.com/yourgeekbro/Helixis-AI/actions/runs/53167004897) passed.
+- Migration 0039 adds a subject/publication/proof-bound append-only ledger; single immutable acknowledgement/defer assessment per reviewer, fixed reason codes, idempotent replay, no arbitrary clinical content or claim mutation.
+- Shared authorization predicate checks exact live session, tenant, facility, membership and grant. Writes also require evidence review and recent MFA at the application and INSERT boundaries; audit history separately requires audit plus evidence/context read. The UI and bounded same-origin API are synthetic only.
+- No legacy review table grants needed. Operational provisioning, full security audit, supersession policy, independent institutional review and live clinical activation remain outstanding. See [synthetic review events](docs/synthetic-review-events.md).
