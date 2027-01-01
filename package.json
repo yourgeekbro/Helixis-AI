@@ -9,11 +9,11 @@
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
     "test": "tsc --project tsconfig.test.json && node --test tests/*.test.cjs",
-    "test:postgres": "tsc --project tsconfig.test.json && node --test --test-concurrency=1 tests/postgres-review-repository.integration.test.cjs tests/postgres-oidc-transaction-store.integration.test.cjs tests/postgres-organization-access.integration.test.cjs tests/postgres-integration-registry.integration.test.cjs tests/postgres-institutional-connection-authorization.integration.test.cjs tests/postgres-sandbox-runner-trust.integration.test.cjs tests/postgres-source-receipts-import-events.integration.test.cjs tests/postgres-auth-runtime.integration.test.cjs tests/postgres-executor-role-hardening.integration.test.cjs tests/postgres-saml-provider-lifecycle.integration.test.cjs tests/postgres-saml-protocol-state.integration.test.cjs",
+    "test:postgres": "tsc --project tsconfig.test.json && node scripts/test-postgres.cjs",
     "migrate:status": "node scripts/migrate.cjs status",
     "migrate:plan": "node scripts/migrate.cjs plan",
     "migrate:apply": "node scripts/migrate.cjs apply",
-    "test:migrations": "node --test --test-concurrency=1 tests/postgres-migration-runner.integration.test.cjs",
+    "test:migrations": "node scripts/test-postgres.cjs --migrations-only",
     "migrate:verify": "node scripts/migrate.cjs verify"
   },
   "dependencies": {
