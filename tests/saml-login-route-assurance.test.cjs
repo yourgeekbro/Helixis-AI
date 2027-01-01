@@ -274,6 +274,9 @@ test("ACS does not create a session when the protocol service rejects an expired
     const response = await acsRoute.POST(makeAcsRequest(), context());
     assert.equal(response.status, 303);
     assert.deepEqual(harness.calls.map((call) => call.stage), ["validate"]);
+    assert.deepEqual(harness.calls[0].input.rawFormBody,
+      Buffer.alloc(Buffer.byteLength("SAMLResponse=synthetic", "utf8")),
+      "ACS must clear its raw SAML POST buffer when the mTLS validation call fails");
   } finally {
     harness.restore();
   }
