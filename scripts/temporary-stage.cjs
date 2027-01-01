@@ -82,7 +82,7 @@ test("Synthetic external OIDC and institutional onboarding with PostgreSQL and C
           createHash("sha256").update(form.get("code_verifier")||"").digest("base64url")===record.q.get("code_challenge")){
           exchanges++;
           const now=Math.floor(Date.now()/1000),sub=record.person;
-          const token=encode({alg:"RS256",kid:"stage"})+"."+encode({iss:issuer,sub,aud:"demo",iat:now,exp:now+1800,auth_time:now,
+          const token=encode({alg:"RS256",kid:"stage"})+"."+encode({iss:issuer,sub,aud:"demo",iat:now,exp:now+1800,auth_time:now,amr:sub.startsWith("admin")?["otp"]:[],
             nonce:record.q.get("nonce"),email:sub+"@synthetic.test",email_verified:sub!=="unverified",name:"Synthetic "+sub});
           return json({token_type:"Bearer",access_token:randomUUID(),expires_in:1800,id_token:token+"."+crypto.sign("RSA-SHA256",Buffer.from(token),privateKey).toString("base64url")});
         }
@@ -96,7 +96,7 @@ test("Synthetic external OIDC and institutional onboarding with PostgreSQL and C
     const app=spawn(process.execPath,[".next/standalone/server.js"],{stdio:"inherit",env:{
       PATH:process.env.PATH,HOME:process.env.HOME,NODE_ENV:"production",NEXT_TELEMETRY_DISABLED:"1",
       HOSTNAME:"127.0.0.1",PORT:"39470",HELIXIS_APP_ORIGIN:origin,HELIXIS_DATABASE_URL:authUrl,
-      NODE_EXTRA_CA_CERTS:cert,HELIXIS_OIDC_ISSUER_URL:issuer,HELIXIS_OIDC_CLIENT_ID:"demo",HELIXIS_OIDC_CLIENT_AUTH_METHOD:"none",HELIXIS_OIDC_REDIRECT_URI:redirect,HELIXIS_OIDC_TRANSACTION_ENCRYPTION_KEY:randomBytes(32).toString("hex")}});
+      HELIXIS_OIDC_MFA_AMR_VALUES:"otp",NODE_EXTRA_CA_CERTS:cert,HELIXIS_OIDC_ISSUER_URL:issuer,HELIXIS_OIDC_CLIENT_ID:"demo",HELIXIS_OIDC_CLIENT_AUTH_METHOD:"none",HELIXIS_OIDC_REDIRECT_URI:redirect,HELIXIS_OIDC_TRANSACTION_ENCRYPTION_KEY:randomBytes(32).toString("hex")}});
     cleanup.push(()=>{app.kill('SIGTERM')});
     await until(()=>fetch("http://127.0.0.1:39470/sign-in").then(r=>r.ok).catch(()=>false));
     const proxy=require("node:https").createServer({key:fs.readFileSync(key),cert:fs.readFileSync(cert)},(req,res)=>{
@@ -178,12 +178,31 @@ test("Synthetic external OIDC and institutional onboarding with PostgreSQL and C
   await client.query("INSERT INTO helixis_oidc_provider_registrations(tenant_id,provider_id,display_name,status,issuer_url,client_id,redirect_uri,client_authentication) VALUES ('stage-institution','demo','Synthetic SSO','DISABLED',$1,'demo',$2,'none')",[issuer,scoped]);
   const suffix="/stage-institution/demo";
   assert.equal((await api("/api/auth/oidc/start"+suffix)).status,404);
-  await client.query("UPDATE helixis_oidc_provider_registrations SET status='ENABLED' WHERE tenant_id='stage-institution'");
+  await client.query("GRANT UPDATE(status,version,updated_at) ON helixis_oidc_provider_registrations TO stageauth");
+  await client.query("GRANT SELECT ON helixis_oidc_provider_registration_events TO stageauth");
+  await client.query("GRANT UPDATE(updated_at) ON helixis_organization_memberships TO stageauth");
+  await client.query("INSERT INTO helixis_organization_roles(tenant_id,role_id,name,permissions,system_managed,status) VALUES('stage-institution','admin','SSO Admin',ARRAY['organization.identity_providers.manage'],false,'ACTIVE')");
+  for(const name of ['admin-one','admin-two']){
+    await client.query("INSERT INTO helixis_organization_memberships(tenant_id,membership_id,issuer,subject,status,created_at,updated_at) VALUES('stage-institution',$1,$2,$1,'ACTIVE',now(),now())",[name,issuer]);
+    await client.query("INSERT INTO helixis_membership_roles(tenant_id,membership_id,role_id) VALUES('stage-institution',$1,'admin')",[name]);
+  }
+  const manage=async(action,expectedVersion)=>{
+    const result=await api("/api/organizations/stage-institution/identity-providers/demo","POST",{action,expectedVersion,rationale:"Independent synthetic staging review"});
+    console.log(action,result.status,result.data?.error||result.data?.data?.status);
+    return result;
+  };
+  await login("admin-one");
+  assert.equal((await manage("request-enable",1)).status,200);
+  assert.equal((await manage("approve-enable",2)).data.error,"SELF_APPROVAL_DENIED");
+  await logout();
+  await login("admin-two");
+  assert.equal((await manage("approve-enable",2)).status,200);
+  await logout();
   assert.equal((await api("/api/auth/oidc/start/"+tenant+"/demo")).status,404);
   await login("institution-owner",suffix);
   assert.equal((await api(route)).status,404);
   await logout();
-  assert.equal(exchanges,4);
+  assert.equal(exchanges,6);
   console.log("Scoped OIDC route, disabled and wrong tenant checks passed");
   }finally{await client.end()}
 });
