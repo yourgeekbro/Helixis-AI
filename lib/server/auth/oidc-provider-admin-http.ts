@@ -56,11 +56,12 @@ export async function authorizeOidcProviderAdmin(
   }
 }
 
-export async function readBoundedJson(request: Request): Promise<Record<string, unknown> | null> {
+export async function readBoundedJson(request: Request, maxBytes = 32768): Promise<Record<string, unknown> | null> {
+  if (!Number.isSafeInteger(maxBytes) || maxBytes < 1024 || maxBytes > 65536) return null;
   const contentType = request.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase();
   if (contentType !== "application/json") return null;
   const declaredLength = Number(request.headers.get("content-length") ?? "0");
-  if (Number.isFinite(declaredLength) && declaredLength > 32768) return null;
+  if (Number.isFinite(declaredLength) && declaredLength > maxBytes) return null;
   if (!request.body) return null;
   const reader = request.body.getReader();
   const chunks: Uint8Array[] = [];
@@ -70,7 +71,7 @@ export async function readBoundedJson(request: Request): Promise<Record<string, 
       const part = await reader.read();
       if (part.done) break;
       total += part.value.byteLength;
-      if (total > 32768) {
+      if (total > maxBytes) {
         await reader.cancel();
         return null;
       }
