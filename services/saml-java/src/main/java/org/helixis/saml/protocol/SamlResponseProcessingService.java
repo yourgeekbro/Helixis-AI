@@ -103,10 +103,10 @@ public final class SamlResponseProcessingService {
 
         String handoffCode = handoffService.issue(
                 consumed, browserCorrelationValue, identity);
-        return new ProcessingResult(handoffCode, consumed.providerVersion());
+        return new ProcessingResult(handoffCode);
     }
 
-    public record ProcessingResult(String oneTimeHandoffCode, long providerVersion) {
+    public record ProcessingResult(String oneTimeHandoffCode) {
         public ProcessingResult {
             if (oneTimeHandoffCode == null || !oneTimeHandoffCode.matches("[A-Za-z0-9_-]{43}")) {
                 throw new IllegalArgumentException("One-time SAML handoff code is invalid");
