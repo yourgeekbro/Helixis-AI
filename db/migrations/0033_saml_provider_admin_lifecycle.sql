@@ -42,8 +42,7 @@ DECLARE
   rationale TEXT;
   actor_mfa_at TEXT;
   actor_mfa_method TEXT;
-  requester_issuer TEXT;
-  requester_subject TEXT;
+  requester_membership_id TEXT;
   actor_valid BOOLEAN := FALSE;
   is_superuser BOOLEAN := FALSE;
   event_type TEXT;
@@ -84,8 +83,8 @@ BEGIN
       event_type := 'ENABLE_REQUESTED';
     ELSIF OLD.status = 'PENDING_APPROVAL' AND NEW.status = 'ENABLED' THEN
       event_type := 'ENABLED';
-      SELECT e.actor_issuer,e.actor_subject
-        INTO requester_issuer,requester_subject
+      SELECT e.actor_membership_id
+        INTO requester_membership_id
       FROM public.helixis_saml_provider_registration_events e
       WHERE e.tenant_id=OLD.tenant_id AND e.provider_id=OLD.provider_id
         AND e.provider_version=OLD.version AND e.event_type='ENABLE_REQUESTED'
@@ -147,8 +146,9 @@ BEGIN
     IF NOT actor_valid THEN
       RAISE EXCEPTION 'SAML provider administration requires an active authorized tenant member';
     END IF;
-    IF event_type='ENABLED' AND requester_issuer=actor_issuer AND requester_subject=actor_subject THEN
-      RAISE EXCEPTION 'SAML provider enable approval must be performed by a different identity';
+    IF event_type='ENABLED' AND requester_membership_id IS NOT NULL
+       AND requester_membership_id=actor_membership_id THEN
+      RAISE EXCEPTION 'SAML provider enable approval must be performed by a different tenant membership';
     END IF;
   END IF;
 
