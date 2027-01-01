@@ -164,18 +164,20 @@ public final class JdbcSamlProtocolStateStore implements SamlProtocolStateStore 
             setTenant(handoff.tenantId());
             int inserted = jdbc.update("""
                     INSERT INTO public.helixis_saml_identity_handoffs (
-                      handoff_code_digest,tenant_id,provider_id,provider_version,
-                      browser_correlation_digest,encryption_key_id,wrapped_data_key,encryption_nonce,
-                      encryption_auth_tag,encrypted_identity,created_at,expires_at
+                      handoff_code_digest,tenant_id,provider_id,provider_version,authn_request_id,
+                      sp_entity_id,acs_url,browser_correlation_digest,encryption_key_id,
+                      wrapped_data_key,encryption_nonce,encryption_auth_tag,encrypted_identity,
+                      created_at,expires_at
                     )
-                    SELECT ?,?,?,?,?,?,?,?,?,?,?,?
+                    SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?
                     WHERE EXISTS (
                       SELECT 1 FROM public.helixis_saml_provider_registrations p
                       WHERE p.tenant_id=? AND p.provider_id=? AND p.version=? AND p.status='ENABLED'
                     )
                     """,
                     handoff.handoffCodeDigest(), handoff.tenantId(), handoff.providerId(),
-                    handoff.providerVersion(), handoff.browserCorrelationDigest(),
+                    handoff.providerVersion(), handoff.authnRequestId(), handoff.spEntityId(),
+                    handoff.acsUrl().toString(), handoff.browserCorrelationDigest(),
                     handoff.encryptionKeyId(), handoff.wrappedDataKey(), handoff.encryptionNonce(),
                     handoff.authenticationTag(), handoff.encryptedIdentity(),
                     Timestamp.from(handoff.createdAt()), Timestamp.from(handoff.expiresAt()),
@@ -213,14 +215,18 @@ public final class JdbcSamlProtocolStateStore implements SamlProtocolStateStore 
                         WHERE p.tenant_id=? AND p.provider_id=? AND p.version=?
                           AND p.status='ENABLED'
                       )
-                    RETURNING handoff_code_digest,tenant_id,provider_id,provider_version,
-                              browser_correlation_digest,encryption_key_id,wrapped_data_key,encryption_nonce,
+                    RETURNING handoff_code_digest,tenant_id,provider_id,provider_version,authn_request_id,
+                              sp_entity_id,acs_url,browser_correlation_digest,encryption_key_id,
+                              wrapped_data_key,encryption_nonce,
                               encryption_auth_tag,encrypted_identity,created_at,expires_at
                     """, (rs, rowNum) -> new SamlEncryptedIdentityHandoff(
                             rs.getString("handoff_code_digest"),
                             rs.getString("tenant_id"),
                             rs.getString("provider_id"),
                             rs.getLong("provider_version"),
+                            rs.getString("authn_request_id"),
+                            rs.getString("sp_entity_id"),
+                            URI.create(rs.getString("acs_url")),
                             rs.getString("browser_correlation_digest"),
                             rs.getString("encryption_key_id"),
                             rs.getBytes("wrapped_data_key"),
