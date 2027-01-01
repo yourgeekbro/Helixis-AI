@@ -59,7 +59,7 @@ public final class SamlInternalRequestBodyLimitFilter extends OncePerRequestFilt
     }
 
     private static byte[] readBounded(ServletInputStream input, int maximum) throws IOException {
-        ByteArrayOutputStream output = new ByteArrayOutputStream(Math.min(maximum, 8192));
+        WipingByteArrayOutputStream output = new WipingByteArrayOutputStream();
         byte[] buffer = new byte[8192];
         int total = 0;
         int read;
@@ -67,12 +67,22 @@ public final class SamlInternalRequestBodyLimitFilter extends OncePerRequestFilt
             total += read;
             if (total > maximum) {
                 Arrays.fill(buffer, (byte) 0);
+                output.wipe();
                 return null;
             }
             output.write(buffer, 0, read);
         }
+        byte[] bounded = output.toByteArray();
         Arrays.fill(buffer, (byte) 0);
-        return output.toByteArray();
+        output.wipe();
+        return bounded;
+    }
+
+    private static final class WipingByteArrayOutputStream extends ByteArrayOutputStream {
+        private void wipe() {
+            Arrays.fill(buf, (byte) 0);
+            reset();
+        }
     }
 
     private static final class CachedBodyRequest extends HttpServletRequestWrapper {
