@@ -2,9 +2,7 @@ package org.helixis.saml.protocol;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -94,8 +92,7 @@ class SamlProtocolControllerOrchestrationTest {
 
         String handoffCode = jsonString(validated, "handoffCode");
         assertTrue(handoffCode.matches("[A-Za-z0-9_-]{43}"));
-        assertEquals(harness.provider.version(),
-                Long.parseLong(jsonString(validated, "providerVersion")));
+        assertEquals(harness.provider.version(), jsonLong(validated, "providerVersion"));
 
         MvcResult wrongBrowser = harness.mvc.perform(post("/internal/v1/saml/handoffs/consume")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -129,8 +126,6 @@ class SamlProtocolControllerOrchestrationTest {
                         .content(consumeBody(handoffCode, BROWSER, harness.provider.version())))
                 .andExpect(status().isUnauthorized());
 
-        assertNotNull(wrongBrowser);
-        assertNotNull(wrongVersion);
         assertFalse(harness.store.hasOutstanding(started.relayState()));
     }
 
@@ -246,6 +241,19 @@ class SamlProtocolControllerOrchestrationTest {
         return matcher.group(1).replace("\\/", "/");
     }
 
+    private static long jsonLong(MvcResult result, String field) {
+        String json;
+        try {
+            json = result.getResponse().getContentAsString();
+        } catch (Exception failure) {
+            throw new AssertionError("Unable to read controller JSON response", failure);
+        }
+        Matcher matcher = Pattern.compile("\\\"" + Pattern.quote(field) + "\\\"\\\\s*:\\\\s*(\\\\d+)")
+                .matcher(json);
+        assertTrue(matcher.find(), "JSON response is missing numeric field " + field + ": " + json);
+        return Long.parseLong(matcher.group(1));
+    }
+
     private static String queryParameter(URI uri, String name) {
         for (String item : uri.getRawQuery().split("&")) {
             String[] pair = item.split("=", 2);
@@ -349,7 +357,7 @@ class SamlProtocolControllerOrchestrationTest {
             URI redirect = URI.create(jsonString(result, "redirectUri"));
             String relayState = queryParameter(redirect, "RelayState");
             return new Started(relayState, jsonString(result, "requestId"),
-                    Long.parseLong(jsonString(result, "providerVersion")));
+                    jsonLong(result, "providerVersion"));
         }
 
         private MockHttpServletRequestBuilder validationRequest(
