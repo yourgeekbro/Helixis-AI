@@ -348,7 +348,7 @@ export function SamlProviderAdminPanel({ tenantId }: { tenantId: string }) {
           <small>SHA-256 {certificate.sha256Fingerprint}</small>
           <small>Valid {dateLabel(certificate.notBefore)} – {dateLabel(certificate.notAfter)}</small></div>
         <div className="org-row-actions">
-          {certificate.status === "TRUSTED" && <button type="button" disabled={!!busy} onClick={() => void certificateAction(certificate, "retire")}>Retire</button>}
+          {certificate.status === "TRUSTED" && <button type="button" disabled={!!busy || detailsProvider?.status !== "DISABLED"} onClick={() => void certificateAction(certificate, "retire")}>Retire</button>}
           {certificate.status !== "REVOKED" && <button type="button" className="org-danger-link" disabled={!!busy || detailsProvider?.status !== "DISABLED"} onClick={() => void certificateAction(certificate, "revoke")}>Revoke</button>}
         </div>
       </article>) : <div className="org-empty-state">No trusted signing certificates registered.</div>}
