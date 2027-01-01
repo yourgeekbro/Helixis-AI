@@ -90,7 +90,7 @@ public final class JdbcSamlProviderRegistry implements SamlProviderRegistry {
                                 rs.getBoolean("allow_response_signature"),
                                 rs.getBoolean("authn_requests_signed"),
                                 List.of((String[]) rs.getArray("allowed_name_id_formats").getArray()),
-                                rs.getInt("max_authentication_age_seconds)),
+                                rs.getInt("max_authentication_age_seconds")),
                         authenticatedTenantId, providerId);
             } catch (EmptyResultDataAccessException notEnabledOrNotFound) {
                 return null;
