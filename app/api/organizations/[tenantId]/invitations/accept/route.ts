@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
+import { readBoundedJson } from "../../../../../../lib/server/auth/bounded-json";
+import { isOrganizationId, isInvitationToken } from "../../../../../../lib/server/auth/organization-onboarding";
 import { acceptOrganizationInvitation, InvitationError } from "../../../../../../lib/server/auth/invitations";
 import {
   jsonApiError, resolveAuthenticatedApiContext,
@@ -14,21 +16,12 @@ export async function POST(
   const { tenantId } = await params;
   const resolved = await resolveAuthenticatedApiContext(request, true);
   if (!resolved.ok) return resolved.response;
-  if (!(request.headers.get("content-type") ?? "").toLowerCase().startsWith("application/json")) {
-    return jsonApiError("JSON_REQUIRED", 415);
-  }
-  const declaredLength = Number(request.headers.get("content-length") ?? "0");
-  if (Number.isFinite(declaredLength) && declaredLength > 4096) {
-    return jsonApiError("REQUEST_TOO_LARGE", 413);
-  }
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return jsonApiError("REQUEST_INVALID", 400);
-  }
+  if (!isOrganizationId(tenantId)) return jsonApiError("REQUEST_INVALID", 400);
+  const parsed = await readBoundedJson(request);
+  if (!parsed.ok) return jsonApiError(parsed.error, parsed.status);
+  const body = parsed.value;
   if (!body || typeof body !== "object" || Array.isArray(body) ||
-      typeof (body as Record<string, unknown>).token !== "string") {
+      Object.keys(body).length !== 1 || !isInvitationToken((body as Record<string, unknown>).token)) {
     return jsonApiError("REQUEST_INVALID", 400);
   }
   try {

@@ -16,6 +16,9 @@
     "lib/**/*.ts",
     "app/api/auth/logout/route.ts",
     "app/api/auth/saml/start/[tenantId]/[providerId]/route.ts",
-    "app/api/auth/saml/acs/[tenantId]/[providerId]/route.ts"
+    "app/api/auth/saml/acs/[tenantId]/[providerId]/route.ts",
+    "app/api/organizations/route.ts",
+    "app/api/organizations/[tenantId]/onboarding-status/route.ts",
+    "app/api/organizations/[tenantId]/invitations/accept/route.ts"
   ]
 }

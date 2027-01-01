@@ -146,6 +146,12 @@ test("PostgreSQL tenant authorization enforces RLS, granular roles, facility sco
     }, owner, repository, now);
     
     assert.equal(organization.status, "PENDING_REVIEW");
+    assert.deepEqual(await repository.findOwnedOrganizationStatus({ tenantId:"tenant-one", issuer:owner.issuer, subject:owner.subject }), {
+      tenantId:"tenant-one", name:"Synthetic Hospital", type:"HOSPITAL", status:"PENDING_REVIEW",
+    });
+    assert.equal(await repository.findOwnedOrganizationStatus({tenantId:"tenant-one",issuer:owner.issuer,subject:"other-person"}),null);
+    assert.equal(await repository.findOwnedOrganizationStatus({tenantId:"tenant-one",issuer:"https://other.example.test",subject:owner.subject}),null);
+    assert.equal(await repository.findOwnedOrganizationStatus({tenantId:"unknown-tenant",issuer:owner.issuer,subject:owner.subject}),null);
     const evidenceId = "00000000-0000-4000-8000-000000000014";
     await admin.query(
       "INSERT INTO helixis_platform_organization_evidence " +
@@ -765,6 +771,7 @@ test("PostgreSQL tenant authorization enforces RLS, granular roles, facility sco
       issuer: owner.issuer, subject: owner.subject, tenantId: "tenant-two",
     });
     assert.equal(rejectedState.organizationStatus,"CLOSED");
+    assert.equal((await repository.findOwnedOrganizationStatus({ tenantId:"tenant-two", issuer:owner.issuer, subject:owner.subject })).status,"CLOSED");
     const rejectedQueue = await repository.listOrganizationReviewQueue(platformOperator);
     assert.equal(rejectedQueue.some((item)=>item.tenantId==="tenant-two"),false);
 
@@ -772,6 +779,7 @@ test("PostgreSQL tenant authorization enforces RLS, granular roles, facility sco
       issuer: owner.issuer, subject: owner.subject, tenantId: "tenant-one",
     });
     assert.equal(reviewed.organizationStatus, "ACTIVE");
+    assert.equal((await repository.findOwnedOrganizationStatus({ tenantId:"tenant-one", issuer:owner.issuer, subject:owner.subject })).status,"ACTIVE");
     const ownerAccess = await resolveOrganizationAccess(owner, "tenant-one", undefined, repository, repository);
     assert.equal(ownerAccess.ok, true);
     const ownerMembershipId = ownerAccess.context.membership.membershipId;
