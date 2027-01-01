@@ -81,9 +81,27 @@ jobs:
         run: npm run test:migrations
 
   saml-java:
-    name: Java SAML protocol and cryptographic tests
+    name: Java SAML protocol, cryptographic, and PostgreSQL state integration tests
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: helixis_saml_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d helixis_saml_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      HELIXIS_SAML_TEST_ADMIN_JDBC_URL: jdbc:postgresql://localhost:5432/helixis_saml_test
+      HELIXIS_SAML_TEST_ADMIN_DB_USERNAME: postgres
+      HELIXIS_SAML_TEST_ADMIN_DB_PASSWORD: postgres
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
