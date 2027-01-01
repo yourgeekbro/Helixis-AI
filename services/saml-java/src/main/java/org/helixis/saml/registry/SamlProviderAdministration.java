@@ -86,7 +86,7 @@ public interface SamlProviderAdministration {
             if (displayName == null || displayName.isBlank() || displayName.length() > 120) {
                 throw new IllegalArgumentException("displayName is required and bounded");
             }
-            if (idpEntityId == null || idpEntityId.isBlank() || idpEntityId.length() > 2048) {
+            if (idpEntityId == null || idpEntityId.isBlank() || idpEntityId.length() > 512) {
                 throw new IllegalArgumentException("idpEntityId is required and bounded");
             }
             if (spEntityId == null || spEntityId.isBlank() || spEntityId.length() > 2048) {
