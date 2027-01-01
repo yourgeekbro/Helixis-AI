@@ -285,6 +285,16 @@
       "dependsOn": [
         "0009_tenant_authorization.sql"
       ]
+    },
+    {
+      "id": "0033_saml_provider_admin_lifecycle.sql",
+      "filename": "0033_saml_provider_admin_lifecycle.sql",
+      "sequence": 35,
+      "dependsOn": [
+        "0032_saml_provider_registry.sql",
+        "0009_tenant_authorization.sql",
+        "0031_oidc_provider_admin_lifecycle.sql"
+      ]
     }
   ]
 }
