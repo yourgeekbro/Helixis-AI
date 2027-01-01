@@ -2,13 +2,11 @@ package org.helixis.saml.api;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.net.URI;
 import java.util.Optional;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Positive;
 
@@ -71,10 +69,6 @@ public final class SamlProtocolController {
     public ResponseEntity<StartResponse> start(@Valid @RequestBody StartRequest input) {
         SamlProviderConfiguration provider = providers.findEnabled(input.tenantId(), input.providerId())
                 .orElseThrow(() -> new IllegalArgumentException("SAML provider is unavailable"));
-        if (provider.version() != input.providerVersion()
-                || !provider.assertionConsumerServiceUrl().equals(URI.create(input.acsUrl()))) {
-            throw new IllegalArgumentException("SAML provider configuration changed");
-        }
         var transaction = transactions.start(provider, input.browserCorrelationValue());
         URI redirect = requests.createRedirect(provider, transaction);
         return ResponseEntity.ok()
@@ -148,8 +142,6 @@ public final class SamlProtocolController {
     public record StartRequest(
             @NotBlank @Pattern(regexp = "[A-Za-z0-9][A-Za-z0-9._-]{0,127}") String tenantId,
             @NotBlank @Pattern(regexp = "[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?") String providerId,
-            @Positive long providerVersion,
-            @NotBlank String acsUrl,
             @NotBlank @Pattern(regexp = "[A-Za-z0-9_-]{43,256}") String browserCorrelationValue) {}
 
     public record StartResponse(String redirectUri, String requestId, long providerVersion) {}
