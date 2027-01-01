@@ -18,8 +18,9 @@ import org.helixis.saml.registry.SamlAuthenticationTransaction;
 import org.helixis.saml.registry.SamlEncryptedIdentityHandoff;
 
 /**
- * AES-256-GCM envelope encryption. A fresh data key is generated for each
- * handoff and wrapped by the configured institution KMS/HSM adapter.
+ * AES-256-GCM envelope encryption. Each fresh handoff data key is protected
+ * through a tenant/provider/version-scoped wrapping operation. No KEK is
+ * loaded into this application.
  */
 public final class AesGcmSamlIdentityEnvelopeCipher implements SamlIdentityEnvelopeCipher {
 
@@ -29,11 +30,12 @@ public final class AesGcmSamlIdentityEnvelopeCipher implements SamlIdentityEnvel
     private static final int TAG_BYTES = TAG_BITS / 8;
     private static final int MAX_PLAINTEXT_BYTES = 16384;
 
-    private final SamlKmsKeyWrapper keyWrapper;
+    private final SamlDataKeyWrappingProvider dataKeyWrappingProvider;
     private final SecureRandom secureRandom;
 
-    public AesGcmSamlIdentityEnvelopeCipher(SamlKmsKeyWrapper keyWrapper) {
-        this.keyWrapper = Objects.requireNonNull(keyWrapper, "keyWrapper");
+    public AesGcmSamlIdentityEnvelopeCipher(SamlDataKeyWrappingProvider dataKeyWrappingProvider) {
+        this.dataKeyWrappingProvider = Objects.requireNonNull(
+                dataKeyWrappingProvider, "dataKeyWrappingProvider");
         this.secureRandom = new SecureRandom();
     }
 
@@ -58,11 +60,22 @@ public final class AesGcmSamlIdentityEnvelopeCipher implements SamlIdentityEnvel
             SecretKey generated = generator.generateKey();
             dataKey = generated.getEncoded();
 
-            String keyId = Objects.requireNonNull(keyWrapper.currentKeyId(), "KMS key ID");
-            byte[] wrappedKey = keyWrapper.wrap(keyId, dataKey);
-            if (wrappedKey == null || wrappedKey.length < 32 || wrappedKey.length > 4096) {
-                throw new IllegalStateException("KMS returned an invalid wrapped data key");
+            SamlDataKeyWrappingContext wrappingContext = new SamlDataKeyWrappingContext(
+                    transaction.tenantId(),
+                    transaction.providerId(),
+                    transaction.providerVersion(),
+                    SamlDataKeyWrappingContext.Purpose.IDENTITY_HANDOFF);
+            byte[] wrappingInput = dataKey.clone();
+            SamlWrappedDataKey wrapped;
+            try {
+                wrapped = Objects.requireNonNull(
+                        dataKeyWrappingProvider.wrap(wrappingContext, wrappingInput),
+                        "Data-key wrapping provider returned no wrapped key");
+            } finally {
+                java.util.Arrays.fill(wrappingInput, (byte) 0);
             }
+            String keyReference = wrapped.keyReference();
+            byte[] wrappedKey = wrapped.wrappedKey();
 
             byte[] nonce = new byte[NONCE_BYTES];
             secureRandom.nextBytes(nonce);
@@ -78,7 +91,7 @@ public final class AesGcmSamlIdentityEnvelopeCipher implements SamlIdentityEnvel
                     transaction.spEntityId(),
                     transaction.acsUrl().toString(),
                     browserCorrelationDigest,
-                    keyId));
+                    keyReference));
             byte[] ciphertextAndTag = cipher.doFinal(verifiedIdentityPayload);
             int ciphertextLength = ciphertextAndTag.length - TAG_BYTES;
             if (ciphertextLength < 32 || ciphertextLength > MAX_PLAINTEXT_BYTES) {
@@ -97,7 +110,7 @@ public final class AesGcmSamlIdentityEnvelopeCipher implements SamlIdentityEnvel
                     transaction.spEntityId(),
                     transaction.acsUrl(),
                     browserCorrelationDigest,
-                    keyId,
+                    keyReference,
                     wrappedKey,
                     nonce,
                     tag,
@@ -118,9 +131,16 @@ public final class AesGcmSamlIdentityEnvelopeCipher implements SamlIdentityEnvel
         Objects.requireNonNull(handoff, "handoff");
         byte[] dataKey = null;
         try {
-            dataKey = keyWrapper.unwrap(handoff.encryptionKeyId(), handoff.wrappedDataKey());
+            SamlDataKeyWrappingContext wrappingContext = new SamlDataKeyWrappingContext(
+                    handoff.tenantId(),
+                    handoff.providerId(),
+                    handoff.providerVersion(),
+                    SamlDataKeyWrappingContext.Purpose.IDENTITY_HANDOFF);
+            SamlWrappedDataKey wrapped = new SamlWrappedDataKey(
+                    handoff.encryptionKeyId(), handoff.wrappedDataKey());
+            dataKey = dataKeyWrappingProvider.unwrap(wrappingContext, wrapped);
             if (dataKey == null || dataKey.length != AES_KEY_BITS / 8) {
-                throw new IllegalStateException("KMS returned an invalid AES data key");
+                throw new IllegalStateException("Data-key wrapping provider returned an invalid AES data key");
             }
             byte[] ciphertext = handoff.encryptedIdentity();
             byte[] tag = handoff.authenticationTag();
@@ -160,7 +180,7 @@ public final class AesGcmSamlIdentityEnvelopeCipher implements SamlIdentityEnvel
             String spEntityId,
             String acsUrl,
             String browserCorrelationDigest,
-            String keyId) {
+            String keyReference) {
         try {
             ByteArrayOutputStream bytes = new ByteArrayOutputStream();
             try (DataOutputStream output = new DataOutputStream(bytes)) {
@@ -172,7 +192,7 @@ public final class AesGcmSamlIdentityEnvelopeCipher implements SamlIdentityEnvel
                 writeField(output, spEntityId);
                 writeField(output, acsUrl);
                 writeField(output, browserCorrelationDigest);
-                writeField(output, keyId);
+                writeField(output, keyReference);
             }
             return bytes.toByteArray();
         } catch (java.io.IOException impossible) {

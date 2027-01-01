@@ -6,7 +6,7 @@
 - **Product statement:** An intelligence layer to help clinicians eliminate consultant blindness.
 - **Repository:** https://github.com/yourgeekbro/Helixis-AI
 - **Log started:** 2026-12-29
-- **Current phase:** P73–P78 integration onboarding and operational-readiness implementation complete and CI-validated; database migration audit is the next phase; synthetic-data demonstration only; production activation and clinical endpoints remain blocked
+- **Current phase:** P93 end-to-end SAML protocol, mTLS, PostgreSQL replay/handoff and existing-session assurance is implemented and merged; SAML remains disabled. P94.1 hardens the vendor-neutral, tenant/provider/version/purpose-scoped data-key wrapping boundary. Institutional key-custody decisions and independent human security review remain pre-launch gates.
 - **Current baseline:** Initial workspace PR #1 merged into `main`; governance milestones P31–P35 subsequently merged externally. See the milestone entries below for exact PRs and CI evidence.
 
 ---
@@ -2486,3 +2486,15 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - A wrong browser-correlation callback must leave the transaction outstanding and create no session. A successful callback creates exactly one session; replaying the same SAML POST must not create another session or change the replay set. The Java protocol state continues to use its separate registry and protocol roles.
 - All IdP keys, mTLS credentials, browser correlation values, database roles and session data are disposable synthetic test fixtures. The session table shape mirrors the existing platform session contract; no tenant membership or clinical authorization row is created.
 - No production credentials, IdP trust, live institutional connection, key backend or KMS/HSM vendor is introduced. AWS KMS SDKs, IAM assumptions and ARN settings remain prohibited; OIDC behavior is unchanged. SAML/protocol API defaults remain disabled. CI results are recorded only after exact-head verification; this test is not independent human security review or institutional approval.
+
+
+## P94.1 — scope-bound, vendor-neutral SAML handoff key wrapping — 2027-01-01
+
+- Replaced the unscoped `SamlKmsKeyWrapper.currentKeyId()/wrap(keyId)/unwrap(keyId)` interface with `SamlDataKeyWrappingProvider`. Every operation now receives a validated `SamlDataKeyWrappingContext` containing tenant ID, provider ID, immutable provider configuration version and the fixed `IDENTITY_HANDOFF` purpose.
+- Wrapping returns a bounded `SamlWrappedDataKey` containing an opaque immutable key-version reference and wrapped data-key bytes. The existing PostgreSQL `encryption_key_id` field stores that reference; no migration is required. Unwrap receives the same scope and exact stored reference; the contract prohibits mutable alias resolution and current-key fallback.
+- Retained AES-256-GCM handoff encryption and the existing associated-data binding. The cipher uses scoped context for both wrapping and unwrapping, clones the transient data-key buffer passed to the wrapper and clears the clone and generated data-key buffer after use.
+- Added a fail-closed provider that rejects both operations. Spring handoff crypto still requires explicit crypto enablement and an institution-supplied provider bean. No default provider, local key, software KEK, environment secret or alternate-backend fallback is introduced.
+- Updated synthetic test-only RSA wrappers to assert exact tenant/provider/version/purpose context and return opaque test references. These are disposable fixtures only, not an approved production wrapping algorithm or provider.
+- Updated service-boundary and SAML architecture documentation plus the independent-review checklist for scope binding, immutable key references and institutional key-custody decisions.
+- No AWS KMS SDK, IAM assumption/policy, ARN setting, GCP/Azure SDK, vendor endpoint, cloud topology, secret or production key backend is added. Keycloak and Microsoft Entra ID remain IdPs; Helixis remains the sole membership/facility/role/permission authority; OIDC behavior is unchanged.
+- SAML, protocol API and handoff crypto remain disabled by default. Production activation still requires institution-specific key-custody and operational-lifecycle decisions plus independent human security review. This change is not a production deployment or security approval; exact CI outcomes must be tied to the immutable PR head.

@@ -27,7 +27,9 @@ import java.util.concurrent.TimeUnit;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.helixis.saml.SamlServiceApplication;
-import org.helixis.saml.crypto.SamlKmsKeyWrapper;
+import org.helixis.saml.crypto.SamlDataKeyWrappingContext;
+import org.helixis.saml.crypto.SamlDataKeyWrappingProvider;
+import org.helixis.saml.crypto.SamlWrappedDataKey;
 import org.helixis.saml.crypto.SamlIdentityEnvelopeCipher;
 import org.helixis.saml.crypto.SamlIdentityHandoffService;
 import org.helixis.saml.crypto.AesGcmSamlIdentityEnvelopeCipher;
@@ -223,43 +225,53 @@ class SamlNextJsSpringPostgresMtlsIntegrationTest {
     @Configuration(proxyBeanMethods = false)
     static class SyntheticHandoffKeyConfiguration {
         @Bean
-        SamlKmsKeyWrapper syntheticTestSamlKmsKeyWrapper() {
+        SamlDataKeyWrappingProvider syntheticTestSamlDataKeyWrappingProvider() {
             SyntheticSamlFixtures fixtures = activeFixtures;
             if (fixtures == null) {
                 throw new IllegalStateException("Synthetic SAML fixtures must be initialized before Spring");
             }
-            return new SamlKmsKeyWrapper() {
+            return new SamlDataKeyWrappingProvider() {
                 @Override
-                public String currentKeyId() {
-                    return "synthetic-cross-component-key";
-                }
-
-                @Override
-                public byte[] wrap(String keyId, byte[] plaintextDataKey) {
+                public SamlWrappedDataKey wrap(
+                        SamlDataKeyWrappingContext context, byte[] plaintextDataKey) {
+                    requireHandoffContext(context);
                     try {
                         Cipher cipher = Cipher.getInstance("RSA/ECB/OAEPWithSHA-256AndMGF1Padding");
                         cipher.init(Cipher.ENCRYPT_MODE, fixtures.certificate().getPublicKey());
-                        return cipher.doFinal(plaintextDataKey);
+                        return new SamlWrappedDataKey(
+                                "synthetic-cross-component-key:v1", cipher.doFinal(plaintextDataKey));
                     } catch (Exception failure) {
                         throw new IllegalStateException("Synthetic test key wrapping failed", failure);
                     }
                 }
 
                 @Override
-                public byte[] unwrap(String keyId, byte[] wrappedDataKey) {
+                public byte[] unwrap(
+                        SamlDataKeyWrappingContext context, SamlWrappedDataKey wrappedDataKey) {
+                    requireHandoffContext(context);
+                    if (!"synthetic-cross-component-key:v1".equals(wrappedDataKey.keyReference())) {
+                        throw new IllegalStateException("Unexpected synthetic key reference");
+                    }
                     try {
                         Cipher cipher = Cipher.getInstance("RSA/ECB/OAEPWithSHA-256AndMGF1Padding");
                         cipher.init(Cipher.DECRYPT_MODE, fixtures.privateKey());
-                        return cipher.doFinal(wrappedDataKey);
+                        return cipher.doFinal(wrappedDataKey.wrappedKey());
                     } catch (Exception failure) {
                         throw new IllegalStateException("Synthetic test key unwrapping failed", failure);
                     }
+                }
+
+                private void requireHandoffContext(SamlDataKeyWrappingContext context) {
+                    assertEquals(TENANT, context.tenantId());
+                    assertEquals(PROVIDER, context.providerId());
+                    assertEquals(7, context.providerVersion());
+                    assertEquals(SamlDataKeyWrappingContext.Purpose.IDENTITY_HANDOFF, context.purpose());
                 }
             };
         }
 
         @Bean
-        SamlIdentityEnvelopeCipher syntheticTestIdentityEnvelopeCipher(SamlKmsKeyWrapper wrapper) {
+        SamlIdentityEnvelopeCipher syntheticTestIdentityEnvelopeCipher(SamlDataKeyWrappingProvider wrapper) {
             return new AesGcmSamlIdentityEnvelopeCipher(wrapper);
         }
 
