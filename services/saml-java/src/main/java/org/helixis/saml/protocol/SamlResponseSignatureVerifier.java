@@ -37,7 +37,7 @@ public final class SamlResponseSignatureVerifier {
     private static final String ENVELOPED_SIGNATURE =
             "http://www.w3.org/2000/09/xmldsig#enveloped-signature";
 
-    public SignatureCoverage verify(
+    public VerifiedSamlResponse verify(
             Response response, SamlProviderConfiguration provider) {
         Objects.requireNonNull(response, "response");
         Objects.requireNonNull(provider, "provider");
@@ -78,10 +78,15 @@ public final class SamlResponseSignatureVerifier {
             verifyOne(assertionSignature, assertionElement, assertion.getID(), provider);
         }
 
+        VerifiedSamlResponse.SignatureCoverage coverage;
         if (responseSigned && assertionSigned) {
-            return SignatureCoverage.RESPONSE_AND_ASSERTION;
+            coverage = VerifiedSamlResponse.SignatureCoverage.RESPONSE_AND_ASSERTION;
+        } else if (responseSigned) {
+            coverage = VerifiedSamlResponse.SignatureCoverage.RESPONSE_ONLY;
+        } else {
+            coverage = VerifiedSamlResponse.SignatureCoverage.ASSERTION_ONLY;
         }
-        return responseSigned ? SignatureCoverage.RESPONSE_ONLY : SignatureCoverage.ASSERTION_ONLY;
+        return new VerifiedSamlResponse(response, assertion, coverage);
     }
 
     private static void verifyOne(
@@ -318,9 +323,4 @@ public final class SamlResponseSignatureVerifier {
         }
     }
 
-    public enum SignatureCoverage {
-        RESPONSE_ONLY,
-        ASSERTION_ONLY,
-        RESPONSE_AND_ASSERTION
-    }
 }
