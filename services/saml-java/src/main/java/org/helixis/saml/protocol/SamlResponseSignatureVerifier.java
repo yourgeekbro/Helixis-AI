@@ -1,14 +1,9 @@
 package org.helixis.saml.protocol;
 
-import java.io.ByteArrayInputStream;
-import java.security.MessageDigest;
-import java.security.cert.CertificateFactory;
 import java.security.cert.X509Certificate;
-import java.security.interfaces.RSAPublicKey;
 import java.time.Instant;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.HexFormat;
 import java.util.List;
 import java.util.Objects;
 
@@ -119,45 +114,11 @@ public final class SamlResponseSignatureVerifier {
                 valid = true;
                 break;
             } catch (org.opensaml.xmlsec.signature.support.SignatureException invalidForThisCertificate) {
-                // Try the remaining institution-pinned rollover certificates.
+                // Try remaining active institution-pinned rollover certificates.
             }
         }
         if (!valid) {
             throw new IllegalArgumentException("SAML XML Signature does not validate against an active pinned IdP certificate");
-        }
-    }
-
-    private static X509Certificate parseAndValidateCertificate(
-            SamlProviderConfiguration.TrustedSigningCertificate trusted, Instant now) {
-        try {
-            String encoded = trusted.certificatePem()
-                    .replace("-----BEGIN CERTIFICATE-----", "")
-                    .replace("-----END CERTIFICATE-----", "")
-                    .replaceAll("\\s", "");
-            byte[] der = java.util.Base64.getDecoder().decode(encoded);
-            X509Certificate certificate = (X509Certificate) CertificateFactory.getInstance("X.509")
-                    .generateCertificate(new ByteArrayInputStream(der));
-            certificate.checkValidity(java.util.Date.from(now));
-            if (!(certificate.getPublicKey() instanceof RSAPublicKey rsa)
-                    || rsa.getModulus().bitLength() < 2048) {
-                throw new IllegalArgumentException("Pinned IdP certificate must contain an RSA key of at least 2048 bits");
-            }
-            boolean[] keyUsage = certificate.getKeyUsage();
-            if (keyUsage == null || keyUsage.length == 0 || !keyUsage[0]) {
-                throw new IllegalArgumentException("Pinned IdP certificate must explicitly permit digital signatures");
-            }
-            String fingerprint = HexFormat.of().formatHex(
-                    MessageDigest.getInstance("SHA-256").digest(certificate.getEncoded()));
-            if (!MessageDigest.isEqual(
-                    fingerprint.getBytes(java.nio.charset.StandardCharsets.US_ASCII),
-                    trusted.sha256Fingerprint().getBytes(java.nio.charset.StandardCharsets.US_ASCII))) {
-                throw new IllegalArgumentException("Pinned IdP certificate fingerprint mismatch");
-            }
-            return certificate;
-        } catch (IllegalArgumentException failure) {
-            throw failure;
-        } catch (Exception failure) {
-            throw new IllegalArgumentException("Pinned IdP signing certificate is invalid", failure);
         }
     }
 
