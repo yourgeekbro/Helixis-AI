@@ -33,8 +33,10 @@ function validUri(value: unknown, requireHttps: boolean): value is string {
   if (typeof value !== "string" || value.length < 1 || value.length > 2048) return false;
   try {
     const uri = new URL(value);
-    return uri.protocol !== "javascript:" && uri.username === "" && uri.password === ""
-      && uri.hash === "" && (!requireHttps || (uri.protocol === "https:" && uri.hostname !== ""));
+    return uri.username === "" && uri.password === "" && uri.hash === ""
+      && (requireHttps
+        ? uri.protocol === "https:" && uri.hostname !== ""
+        : ["https:", "http:", "urn:"].includes(uri.protocol));
   } catch {
     // SAML entity IDs may be URNs, which URL accepts only with a scheme-specific path.
     return typeof value === "string" && /^[A-Za-z][A-Za-z0-9+.-]*:[^\s]+$/.test(value)
