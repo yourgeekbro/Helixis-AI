@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import {
   consumeSamlHandoff,
   validateSamlResponse,
-} from "../../../../../../lib/server/auth/saml-protocol-service-client";
+} from "../../../../../../../lib/server/auth/saml-protocol-service-client";
 import type { VerifiedIdentity } from "../../../../../../lib/server/auth/contracts";
 import { getPostgresAuthRepository } from "../../../../../../lib/server/auth/postgres-auth-runtime";
 import { loadOidcInfrastructureConfiguration } from "../../../../../../lib/server/auth/oidc-runtime-config";
@@ -103,8 +103,22 @@ export async function POST(request: NextRequest, context: RouteContext) {
     if (contentType !== "application/x-www-form-urlencoded") return failed(origin);
     const declaredLength = Number(request.headers.get("content-length") ?? "0");
     if (Number.isFinite(declaredLength) && declaredLength > MAX_FORM_BYTES) return failed(origin);
-    const rawFormBody = Buffer.from(await request.arrayBuffer());
-    if (rawFormBody.length === 0 || rawFormBody.length > MAX_FORM_BYTES) return failed(origin);
+    if (!request.body) return failed(origin);
+    const reader = request.body.getReader();
+    const chunks: Uint8Array[] = [];
+    let totalBytes = 0;
+    while (true) {
+      const part = await reader.read();
+      if (part.done) break;
+      totalBytes += part.value.byteLength;
+      if (totalBytes > MAX_FORM_BYTES) {
+        await reader.cancel();
+        return failed(origin);
+      }
+      chunks.push(part.value);
+    }
+    if (totalBytes === 0) return failed(origin);
+    const rawFormBody = Buffer.concat(chunks.map((chunk) => Buffer.from(chunk)), totalBytes);
 
     const validated = await validateSamlResponse({
       tenantId, providerId, browserCorrelationValue, rawFormBody,
@@ -112,7 +126,7 @@ export async function POST(request: NextRequest, context: RouteContext) {
     if (!/^[A-Za-z0-9_-]{43}$/.test(validated.handoffCode)) return failed(origin);
 
     const consumed = await consumeSamlHandoff({
-      tenantId, providerId, providerVersion: 1,
+      tenantId, providerId, providerVersion: validated.providerVersion,
       handoffCode: validated.handoffCode, browserCorrelationValue,
     });
     const envelope = parseIdentityEnvelope(consumed.identityEnvelopeJson);
