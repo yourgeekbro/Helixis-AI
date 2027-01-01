@@ -115,7 +115,8 @@ class SamlProtocolControllerOrchestrationTest {
         String encodedEnvelope = jsonString(consumed, "identityEnvelopeJson");
         String envelope = new String(Base64.getDecoder().decode(encodedEnvelope), StandardCharsets.UTF_8);
         assertTrue(envelope.contains("\"issuer\":\"" + SyntheticSamlFixtures.IDP_ENTITY + "\""));
-        assertTrue(envelope.contains("\"subject\":\"synthetic-person-42\""));
+        assertTrue(envelope.contains("\"subject\":\"saml-nameid-v1:"));
+        assertFalse(envelope.contains("synthetic-person-42"), "raw NameID must not be exposed");
         assertFalse(envelope.contains("\"groups\""));
         assertFalse(envelope.contains("\"roles\""));
         assertFalse(envelope.contains("\"permissions\""));
