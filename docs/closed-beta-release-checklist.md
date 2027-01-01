@@ -32,6 +32,13 @@ npm run test:journey
 
 PostgreSQL and migration integration tests are also required; use the existing disposable CI service, never point tests at a persistent or production database.
 
+## Verified engineering acceptance (2027-01-02 PKT)
+
+- [P101 PR #166](https://github.com/yourgeekbro/Helixis-AI/pull/166) exact candidate `55aa69b7e7b57b76315888520b12109d03146de6`: [CI run 53208247194](https://github.com/yourgeekbro/Helixis-AI/actions/runs/53208247194) passed, aggregate artifact ID 18428852308.
+- Merged main `9ea1e0266ecec9e5ac982189b907567b97fa03e6`: [CI run 53208652077](https://github.com/yourgeekbro/Helixis-AI/actions/runs/53208652077) passed all three jobs. General suite: 534 tests, 514 passed, 20 skipped and zero failures. Separate PostgreSQL suite: 23 passed with no skips or failures; ordered migration test: one passed. Java SAML protocol/state integration and production build passed.
+- Main browser journey confirmed all 30 fabricated cases, 35 claim outcomes, seven scenario categories, case/encounter views, reviewer workflows, revocations and the isolated logical backup/restore and cleanup. The staging validator passed; [aggregate evidence artifact 18429580701](https://github.com/yourgeekbro/Helixis-AI/actions/runs/53208652077/artifacts/18429580701) was created (14-day retention). SHA-256 ZIP digest: `7c0fdec48b7385315361f17d4451eddf95ff72cf74d5df65413d025f86862038`.
+- This record identifies the tested application revision. The evidence is not an external deployment, actual clinician assessment, institutional sign-off or evidence of safe patient-care performance. Disposition: automated P101 engineering acceptance **PASSED**; external closed beta **NO-GO** pending the separate gates below.
+
 ## Human usability protocol (not yet performed)
 
 Use only fabricated examples and test identities, with an institution-approved clinician evaluator and observer. No patient identifiers, actual clinical decisions or source documents; no external invitations until approval. Test with representative keyboard-only, narrow/mobile and desktop workflows. Record duration, task completion without hints, wrong turns, comprehension, errors, severity, feedback and version, using participant pseudonyms. Do not record credentials, screens containing real data, or clinical recommendations.
@@ -64,8 +71,8 @@ Temporary CI never opens a service for clinicians. Before any external closed be
 
 | Gate | Current disposition |
 |---|---|
-| Exact candidate and merged main CI plus aggregate acceptance artifact | Pending verification of this change. |
-| Temporary synthetic browser, case/proof and logical recovery acceptance | Automated check; pass only from CI evidence. |
+| Exact candidate and merged main CI plus aggregate acceptance artifact | PASSED: exact candidate and merged main CI plus validated artifact (above). |
+| Temporary synthetic browser, case/proof and logical recovery acceptance | PASSED in the isolated synthetic CI run (above). |
 | External persistent staging and real institution-provided test identity configuration | Not approved or provisioned. |
 | Human clinician usability, clinical validation and independent safety/security review | Not performed. |
 | Institutional DBA recovery/PITR, key custody, monitoring, support, signed approvals | Not complete. |
