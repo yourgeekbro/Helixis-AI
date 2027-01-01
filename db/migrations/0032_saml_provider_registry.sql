@@ -128,3 +128,9 @@ REVOKE ALL ON FUNCTION public.helixis_reject_saml_provider_event_mutation() FROM
 -- The SAML runtime should receive SELECT only on the provider and certificate
 -- tables. It receives no access to the administration event ledger.
 -- A separately authorized administration runtime owns controlled writes.
+
+-- Institution DBA provisioning examples (apply only after creating reviewed roles):
+-- GRANT USAGE ON SCHEMA public TO helixis_saml_runtime;
+-- GRANT SELECT ON helixis_saml_provider_registrations,
+--   helixis_saml_provider_signing_certificates TO helixis_saml_runtime;
+-- The authentication runtime must not receive provider or certificate writes.
