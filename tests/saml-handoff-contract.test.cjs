@@ -141,7 +141,7 @@ test("enforces Java-side identity field bounds, nonblank values and control-char
   ]) {
     const valueEnvelope = envelope();
     valueEnvelope.identity[field] = value;
-    assert.throws(() => parseVerifiedSamlHandoff(consumed(valueEnvelope), expected, NOW), field);
+    assert.throws(() => parseVerifiedSamlHandoff(consumed(valueEnvelope), expected, NOW), { message: "SAML_HANDOFF_INVALID" });
   }
 });
 
