@@ -130,10 +130,16 @@ export async function POST(request: NextRequest, context: RouteContext) {
       handoffCode: validated.handoffCode, browserCorrelationValue,
     });
     const envelope = parseIdentityEnvelope(consumed.identityEnvelopeJson);
+    const expectedAcsUrl = new URL(
+      "/api/auth/saml/acs/" + encodeURIComponent(tenantId) + "/" + encodeURIComponent(providerId),
+      origin,
+    ).toString();
     if (consumed.tenantId !== tenantId || consumed.providerId !== providerId ||
+        consumed.providerVersion !== validated.providerVersion ||
         consumed.providerVersion !== envelope.providerVersion ||
-        consumed.authnRequestId.length === 0 ||
+        !/^_[A-Za-z0-9_-]{43}$/.test(consumed.authnRequestId) ||
         consumed.spEntityId !== envelope.spEntityId || consumed.acsUrl !== envelope.acsUrl ||
+        envelope.acsUrl !== expectedAcsUrl ||
         envelope.tenantId !== tenantId || envelope.providerId !== providerId) {
       return failed(origin);
     }
