@@ -25,7 +25,7 @@ server:
     trust-store: "${HELIXIS_SAML_CLIENT_TRUSTSTORE:}"
     trust-store-password: "${HELIXIS_SAML_CLIENT_TRUSTSTORE_PASSWORD:}"
     trust-store-type: PKCS12
-    client-auth: need
+    client-auth: want
 
 management:
   endpoints:
