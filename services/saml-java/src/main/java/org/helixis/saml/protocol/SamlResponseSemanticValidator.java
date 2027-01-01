@@ -64,8 +64,9 @@ public final class SamlResponseSemanticValidator {
         requireAssertionTimes(assertion, transaction, now);
 
         Subject subject = assertion.getSubject();
-        if (subject == null || subject.getNameID() == null) {
-            throw invalid("Assertion must contain one plaintext NameID");
+        if (subject == null || subject.getNameID() == null
+                || subject.getEncryptedID() != null || subject.getBaseID() != null) {
+            throw invalid("Assertion must contain one plaintext NameID and no encrypted or alternate subject identifier");
         }
         NameID nameId = subject.getNameID();
         String nameIdFormat = nameId.getFormat() == null ? NAMEID_UNSPECIFIED : nameId.getFormat();
@@ -161,7 +162,8 @@ public final class SamlResponseSemanticValidator {
         }
         Instant notBefore = assertion.getConditions().getNotBefore();
         Instant notOnOrAfter = assertion.getConditions().getNotOnOrAfter();
-        if (notBefore.isAfter(now.plus(CLOCK_SKEW))
+        if (!notOnOrAfter.isAfter(notBefore)
+                || notBefore.isAfter(now.plus(CLOCK_SKEW))
                 || !notOnOrAfter.isAfter(now.minus(CLOCK_SKEW))
                 || Duration.between(notBefore, notOnOrAfter).compareTo(MAX_ASSERTION_WINDOW) > 0) {
             throw invalid("Assertion Conditions are outside the allowed time window");
@@ -213,6 +215,7 @@ public final class SamlResponseSemanticValidator {
         Instant authnInstant = statement.getAuthnInstant();
         if (authnInstant == null
                 || authnInstant.isAfter(now.plus(CLOCK_SKEW))
+                || authnInstant.isAfter(assertion.getIssueInstant().plus(CLOCK_SKEW))
                 || authnInstant.isBefore(now.minus(provider.maxAuthenticationAge()).minus(CLOCK_SKEW))) {
             throw invalid("Authentication instant is outside the provider's maximum authentication age");
         }
