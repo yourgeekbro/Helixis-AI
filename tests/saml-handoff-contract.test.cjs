@@ -131,7 +131,8 @@ test("rejects mismatched outer consume metadata and inner envelope bindings", ()
   const wrongInnerVersion = envelope({providerVersion:4});
   assert.throws(() => parseVerifiedSamlHandoff(consumed(wrongInnerVersion), expected, NOW));
   const wrongInnerSp = envelope({spEntityId:"https://other.example.test/sp"});
-  assert.throws(() => parseVerifiedSamlHandoff(consumed(wrongInnerSp), expected, NOW));
+  assert.throws(() => parseVerifiedSamlHandoff(
+    consumed(wrongInnerSp, {spEntityId:"https://helixis.example.test/saml/sp"}), expected, NOW));
   const wrongInnerAcs = envelope({acsUrl:"https://attacker.example.test/acs"});
   assert.throws(() => parseVerifiedSamlHandoff(consumed(wrongInnerAcs), expected, NOW));
 });
