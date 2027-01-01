@@ -38,6 +38,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/internal/v1/saml")
 @Validated
+@ConditionalOnProperty(prefix = "helixis.saml", name = "enabled", havingValue = "true")
 @ConditionalOnProperty(prefix = "helixis.saml.protocol-api", name = "enabled", havingValue = "true")
 public final class SamlProtocolController {
 
