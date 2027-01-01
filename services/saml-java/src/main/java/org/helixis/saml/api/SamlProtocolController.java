@@ -91,7 +91,7 @@ public final class SamlProtocolController {
         return ResponseEntity.ok()
                 .cacheControl(CacheControl.noStore())
                 .header("Pragma", "no-cache")
-                .body(new ValidateResponse(result.oneTimeHandoffCode()));
+                .body(new ValidateResponse(result.oneTimeHandoffCode(), result.providerVersion()));
     }
 
     @PostMapping(path = "/handoffs/consume", consumes = MediaType.APPLICATION_JSON_VALUE,
@@ -146,7 +146,7 @@ public final class SamlProtocolController {
 
     public record StartResponse(String redirectUri, String requestId, long providerVersion) {}
 
-    public record ValidateResponse(String handoffCode) {}
+    public record ValidateResponse(String handoffCode, long providerVersion) {}
 
     public record ConsumeRequest(
             @NotBlank String tenantId,
