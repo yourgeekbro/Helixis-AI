@@ -118,7 +118,7 @@ function installAcsStubs(options = {}) {
       },
     })),
   ];
-  return { calls, restore: () => restore.reverse().forEach((fn) => fn()) };
+  return { consumedValue: options.consumed || null, calls, restore: () => restore.reverse().forEach((fn) => fn()) };
 }
 
 test("SAML initiation calls the protocol service and sets a short-lived host-only correlation cookie", async () => {
@@ -183,11 +183,14 @@ test("SAML initiation rejects an invalid tenant/provider route scope before prot
 });
 
 test("ACS validates, consumes once, validates the bound handoff, then creates only the existing Helixis session", async () => {
-  const harness = installAcsStubs();
+  const consumedValue = validConsumed();
+  const harness = installAcsStubs({ consumed: consumedValue });
   try {
     const response = await acsRoute.POST(makeAcsRequest(), context());
     assert.equal(response.status, 303);
     assert.equal(response.headers.get("location"), ORIGIN + "/dashboard");
+    assert.equal(consumedValue.identityEnvelopeJson, "",
+      "ACS must release the encoded envelope reference after successful parsing");
     assert.deepEqual(harness.calls.map((call) => call.stage), ["validate", "consume", "session"]);
     assert.deepEqual(harness.calls[0].input, {
       tenantId: TENANT,
@@ -315,6 +318,8 @@ test("ACS rejects mismatched or malformed consumed handoffs before session creat
     try {
       const response = await acsRoute.POST(makeAcsRequest(), context());
       assert.equal(response.status, 303);
+      assert.equal(consumed.identityEnvelopeJson, "",
+        "ACS must release the encoded envelope reference when parsing rejects it");
       assert.deepEqual(harness.calls.map((call) => call.stage), ["validate", "consume"]);
     } finally {
       harness.restore();
