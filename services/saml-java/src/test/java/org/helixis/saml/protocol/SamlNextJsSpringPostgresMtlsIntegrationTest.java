@@ -2,7 +2,6 @@ package org.helixis.saml.protocol;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.net.URI;
@@ -29,7 +28,9 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.helixis.saml.SamlServiceApplication;
 import org.helixis.saml.crypto.SamlKmsKeyWrapper;
-import org.helixis.saml.registry.JdbcSamlProtocolStateStore;
+import org.helixis.saml.crypto.SamlIdentityEnvelopeCipher;
+import org.helixis.saml.crypto.SamlIdentityHandoffService;
+import org.helixis.saml.crypto.AesGcmSamlIdentityEnvelopeCipher;
 import org.helixis.saml.registry.SamlAuthenticationTransaction;
 import org.helixis.saml.registry.SamlProtocolStateStore;
 import org.junit.jupiter.api.Test;
@@ -38,9 +39,9 @@ import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.jdbc.datasource.DataSourceTransactionManager;
-import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.boot.web.context.WebServerApplicationContext;
+import org.helixis.saml.protocol.SamlVerifiedIdentitySerializer;
+import org.helixis.saml.config.SamlServiceProperties;
 
 import javax.crypto.Cipher;
 
@@ -185,7 +186,7 @@ class SamlNextJsSpringPostgresMtlsIntegrationTest {
                         "helixis.saml.protocol-api.mtls-enabled=true",
                         "helixis.saml.protocol-api.expected-client-uri-san=" + CLIENT_URI_SAN,
                         "helixis.saml.protocol-api.max-form-body-bytes=262144",
-                        "helixis.saml.crypto.enabled=true",
+                        "helixis.saml.crypto.enabled=false",
                         "helixis.saml.max-form-body-bytes=262144",
                         "helixis.saml.max-xml-bytes=196608",
                         "helixis.saml.transaction-ttl=PT5M",
@@ -229,6 +230,20 @@ class SamlNextJsSpringPostgresMtlsIntegrationTest {
                     }
                 }
             };
+        }
+
+        @Bean
+        SamlIdentityEnvelopeCipher syntheticTestIdentityEnvelopeCipher(SamlKmsKeyWrapper wrapper) {
+            return new AesGcmSamlIdentityEnvelopeCipher(wrapper);
+        }
+
+        @Bean
+        SamlIdentityHandoffService syntheticTestIdentityHandoffService(
+                SamlProtocolStateStore stateStore,
+                SamlIdentityEnvelopeCipher cipher,
+                SamlVerifiedIdentitySerializer serializer,
+                SamlServiceProperties properties) {
+            return new SamlIdentityHandoffService(stateStore, cipher, serializer, properties);
         }
     }
 
