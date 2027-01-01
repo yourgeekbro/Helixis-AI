@@ -78,3 +78,18 @@ The deployment must provide a PostgreSQL JDBC URL and a least-privilege database
 The optional administration pool is disabled by default. Enabling it requires `helixis.saml.admin.enabled=true` and the separate `HELIXIS_SAML_ADMIN_DB_URL`, `HELIXIS_SAML_ADMIN_DB_USERNAME` and `HELIXIS_SAML_ADMIN_DB_PASSWORD` secrets. Its role must be non-owner, NOSUPERUSER and NOBYPASSRLS, with only the required provider/certificate SELECT, INSERT and constrained UPDATE privileges. Neither role receives direct event-ledger write privileges. The database triggers create immutable actor-attributed events.
 
 The lifecycle migration and adapter have not been run or tested yet. Per owner direction, consolidated build, migration and security testing remain deferred until implementation is complete; independent review is required before launch.
+
+
+## Durable protocol state foundation
+
+Migration `0034_saml_protocol_state.sql` adds three separate tenant-scoped, forced-RLS stores:
+
+- Authentication transactions store only RelayState digests, request identifiers, provider/version and SP/ACS bindings, browser-correlation digests and short expiries. Atomic `DELETE .. RETURNING` is the one-time consume primitive.
+- Replay identifiers store SHA-256 digests for Response and Assertion IDs with a unique key per tenant/provider/type/digest. The runtime can insert but cannot update or delete replay rows.
+- Identity handoffs store only a digest of the opaque handoff code, provider/version and browser-correlation binding, plus an authenticated-encryption envelope. Raw handoff codes and plaintext identity data are not persisted.
+
+`JdbcSamlProtocolStateStore` implements transaction creation, atomic validated-response consumption with both replay inserts in the same transaction, handoff creation and browser-bound one-time handoff consumption. A duplicate replay digest aborts the transaction and rolls back the request deletion.
+
+Protocol state uses its own PostgreSQL datasource and database role, separate from both the read-only provider lookup role and the provider administration role. Configure `HELIXIS_SAML_STATE_DB_URL`, `HELIXIS_SAML_STATE_DB_USERNAME` and `HELIXIS_SAML_STATE_DB_PASSWORD`. The role must be non-owner, NOSUPERUSER and NOBYPASSRLS, with only the grants documented in migration 0034. Expired replay-row cleanup remains a separately controlled maintenance operation.
+
+This is durable storage infrastructure only. The SAML protocol endpoints, AuthnRequest generation, XML parsing/signature validation, cryptographic envelope/KMS integration, mTLS and Next.js handoff integration remain unimplemented. Consolidated testing is deferred until implementation completion.
