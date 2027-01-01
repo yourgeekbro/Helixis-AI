@@ -211,3 +211,12 @@ The response DTO must remain readable until Spring/Jackson serializes it. This i
 The Next.js SAML protocol client takes ownership of copies of the Java service's HTTP response chunks, clears those chunk copies and the assembled response-body Buffer after JSON parsing, and clears owned chunks on oversized, aborted, malformed or failed responses. The strict handoff parser clears its Base64-decoded plaintext-envelope Buffer in a finally block. The controller copies the record's payload into the response DTO and clears the record-owned snapshot in its own finally block. The ACS route clears its bounded incoming form chunks and assembled raw SAML POST Buffer after forwarding, and blanks the encoded handoff envelope property after parsing on both success and failure.
 
 Only application-owned byte buffers and the mutable response object's encoded-envelope reference are explicitly cleared. JavaScript strings and parsed identity fields cannot be overwritten in place; runtime, TLS/HTTP, JSON/TextDecoder, V8, garbage-collection, diagnostics and downstream session persistence may create separate copies. No complete runtime zeroization is claimed. The final VerifiedIdentity remains live only for the existing session-creation call.
+
+
+## P94.7 — request-side byte-buffer ownership
+
+The Next.js ACS route does not mutate Fetch ReadableStream chunks supplied by the request runtime. It copies accepted chunks into application-owned Buffers, clears only those copies after assembling the bounded form body, and clears the assembled body after the mTLS validation call. The over-limit chunk is rejected without retaining or mutating the source chunk.
+
+The mTLS protocol client treats a Buffer request body as borrowed and leaves its contents unchanged; the caller retains responsibility for its lifetime. JSON request bodies are serialized into a client-owned Buffer and that copy is cleared after the request-write callback, or on error, timeout, request construction/submission failure, oversized-payload rejection, and response arrival.
+
+This does not erase Node TLS/socket copies, JS strings/object values, runtime buffers or kernel/network memory. The controls reduce avoidable application-owned copies only; do not claim complete Node.js, transport or hardware zeroization.
