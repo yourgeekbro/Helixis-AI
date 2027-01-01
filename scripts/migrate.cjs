@@ -450,6 +450,7 @@ async function verifyDatabaseSchema(client, migrations) {
     "helixis_platform_operator_executor",
     "helixis_platform_operator_recovery_executor",
     "helixis_platform_governance_executor",
+    "helixis_organization_directory_executor",
   ];
   const roleResult = await client.query(
     "SELECT rolname,rolcanlogin,rolsuper,rolcreatedb,rolcreaterole,rolinherit," +
@@ -518,6 +519,20 @@ async function verifyDatabaseSchema(client, migrations) {
       "Platform executor roles retain unexpected memberships.");
   }
 
+  const directoryFunction = await client.query(
+    "SELECT p.prosecdef,p.proconfig,r.rolname," +
+    "NOT EXISTS (SELECT 1 FROM aclexplode(COALESCE(p.proacl,acldefault('f',p.proowner))) a " +
+    "WHERE a.grantee=0 AND a.privilege_type='EXECUTE') AS private " +
+    "FROM pg_proc p JOIN pg_roles r ON p.proowner=r.oid " +
+    "WHERE p.oid=to_regprocedure('public.helixis_list_session_organizations(uuid,text)')",
+  );
+  const directory = directoryFunction.rows[0];
+  if (!directory?.prosecdef || !directory.private ||
+      directory.rolname !== "helixis_organization_directory_executor" ||
+      !directory.proconfig?.includes("search_path=pg_catalog, pg_temp")) {
+    fail("MIGRATION_SCHEMA_CHECK_FAILED", "Session organization directory execution boundary is missing or unsafe.");
+  }
+
   const oidcConstraint = await client.query(
     "SELECT 1 FROM pg_constraint " +
     "WHERE conrelid='public.helixis_oidc_authorization_transactions'::regclass " +
@@ -537,6 +552,7 @@ async function verifyDatabaseSchema(client, migrations) {
       hardenedExecutorRoles: executorRoles.length,
       executorRolePrivilegesAndMemberships: true,
       oidcStorageFormatConstraint: true,
+      sessionOrganizationDirectory: true,
       oidcProviderRegistryRls: true,
       oidcProviderAdminAudit: true,
       sourceReceiptAuthorizationBinding: true,

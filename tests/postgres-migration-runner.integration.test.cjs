@@ -25,6 +25,7 @@ const EXECUTOR_ROLES = [
   "helixis_platform_operator_executor",
   "helixis_platform_operator_recovery_executor",
   "helixis_platform_governance_executor",
+  "helixis_organization_directory_executor",
 ];
 
 function quoteIdentifier(value) {
@@ -120,7 +121,7 @@ test("migration runner validates, serializes and applies the complete PostgreSQL
       );
       assert.equal(ledger.rows.length, migrations.length);
       assert.equal(ledger.rows[0].migration_id, "0001_review_decisions.sql");
-      assert.equal(ledger.rows.at(-1).migration_id, "0035_saml_enabled_provider_key_rollover.sql");
+      assert.equal(ledger.rows.at(-1).migration_id, "0036_session_organization_directory.sql");
       assert.equal(new Set(ledger.rows.map((row) => row.migration_id)).size, migrations.length);
       assert.equal(new Set(ledger.rows.map((row) => row.sequence)).size, migrations.length);
 
@@ -134,9 +135,10 @@ test("migration runner validates, serializes and applies the complete PostgreSQL
         relations: 11,
         columns: 28,
         triggers: 6,
-        hardenedExecutorRoles: 3,
+        hardenedExecutorRoles: 4,
         executorRolePrivilegesAndMemberships: true,
         oidcStorageFormatConstraint: true,
+        sessionOrganizationDirectory: true,
         oidcProviderRegistryRls: true,
         oidcProviderAdminAudit: true,
         sourceReceiptAuthorizationBinding: true,
