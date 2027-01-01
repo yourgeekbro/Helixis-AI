@@ -9,8 +9,6 @@ import java.time.Instant;
 import java.util.Objects;
 
 import javax.crypto.Cipher;
-import javax.crypto.KeyGenerator;
-import javax.crypto.SecretKey;
 import javax.crypto.spec.GCMParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
 
@@ -55,10 +53,11 @@ public final class AesGcmSamlIdentityEnvelopeCipher implements SamlIdentityEnvel
 
         byte[] dataKey = null;
         try {
-            KeyGenerator generator = KeyGenerator.getInstance("AES");
-            generator.init(AES_KEY_BITS, secureRandom);
-            SecretKey generated = generator.generateKey();
-            dataKey = generated.getEncoded();
+            // Generate directly into the one byte[] owned by this method.
+            // Avoid an intermediate provider SecretKey whose internal copy
+            // cannot be explicitly cleared by the caller.
+            dataKey = new byte[AES_KEY_BITS / 8];
+            secureRandom.nextBytes(dataKey);
 
             SamlDataKeyWrappingContext wrappingContext = new SamlDataKeyWrappingContext(
                     transaction.tenantId(),

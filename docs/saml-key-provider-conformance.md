@@ -65,3 +65,12 @@ These tests cannot be marked passed using the in-memory fixture. They require th
 P94.2 institution-specific decisions are not yet supplied. No backend can be selected or provisioned, and no production adapter conformance result exists. G0 institutional decision completion, G1 contract-fit review, G2 adapter design, G3 independent validation, G4 provisioning, G5 operational rehearsal and G6 production authorization remain **BLOCKED** until their respective evidence and approval exist.
 
 SAML, the private protocol API and handoff crypto remain disabled by default. The no-backend implementation remains fail-closed. OIDC and Helixis-owned authorization remain unchanged.
+
+
+## P94.4 — plaintext data-key buffer ownership and lifetime
+
+The provider SPI now documents explicit byte-array ownership. The wrap input is borrowed and read-only: an adapter must not retain it or mutate it, and must clear any internal plaintext copy within the bounded operation. The cipher clears the borrowed input after the provider returns or throws. The unwrap result transfers ownership to the caller; an adapter must return a fresh mutable 32-byte buffer, and the cipher clears it after the AES-GCM operation succeeds or fails.
+
+The cipher now generates its AES-256 DEK directly into the method-owned byte array with `SecureRandom`, avoiding an intermediate JCE `SecretKey` object whose internal copy is not caller-clearable. The method-owned DEK is cleared in the existing `finally` path. This reduces avoidable copies; it does not claim that the JVM, JCE provider, garbage collector, crash dump or hardware has zero residual copies. A future adapter must document and validate its own key-material lifetime and cryptographic boundary.
+
+Automated coverage verifies wrap-input clearing after provider success and provider exception, and unwrap-result clearing after successful decryption and AES-GCM authentication failure. These tests validate caller-side buffer handling only; they do not prove provider-internal erasure or hardware zeroization.

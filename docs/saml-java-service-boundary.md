@@ -188,3 +188,12 @@ The application-side conformance test specification is recorded in [P94.3 — SA
 The in-memory providers are explicitly non-cryptographic test fixtures. They do not represent a key backend, access-control policy, custody mechanism, audit system or production wrapping algorithm. Their tests establish only consumer-side invariants. A future institution-approved adapter must supply additional tests against its exact approved configuration for its actual authorization, lifecycle, outage, concurrency, recovery and audit behavior.
 
 P94.3 does not add a production provider, new purpose, administration/lifecycle endpoint or deployment assumption. P94.2 institutional decisions remain prerequisites to adapter design and all production gates remain BLOCKED.
+
+
+## 16. P94.4 plaintext data-key buffer handling
+
+The `SamlDataKeyWrappingProvider` contract now distinguishes a borrowed wrap input from an owned unwrap result. An adapter must not retain or mutate the borrowed plaintext DEK array, must clear any internal plaintext copy within the operation, and must return a fresh mutable 32-byte array from unwrap. Ownership of that returned array transfers to the cipher, which clears it regardless of AES-GCM success or failure.
+
+The cipher creates its AES-256 DEK directly in its method-owned byte array and clears it after encryption. This avoids an unnecessary intermediate JCE `SecretKey` copy. Automated tests cover wrap-buffer cleanup after both success and exception and unwrap-buffer cleanup after both decryption success and authentication failure.
+
+These controls reduce avoidable application-level key copies but cannot promise JVM/JCE-wide zeroization. A future adapter must provide its own evidence for the internal lifetime of plaintext key material in its exact implementation and runtime. No backend or institution decision is inferred, and fail-closed/default-disabled behavior remains unchanged.

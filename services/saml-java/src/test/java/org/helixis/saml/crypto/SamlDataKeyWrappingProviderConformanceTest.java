@@ -157,6 +157,81 @@ class SamlDataKeyWrappingProviderConformanceTest {
         assertTrue(failure.getMessage().contains("invalid AES data key"));
     }
 
+    @Test
+    void wrapProviderInputBufferIsClearedAfterSuccessfulCall() {
+        byte[][] observedInput = new byte[1][];
+        SamlDataKeyWrappingProvider provider = new SamlDataKeyWrappingProvider() {
+            @Override
+            public SamlWrappedDataKey wrap(
+                    SamlDataKeyWrappingContext context, byte[] plaintextDataKey) {
+                assertEquals(EXPECTED_CONTEXT, context);
+                observedInput[0] = plaintextDataKey;
+                return new SamlWrappedDataKey("synthetic-buffer-key:v1", new byte[32]);
+            }
+
+            @Override
+            public byte[] unwrap(
+                    SamlDataKeyWrappingContext context, SamlWrappedDataKey wrappedDataKey) {
+                throw new AssertionError("encrypt must not invoke unwrap");
+            }
+        };
+
+        encrypt(new AesGcmSamlIdentityEnvelopeCipher(provider));
+
+        assertArrayEquals(new byte[32], observedInput[0],
+                "the caller must clear the borrowed wrap buffer after success");
+    }
+
+    @Test
+    void wrapProviderInputBufferIsClearedWhenProviderThrows() {
+        byte[][] observedInput = new byte[1][];
+        SamlDataKeyWrappingProvider provider = new SamlDataKeyWrappingProvider() {
+            @Override
+            public SamlWrappedDataKey wrap(
+                    SamlDataKeyWrappingContext context, byte[] plaintextDataKey) {
+                observedInput[0] = plaintextDataKey;
+                throw new IllegalStateException("TEST_WRAP_DENIED");
+            }
+
+            @Override
+            public byte[] unwrap(
+                    SamlDataKeyWrappingContext context, SamlWrappedDataKey wrappedDataKey) {
+                throw new AssertionError("encrypt must not invoke unwrap");
+            }
+        };
+
+        assertThrows(IllegalStateException.class,
+                () -> encrypt(new AesGcmSamlIdentityEnvelopeCipher(provider)));
+
+        assertArrayEquals(new byte[32], observedInput[0],
+                "the caller must clear the borrowed wrap buffer after failure");
+    }
+
+    @Test
+    void unwrapReturnedDataKeyBufferIsClearedAfterSuccessfulDecrypt() {
+        var provider = new ScopedTestProvider(EXPECTED_CONTEXT);
+        var cipher = new AesGcmSamlIdentityEnvelopeCipher(provider);
+        SamlEncryptedIdentityHandoff handoff = encrypt(cipher);
+
+        assertArrayEquals(IDENTITY_PAYLOAD, cipher.decrypt(handoff));
+        assertArrayEquals(new byte[32], provider.lastUnwrapOutput,
+                "the caller must clear the provider-owned return buffer after success");
+    }
+
+    @Test
+    void unwrapReturnedDataKeyBufferIsClearedWhenGcmAuthenticationFails() {
+        var provider = new ScopedTestProvider(EXPECTED_CONTEXT);
+        var cipher = new AesGcmSamlIdentityEnvelopeCipher(provider);
+        SamlEncryptedIdentityHandoff original = encrypt(cipher);
+        byte[] corruptedCiphertext = original.encryptedIdentity();
+        corruptedCiphertext[0] ^= 0x01;
+        SamlEncryptedIdentityHandoff corrupted = withCiphertext(original, corruptedCiphertext);
+
+        assertThrows(IllegalStateException.class, () -> cipher.decrypt(corrupted));
+        assertArrayEquals(new byte[32], provider.lastUnwrapOutput,
+                "the caller must clear the unwrapped key even when GCM authentication fails");
+    }
+
     private static SamlEncryptedIdentityHandoff encrypt(AesGcmSamlIdentityEnvelopeCipher cipher) {
         return cipher.encrypt(
                 "c".repeat(64),
@@ -179,6 +254,27 @@ class SamlDataKeyWrappingProviderConformanceTest {
                 "b".repeat(64),
                 CREATED_AT.minusSeconds(10),
                 CREATED_AT.plusSeconds(300));
+    }
+
+    private static SamlEncryptedIdentityHandoff withCiphertext(
+            SamlEncryptedIdentityHandoff original,
+            byte[] ciphertext) {
+        return new SamlEncryptedIdentityHandoff(
+                original.handoffCodeDigest(),
+                original.tenantId(),
+                original.providerId(),
+                original.providerVersion(),
+                original.authnRequestId(),
+                original.spEntityId(),
+                original.acsUrl(),
+                original.browserCorrelationDigest(),
+                original.encryptionKeyId(),
+                original.wrappedDataKey(),
+                original.encryptionNonce(),
+                original.authenticationTag(),
+                ciphertext,
+                original.createdAt(),
+                original.expiresAt());
     }
 
     private static SamlEncryptedIdentityHandoff copy(
@@ -218,6 +314,7 @@ class SamlDataKeyWrappingProviderConformanceTest {
         private String lastUnwrapReference;
         private SamlDataKeyWrappingContext lastWrapContext;
         private SamlDataKeyWrappingContext lastUnwrapContext;
+        private byte[] lastUnwrapOutput;
         private long sequence;
 
         private ScopedTestProvider(SamlDataKeyWrappingContext expectedContext) {
@@ -253,7 +350,8 @@ class SamlDataKeyWrappingProviderConformanceTest {
                     || !MessageDigest.isEqual(storedToken, wrappedDataKey.wrappedKey())) {
                 throw new IllegalStateException("TEST_KEY_REFERENCE_REJECTED");
             }
-            return storedKey.clone();
+            lastUnwrapOutput = storedKey.clone();
+            return lastUnwrapOutput;
         }
 
         private void requireContext(SamlDataKeyWrappingContext context) {

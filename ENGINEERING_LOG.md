@@ -2521,3 +2521,13 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - The tests establish only application-consumer behavior. They do not claim an actual key service, wrapping algorithm, custody control, lifecycle operation, provider authorization or institutional adapter has passed. An approved implementation must supply its own exact-config conformance evidence and independent review.
 - No production backend, vendor SDK, cloud/IAM/ARN/endpoint/secret configuration, key provisioning or lifecycle API is added. No new purpose value is added; P94.1 remains tenant/provider/version plus `IDENTITY_HANDOFF`. P94.2 institutional decision and G0–G6 production gates remain BLOCKED. SAML/protocol API/handoff crypto remain disabled by default; OIDC and Helixis-owned authorization remain unchanged.
 - CI outcomes are to be recorded only against this milestone's exact immutable PR head. Synthetic test keys/data are isolated to the test process and are not reusable deployment material.
+
+
+## P94.4 — SAML plaintext data-key buffer ownership and lifetime — 2027-01-01
+
+- Defined explicit byte-array ownership in `SamlDataKeyWrappingProvider`: wrap receives a borrowed read-only plaintext DEK buffer that must not be retained or mutated; unwrap transfers ownership of a fresh mutable 32-byte DEK buffer to the caller.
+- The cipher now creates the AES-256 DEK directly in its method-owned byte array with `SecureRandom`, avoiding an intermediate JCE `SecretKey` object/encoding copy. The method-owned DEK is cleared in `finally`.
+- The cipher clears the borrowed wrap buffer after provider success or exception and clears the unwrapped DEK after decryption success or AES-GCM failure.
+- Added tests proving wrap-input clearing on both successful and exceptional provider calls and unwrap-output clearing after successful decrypt and authentication failure.
+- Explicitly limited the claim: application array clearing reduces avoidable copies but does not prove complete JVM/JCE, garbage collector, crash-dump, diagnostic or hardware zeroization. Future adapter reviews must assess the exact implementation/runtime and internal key-material handling.
+- No provider/backend, key material, vendor, SDK, cloud/IAM/ARN/endpoint/secret, migration, new key purpose or deployment topology is added. P94.2 institutional decisions remain unresolved; SAML/protocol API/handoff crypto remain disabled by default; OIDC and Helixis-owned authorization remain unchanged. Exact-head CI is required before this work is considered validated.
