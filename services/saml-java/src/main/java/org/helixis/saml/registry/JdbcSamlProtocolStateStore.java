@@ -205,20 +205,20 @@ public final class JdbcSamlProtocolStateStore implements SamlProtocolStateStore 
 
         return Optional.ofNullable(transactions.execute(status -> {
             setTenant(tenantId);
-            List<SamlEncryptedIdentityHandoff> consumed = jdbc.query("""
-                    DELETE FROM public.helixis_saml_identity_handoffs
+            List<SamlEncryptedIdentityHandoff> matches = jdbc.query("""
+                    SELECT handoff_code_digest,tenant_id,provider_id,provider_version,authn_request_id,
+                           sp_entity_id,acs_url,browser_correlation_digest,encryption_key_id,
+                           wrapped_data_key,encryption_nonce,encryption_auth_tag,encrypted_identity,
+                           created_at,expires_at
+                    FROM public.helixis_saml_identity_handoffs h
                     WHERE handoff_code_digest=? AND tenant_id=? AND provider_id=?
-                      AND provider_version=? AND browser_correlation_digest=?
-                      AND expires_at > clock_timestamp()
+                      AND provider_version=? AND expires_at > clock_timestamp()
                       AND EXISTS (
                         SELECT 1 FROM public.helixis_saml_provider_registrations p
                         WHERE p.tenant_id=? AND p.provider_id=? AND p.version=?
                           AND p.status='ENABLED'
                       )
-                    RETURNING handoff_code_digest,tenant_id,provider_id,provider_version,authn_request_id,
-                              sp_entity_id,acs_url,browser_correlation_digest,encryption_key_id,
-                              wrapped_data_key,encryption_nonce,
-                              encryption_auth_tag,encrypted_identity,created_at,expires_at
+                    FOR UPDATE
                     """, (rs, rowNum) -> new SamlEncryptedIdentityHandoff(
                             rs.getString("handoff_code_digest"),
                             rs.getString("tenant_id"),
@@ -235,10 +235,33 @@ public final class JdbcSamlProtocolStateStore implements SamlProtocolStateStore 
                             rs.getBytes("encrypted_identity"),
                             rs.getTimestamp("created_at").toInstant(),
                             rs.getTimestamp("expires_at").toInstant()),
-                    handoffCodeDigest, tenantId, providerId,
-                    providerVersion, browserCorrelationDigest,
+                    handoffCodeDigest, tenantId, providerId, providerVersion,
                     tenantId, providerId, providerVersion);
-            return consumed.isEmpty() ? null : consumed.getFirst();
+            if (matches.isEmpty()) {
+                return null;
+            }
+
+            SamlEncryptedIdentityHandoff stored = matches.getFirst();
+            byte[] expected = browserCorrelationDigest.getBytes(java.nio.charset.StandardCharsets.US_ASCII);
+            byte[] actual = stored.browserCorrelationDigest()
+                    .getBytes(java.nio.charset.StandardCharsets.US_ASCII);
+            if (!java.security.MessageDigest.isEqual(actual, expected)) {
+                return null;
+            }
+
+            int deleted = jdbc.update("""
+                    DELETE FROM public.helixis_saml_identity_handoffs
+                    WHERE handoff_code_digest=? AND tenant_id=? AND provider_id=?
+                      AND provider_version=? AND expires_at > clock_timestamp()
+                      AND EXISTS (
+                        SELECT 1 FROM public.helixis_saml_provider_registrations p
+                        WHERE p.tenant_id=? AND p.provider_id=? AND p.version=?
+                          AND p.status='ENABLED'
+                      )
+                    """,
+                    handoffCodeDigest, tenantId, providerId, providerVersion,
+                    tenantId, providerId, providerVersion);
+            return deleted == 1 ? stored : null;
         }));
     }
 
