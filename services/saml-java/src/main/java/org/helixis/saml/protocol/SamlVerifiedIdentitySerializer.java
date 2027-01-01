@@ -4,6 +4,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.Objects;
 
 import org.springframework.stereotype.Component;
+import org.helixis.saml.registry.SamlAuthenticationTransaction;
 
 /** Serializes only the fixed VerifiedIdentity contract; no SAML attributes are copied through. */
 @Component
@@ -11,9 +12,17 @@ public final class SamlVerifiedIdentitySerializer {
 
     private static final int MAX_PAYLOAD_BYTES = 16384;
 
-    public byte[] serialize(SamlVerifiedIdentity identity) {
+    public byte[] serialize(SamlAuthenticationTransaction transaction, SamlVerifiedIdentity identity) {
+        Objects.requireNonNull(transaction, "transaction");
         Objects.requireNonNull(identity, "identity");
         String json = "{"
+                + "\"schemaVersion\":1,"
+                + "\"tenantId\":" + quote(transaction.tenantId()) + ","
+                + "\"providerId\":" + quote(transaction.providerId()) + ","
+                + "\"providerVersion\":" + transaction.providerVersion() + ","
+                + "\"spEntityId\":" + quote(transaction.spEntityId()) + ","
+                + "\"acsUrl\":" + quote(transaction.acsUrl().toString()) + ","
+                + "\"identity\":{"
                 + "\"issuer\":" + quote(identity.issuer()) + ","
                 + "\"subject\":" + quote(identity.subject()) + ","
                 + "\"displayName\":" + quote(identity.displayName()) + ","
@@ -21,7 +30,7 @@ public final class SamlVerifiedIdentitySerializer {
                 + "\"expiresAt\":" + quote(identity.expiresAt())
                 + (identity.assuranceLevel() == null ? "" :
                     ",\"assuranceLevel\":" + quote(identity.assuranceLevel()))
-                + "}";
+                + "}}";
         byte[] bytes = json.getBytes(StandardCharsets.UTF_8);
         if (bytes.length == 0 || bytes.length > MAX_PAYLOAD_BYTES) {
             throw new IllegalArgumentException("VerifiedIdentity handoff payload exceeds the allowed size");
