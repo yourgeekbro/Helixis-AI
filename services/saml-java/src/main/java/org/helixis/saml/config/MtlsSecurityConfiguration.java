@@ -3,6 +3,7 @@ package org.helixis.saml.config;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.annotation.Order;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
@@ -13,6 +14,12 @@ import org.springframework.security.web.authentication.AnonymousAuthenticationFi
 @Configuration(proxyBeanMethods = false)
 @ConditionalOnProperty(prefix = "helixis.saml.mtls", name = "enabled", havingValue = "true")
 public class MtlsSecurityConfiguration {
+
+    @Bean
+    WorkloadIdentityCertificateFilter workloadIdentityCertificateFilter(
+            @Value("${helixis.saml.mtls.expected-workload-uri:}") String expectedWorkloadUri) {
+        return new WorkloadIdentityCertificateFilter(expectedWorkloadUri);
+    }
 
     @Bean
     @Order(1)
