@@ -10,6 +10,12 @@ import { medicationIdentityKey, reconcileMedicationEvidence } from "../../domain
 
 export type SyntheticCatalogueCaseCode = `${typeof syntheticCatalogueVersion}:CAT-${string}`;
 
+export function isSyntheticCatalogueCaseCode(value:unknown):value is SyntheticCatalogueCaseCode {
+  return typeof value==="string" && /^MEDICATION_CATALOGUE_V2:CAT-(0[1-9]|[12][0-9]|30)$/.test(value) &&
+    value.length===syntheticCatalogueVersion.length+7;
+}
+export const catalogueProofId = (claimId:string)=>claimId+"-proof-v2";
+
 export interface SyntheticCataloguePublication {
   catalogueVersion: typeof syntheticCatalogueVersion;
   caseCode: SyntheticCatalogueCaseCode;
@@ -44,7 +50,7 @@ function canonical(value: unknown): string {
  * The code must come from trusted subject configuration, never from a proposed
  * snapshot. No database, I/O, automatic provisioning or real-data path. */
 export function expectedSyntheticCataloguePublication(caseCode: string): SyntheticCataloguePublication {
-  if (!/^MEDICATION_CATALOGUE_V2:CAT-(0[1-9]|[12][0-9]|30)$/.test(caseCode)) {
+  if (!isSyntheticCatalogueCaseCode(caseCode)) {
     throw Error("Unknown synthetic catalogue case code.");
   }
   const caseId = caseCode.slice(syntheticCatalogueVersion.length + 1);

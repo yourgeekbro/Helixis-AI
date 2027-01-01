@@ -17,7 +17,7 @@ export default async function ClinicalWorkspacePage(props:ClinicalPageProps) {
       <Link href={shell.dashboard}>Return to dashboard</Link>
     </section> : !subjectRef ?
       <CaseDirectory key={facilityHref} base={facilityHref} truncated={result.truncated}
-        cases={result.cases.map(({subjectRef,progress})=>({subjectRef,progress}))}/> :
+        cases={result.cases.map(({subjectRef,caseCode,progress,canReadEvidence})=>({subjectRef,caseCode:canReadEvidence?caseCode:undefined,progress}))}/> :
       <>
         <div className={styles.actions}>
           <Link href={facilityHref} prefetch={false}>← Assigned cases</Link>
@@ -60,13 +60,13 @@ export default async function ClinicalWorkspacePage(props:ClinicalPageProps) {
           </section>
           <div className={styles.split}>
           <section id="proof" className={styles.panel}>
-            {result.proof && <>
-              <h2>Stored claim proof: {result.proof.status}</h2>
-              <p>{result.proof.statement}</p>
-              <ul>{result.proof.reasons.map(reason=><li key={reason}>{reason}</li>)}</ul>
-              <code>{result.proofId}</code>
-              <p>Evaluated {result.proof.evaluatedAt}</p>
-            </>}
+            {result.proofs.map(({proofId,proof})=><article key={proofId}>
+              <h2>Stored claim proof: {proof.status}</h2>
+              <p>{proof.statement}</p>
+              <ul>{proof.reasons.map(reason=><li key={reason}>{reason}</li>)}</ul>
+              <code>{proofId}</code>
+              <p>Evaluated {proof.evaluatedAt}</p>
+            </article>)}
             {result.importProvenance ? <article className="synthetic-evidence-group">
             <h3>Local synthetic import provenance</h3>
             <p>Committed offline import through the source receipt and event ledger. Not an external EHR connection.</p>
@@ -78,7 +78,9 @@ export default async function ClinicalWorkspacePage(props:ClinicalPageProps) {
           </section>
           <section id="review" className={styles.panel}>
             <h2>Evidence review</h2>
-            {result.alreadyReviewed ? <p role="status">Your immutable synthetic assessment is recorded.</p> :
+            {result.cases[0].caseCode!=="MEDICATION_RECONCILIATION_V1" ?
+              <p>Catalogue evidence is read-only. Multi-claim assessment submission is not enabled.</p> :
+              result.alreadyReviewed ? <p role="status">Your immutable synthetic assessment is recorded.</p> :
             result.reviewAllowed ? <SyntheticReviewForm key={subjectRef} tenantId={tenantId} facilityId={facilityId} subjectRef={result.cases[0].subjectRef} requestId={randomUUID()}/> :
               <p>Recording a synthetic assessment requires the evidence-review permission and recent MFA.</p>}
           

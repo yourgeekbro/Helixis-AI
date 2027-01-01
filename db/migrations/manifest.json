@@ -358,6 +358,16 @@
         "0029_enforce_source_receipt_authorization_binding.sql",
         "0038_synthetic_evidence_publications.sql"
       ]
+    },
+    {
+      "id": "0041_synthetic_catalogue_provisioning.sql",
+      "filename": "0041_synthetic_catalogue_provisioning.sql",
+      "sequence": 43,
+      "dependsOn": [
+        "0037_synthetic_clinical_subject_access.sql",
+        "0038_synthetic_evidence_publications.sql",
+        "0003_claim_proofs.sql"
+      ]
     }
   ]
 }

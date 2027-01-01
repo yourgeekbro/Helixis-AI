@@ -150,3 +150,25 @@ test("directory projects progress only for permitted readers and reviewers",asyn
     assert.equal(h.calls[0].listEvidence,permissions.includes("clinical.evidence.read"));
   }
 });
+
+test("V2 selected cases expose every stored proof but never V1 review or raw list data",async()=>{
+  const {expectedSyntheticCataloguePublication}=require("../.test-dist/lib/server/clinical/synthetic-catalogue-publication.js");
+  const caseCode="MEDICATION_CATALOGUE_V2:CAT-28",cataloguePublication=expectedSyntheticCataloguePublication(caseCode);
+  const selected={...row,caseCode,publication:undefined,cataloguePublication,canPrepare:true,reviewAllowed:true,alreadyReviewed:true};
+  const permissions=["clinical.patient_context.read","clinical.evidence.read","clinical.encounter.prepare","clinical.evidence.review","clinical.audit.read"];
+  const run=(rows,args=input,perms=permissions)=>resolveSyntheticClinicalWorkspace(session,cookie,args,harness({rows,permissions:perms}).dependencies,()=>now);
+  const r=await run([selected]);
+  assert.equal(r.ok,true);assert.equal(r.evidenceState,"PUBLISHED");assert.equal(r.reconciliation.groups.length,2);
+  assert.deepEqual(r.proofs.map(item=>item.proof.status),["CONFLICTED","PROVEN"]);
+  assert.equal(r.proof,null);assert.equal(r.reviewAllowed,false);assert.equal(r.alreadyReviewed,false);assert.equal(r.reviewHistory,null);
+  const brief=await run([selected],{...input,purpose:"ENCOUNTER"});
+  assert.equal(brief.ok,true);assert.equal(brief.encounter.conflicts.length,1);assert.equal(brief.encounter.expectedStatus,null);
+  const list=await run([{...selected,progress:"To review"}],{tenantId:input.tenantId,facilityId:input.facilityId});
+  assert.equal(list.ok,true);assert.equal(list.cases[0].cataloguePublication,undefined);assert.equal(list.cases[0].progress,"Published");assert.deepEqual(list.proofs,[]);
+  const context=await run([selected],input,["clinical.patient_context.read"]);
+  assert.equal(context.ok,true);assert.equal(context.evidenceState,"DENIED");assert.deepEqual(context.proofs,[]);
+  assert.deepEqual(await run([{...selected,caseCode:"MEDICATION_CATALOGUE_V2:CAT-29"}]),{ok:false,reason:"UNAVAILABLE"});
+  assert.deepEqual(await run([{...selected,publication:expectedSyntheticPublication()}]),{ok:false,reason:"UNAVAILABLE"});
+  const missing=await run([{...selected,cataloguePublication:undefined}]);
+  assert.equal(missing.evidenceState,"UNPUBLISHED");assert.deepEqual(missing.proofs,[]);
+});
