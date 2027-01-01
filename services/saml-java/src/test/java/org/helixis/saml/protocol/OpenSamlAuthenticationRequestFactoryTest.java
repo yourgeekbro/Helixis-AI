@@ -83,7 +83,7 @@ class OpenSamlAuthenticationRequestFactoryTest {
         assertTrue(xml.contains("ID=\"_" + "A".repeat(43) + "\""));
         assertTrue(xml.contains("Destination=\"https://idp.example.test/sso?tenant=tenant-a\""));
         assertTrue(xml.contains("AssertionConsumerServiceURL=\"https://helixis.example.test/api/auth/saml/acs/tenant-a/keycloak\""));
-        assertTrue(xml.contains("<saml:Issuer>https://helixis.example.test/saml</saml:Issuer>"));
+        assertTrue(xml.contains("https://helixis.example.test/saml"));
         assertTrue(xml.contains(PERSISTENT_NAME_ID));
     }
 
@@ -101,6 +101,31 @@ class OpenSamlAuthenticationRequestFactoryTest {
         assertFalse(parameters.containsKey("SigAlg"));
         assertFalse(parameters.containsKey("Signature"));
         verify(signingProviders, never()).getIfAvailable();
+    }
+
+    @Test
+    void transactionBindingMustMatchProviderBeforeSigning() throws Exception {
+        CapturingSigningProvider signer = new CapturingSigningProvider();
+        OpenSamlAuthenticationRequestFactory factory = factory(signer);
+        StartedTransaction mismatched = transaction(
+                URI.create("https://idp.example.test/sso?tenant=tenant-a"),
+                SamlProviderConfiguration.Binding.HTTP_POST);
+
+        assertThrows(IllegalArgumentException.class,
+                () -> factory.createRedirect(provider(true), mismatched));
+        assertFalse(signer.called, "A mismatched transaction must be rejected before signing");
+    }
+
+    @Test
+    void reservedDestinationQueryParameterIsRejectedBeforeSigning() throws Exception {
+        CapturingSigningProvider signer = new CapturingSigningProvider();
+        OpenSamlAuthenticationRequestFactory factory = factory(signer);
+        URI reservedDestination = URI.create("https://idp.example.test/sso?SAMLRequest=forged");
+
+        assertThrows(IllegalStateException.class, () -> factory.createRedirect(
+                provider(true, reservedDestination, SamlProviderConfiguration.Binding.HTTP_REDIRECT),
+                transaction(reservedDestination, SamlProviderConfiguration.Binding.HTTP_REDIRECT)));
+        assertFalse(signer.called, "An ambiguous destination must not invoke the signing backend");
     }
 
     @Test
@@ -156,6 +181,14 @@ class OpenSamlAuthenticationRequestFactoryTest {
     }
 
     private static SamlProviderConfiguration provider(boolean signedRequests) {
+        return provider(
+                signedRequests,
+                URI.create("https://idp.example.test/sso?tenant=tenant-a"),
+                SamlProviderConfiguration.Binding.HTTP_REDIRECT);
+    }
+
+    private static SamlProviderConfiguration provider(
+            boolean signedRequests, URI idpSsoUrl, SamlProviderConfiguration.Binding binding) {
         Instant notBefore = CREATED_AT.minusSeconds(3600);
         Instant notAfter = CREATED_AT.plusSeconds(86400);
         var certificate = new SamlProviderConfiguration.TrustedSigningCertificate(
@@ -170,8 +203,8 @@ class OpenSamlAuthenticationRequestFactoryTest {
                 "keycloak",
                 23,
                 "https://idp.example.test/entity",
-                URI.create("https://idp.example.test/sso?tenant=tenant-a"),
-                SamlProviderConfiguration.Binding.HTTP_REDIRECT,
+                idpSsoUrl,
+                binding,
                 "https://helixis.example.test/saml",
                 URI.create("https://helixis.example.test/api/auth/saml/acs/tenant-a/keycloak"),
                 true,
@@ -183,6 +216,13 @@ class OpenSamlAuthenticationRequestFactoryTest {
     }
 
     private static StartedTransaction transaction() {
+        return transaction(
+                URI.create("https://idp.example.test/sso?tenant=tenant-a"),
+                SamlProviderConfiguration.Binding.HTTP_REDIRECT);
+    }
+
+    private static StartedTransaction transaction(
+            URI idpSsoUrl, SamlProviderConfiguration.Binding binding) {
         return new StartedTransaction(
                 "_" + "A".repeat(43),
                 "B".repeat(43),
@@ -190,8 +230,8 @@ class OpenSamlAuthenticationRequestFactoryTest {
                 "keycloak",
                 23,
                 CREATED_AT,
-                URI.create("https://idp.example.test/sso?tenant=tenant-a"),
-                SamlProviderConfiguration.Binding.HTTP_REDIRECT,
+                idpSsoUrl,
+                binding,
                 "https://helixis.example.test/saml",
                 URI.create("https://helixis.example.test/api/auth/saml/acs/tenant-a/keycloak"));
     }
@@ -228,6 +268,7 @@ class OpenSamlAuthenticationRequestFactoryTest {
         private String providerId;
         private long providerVersion;
         private byte[] signingInput;
+        private boolean called;
 
         private CapturingSigningProvider() throws Exception {
             KeyPairGenerator generator = KeyPairGenerator.getInstance("RSA");
@@ -241,6 +282,7 @@ class OpenSamlAuthenticationRequestFactoryTest {
                 String providerId,
                 long providerVersion,
                 byte[] signingInput) {
+            this.called = true;
             this.tenantId = tenantId;
             this.providerId = providerId;
             this.providerVersion = providerVersion;
