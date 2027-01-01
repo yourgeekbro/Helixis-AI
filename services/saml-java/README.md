@@ -14,7 +14,7 @@ The OpenSAML BOM is explicitly pinned to 5.3.0. This is a deliberate compatibili
 
 ## Current implementation slice
 
-The module foundation and first provider-registry slices are in progress. SAML request creation, response validation, durable transaction/replay storage, the private identity handoff, and mTLS workload authentication are not implemented yet. SAML is disabled by default. No endpoint in this module may issue a Helixis identity or session until those components are implemented.
+The module foundation, provider registry, durable protocol-state stores and first SP-initiated AuthnRequest generation slice are in progress. SAML Response parsing/signature validation, concrete KMS integration, mTLS workload authentication and Next.js session handoff integration are not implemented yet. SAML is disabled by default. No endpoint in this module may issue a Helixis identity or session.
 
 ## Required topology
 
@@ -102,3 +102,12 @@ This is durable storage infrastructure only. The SAML protocol endpoints, AuthnR
 `SamlIdentityHandoffService` creates 256-bit opaque one-time codes, stores only their digest, binds the encrypted identity envelope to the tenant/provider/version and browser-correlation digest, and consumes the matching record once. The configured handoff TTL is bounded to two minutes and defaults to 60 seconds.
 
 The AES-256-GCM envelope cipher uses a fresh per-handoff data key, a 96-bit nonce, a 128-bit authentication tag and length-prefixed associated data binding. The data key is wrapped through the `SamlKmsKeyWrapper` port. A concrete institution KMS/HSM adapter is not yet configured, so the envelope cipher and handoff service remain inactive until one is supplied. KMS keys and private material must not be stored in PostgreSQL or source control.
+
+
+## SP-initiated AuthnRequest generation
+
+`OpenSamlBootstrapConfiguration` initializes OpenSAML once during application startup and fails startup if initialization fails. `OpenSamlAuthenticationRequestFactory` builds the AuthnRequest through OpenSAML's registered builders and emits the P88 HTTP-Redirect binding: raw DEFLATE, Base64, RelayState and (when the provider requires it) an RSA-SHA256 Redirect query signature. The request specifies HTTP-POST as the expected Response binding and uses the exact registered IdP SSO URL, SP entity ID and ACS URL.
+
+The signing key is resolved by exact tenant/provider/configuration version through `SamlRequestSigningKeyProvider`. No concrete private-key provider is committed. If the provider requires a signed AuthnRequest and no key provider is configured, generation fails closed. The factory is a service component only; no public or private HTTP endpoint is exposed yet.
+
+The registry accepts only persistent and unspecified NameID formats. Persistent is preferred when both are configured. Transient NameIDs are not accepted as a stable Helixis identity.
