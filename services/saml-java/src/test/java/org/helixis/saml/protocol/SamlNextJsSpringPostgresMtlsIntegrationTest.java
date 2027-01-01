@@ -39,7 +39,6 @@ import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.boot.web.context.WebServerApplicationContext;
 import org.helixis.saml.protocol.SamlVerifiedIdentitySerializer;
 import org.helixis.saml.config.SamlServiceProperties;
 
@@ -79,7 +78,11 @@ class SamlNextJsSpringPostgresMtlsIntegrationTest {
         try {
             TlsFixtures tls = TlsFixtures.create(directory);
             context = startService(database, tls);
-            int port = ((WebServerApplicationContext) context).getWebServer().getPort();
+            String localPort = context.getEnvironment().getProperty("local.server.port");
+            if (localPort == null || localPort.isBlank()) {
+                throw new IllegalStateException("Embedded SAML HTTPS server did not publish its random port");
+            }
+            int port = Integer.parseInt(localPort);
             String serviceUrl = "https://127.0.0.1:" + port + "/";
 
             JsonNode wrongWorkload = invokeNode(
