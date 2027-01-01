@@ -72,38 +72,46 @@ public final class SamlResponseProcessingService {
                 authenticatedTenantId, registeredProviderId)
                 .orElseThrow(() -> new IllegalArgumentException("SAML provider is not enabled"));
 
-        SamlPostBindingDecoder.DecodedPost post = postDecoder.decode(rawFormBody);
-        SamlAuthenticationTransaction transaction = transactions.findOutstanding(
-                authenticatedTenantId,
-                registeredProviderId,
-                provider.version(),
-                post.relayState(),
-                browserCorrelationValue)
-                .orElseThrow(() -> new IllegalArgumentException("SAML transaction is missing, expired or mismatched"));
+        try (SamlPostBindingDecoder.DecodedPost post = postDecoder.decode(rawFormBody)) {
+            SamlAuthenticationTransaction transaction = transactions.findOutstanding(
+                    authenticatedTenantId,
+                    registeredProviderId,
+                    provider.version(),
+                    post.relayState(),
+                    browserCorrelationValue)
+                    .orElseThrow(() -> new IllegalArgumentException("SAML transaction is missing, expired or mismatched"));
 
-        var parsedResponse = xmlParser.parseResponse(post.xml());
-        VerifiedSamlResponse verifiedResponse = signatures.verify(parsedResponse, provider);
-        SamlVerifiedIdentity identity = semantics.validate(
-                verifiedResponse, provider, transaction, clock.instant());
+            byte[] xmlBytes = post.xml();
+            org.opensaml.saml.saml2.core.Response parsedResponse;
+            try {
+                parsedResponse = xmlParser.parseResponse(xmlBytes);
+            } finally {
+                java.util.Arrays.fill(xmlBytes, (byte) 0);
+            }
 
-        SamlAuthenticationTransaction consumed = transactions.consumeValidatedResponse(
-                authenticatedTenantId,
-                registeredProviderId,
-                provider.version(),
-                post.relayState(),
-                browserCorrelationValue,
-                verifiedResponse.responseEnvelope().getID(),
-                verifiedResponse.verifiedAssertion().getID())
-                .orElseThrow(() -> new IllegalArgumentException("SAML transaction was already consumed or provider changed"));
+            VerifiedSamlResponse verifiedResponse = signatures.verify(parsedResponse, provider);
+            SamlVerifiedIdentity identity = semantics.validate(
+                    verifiedResponse, provider, transaction, clock.instant());
 
-        if (!consumed.requestId().equals(transaction.requestId())
-                || !consumed.stateDigest().equals(transaction.stateDigest())) {
-            throw new IllegalStateException("Consumed SAML transaction differs from the validated transaction");
+            SamlAuthenticationTransaction consumed = transactions.consumeValidatedResponse(
+                    authenticatedTenantId,
+                    registeredProviderId,
+                    provider.version(),
+                    post.relayState(),
+                    browserCorrelationValue,
+                    verifiedResponse.responseEnvelope().getID(),
+                    verifiedResponse.verifiedAssertion().getID())
+                    .orElseThrow(() -> new IllegalArgumentException("SAML transaction was already consumed or provider changed"));
+
+            if (!consumed.requestId().equals(transaction.requestId())
+                    || !consumed.stateDigest().equals(transaction.stateDigest())) {
+                throw new IllegalStateException("Consumed SAML transaction differs from the validated transaction");
+            }
+
+            String handoffCode = handoffService.issue(
+                    consumed, browserCorrelationValue, identity);
+            return new ProcessingResult(handoffCode);
         }
-
-        String handoffCode = handoffService.issue(
-                consumed, browserCorrelationValue, identity);
-        return new ProcessingResult(handoffCode);
     }
 
     public record ProcessingResult(String oneTimeHandoffCode) {
