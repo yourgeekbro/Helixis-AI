@@ -56,7 +56,7 @@ export function PatientDirectory({
     <section className="panel patient-panel" aria-labelledby="patient-panel-title">
       <div className="panel-header">
         <div><h2 id="patient-panel-title">{title}</h2><p>{description}</p></div>
-        {showViewAll && <Link href="/patients" className="text-btn">View all <ArrowRight size={15} aria-hidden="true" /></Link>}
+        {showViewAll && <Link href="/demo/workspace/patients" className="text-btn">View all <ArrowRight size={15} aria-hidden="true" /></Link>}
       </div>
       <div className="table-tools">
         <label className="search-box">
@@ -130,7 +130,7 @@ export function PatientDirectory({
 
       <div className="panel-footer">
         <span>Showing {visible.length} of {patients.length} patients</span>
-        {showViewAll && <Link href="/patients">Open patient directory <ArrowRight size={14} aria-hidden="true" /></Link>}
+        {showViewAll && <Link href="/demo/workspace/patients">Open patient directory <ArrowRight size={14} aria-hidden="true" /></Link>}
       </div>
     </section>
   );
