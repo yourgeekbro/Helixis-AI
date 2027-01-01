@@ -14,7 +14,7 @@ The OpenSAML BOM is explicitly pinned to 5.3.0. This is a deliberate compatibili
 
 ## Current implementation slice
 
-The module foundation, provider registry, durable protocol-state stores and first SP-initiated AuthnRequest generation slice are in progress. SAML Response parsing/signature validation, concrete KMS integration, mTLS workload authentication and Next.js session handoff integration are not implemented yet. SAML is disabled by default. No endpoint in this module may issue a Helixis identity or session.
+The module foundation, provider registry, durable protocol-state stores, AuthnRequest generation and strict Response validation pipeline are in progress. Concrete KMS integration, mTLS workload authentication and Next.js session handoff integration are not implemented yet. SAML is disabled by default. No endpoint in this module may issue a Helixis identity or session.
 
 ## Required topology
 
@@ -111,3 +111,16 @@ The AES-256-GCM envelope cipher uses a fresh per-handoff data key, a 96-bit nonc
 The signing key is resolved by exact tenant/provider/configuration version through `SamlRequestSigningKeyProvider`. No concrete private-key provider is committed. If the provider requires a signed AuthnRequest and no key provider is configured, generation fails closed. The factory is a service component only; no public or private HTTP endpoint is exposed yet.
 
 The registry accepts only persistent and unspecified NameID formats. Persistent is preferred when both are configured. Transient NameIDs are not accepted as a stable Helixis identity.
+
+
+## HTTP-POST decoding and strict Response validation
+
+`SamlPostBindingDecoder` bounds the original form body before decoding, requires exactly one `SAMLResponse` and one 43-character RelayState, and rejects duplicate, unexpected or malformed fields. Decoded XML is bounded independently.
+
+`HardenedSamlXmlParser` uses a fail-closed namespace-aware JAXP parser with DOCTYPE, external entities, external DTD/schema access and XInclude disabled. It enforces byte, depth, node, attribute and ID bounds, rejects duplicate/non-NCName IDs, requires one direct plaintext Assertion and rejects encrypted or nested Assertions.
+
+`SamlResponseSignatureVerifier` accepts only Response-level and/or Assertion-level signatures permitted by the provider policy. Every signature present must validate against the institution-pinned, currently valid IdP certificate set. The fixed profile requires RSA-SHA256, SHA-256 digest, exclusive canonicalization, exactly one same-document reference to the exact signed element ID, and the enveloped-signature plus exclusive-canonicalization transforms. Embedded KeyInfo is never used to establish trust; external key references and unapproved XMLDSig structure are rejected.
+
+Provider policy permits either signed Assertion or signed Response (or both). If both signatures are present, both must validate. The semantic validator then checks Response/Assertion issuer consistency, Success status, destination, request correlation, one bearer SubjectConfirmation, exact recipient/audience, bounded Conditions, authentication age and one stable non-transient NameID. It creates a deterministic subject fingerprint from the canonical NameID tuple (format, qualifiers and value) while retaining the exact IdP entity ID as issuer. No email-based account linking or tenant authorization is performed.
+
+`SamlResponseProcessingService` orchestrates decode, transaction lookup, parsing, signature and semantic validation, atomic transaction/replay consumption, and encrypted handoff issuance. It fails before consuming a transaction when the KMS handoff service is unavailable. It returns only an opaque one-time handoff code; it does not create an application session.
