@@ -91,7 +91,7 @@ final class SyntheticSamlFixtures {
                 "-dname", "CN=Helixis Synthetic Test IdP,O=Helixis Test Fixtures",
                 "-storetype", "PKCS12", "-keystore", KEYSTORE_PATH.toString(),
                 "-storepass", KEYSTORE_PASSWORD, "-keypass", KEYSTORE_PASSWORD,
-                "-ext", "KU=digitalSignature", "-ext", "BC=ca:true");
+                "-ext", "KU=digitalSignature", "-ext", "BC=ca:false");
         runKeytool(keytool,
                 "-exportcert", "-rfc",
                 "-alias", KEY_ALIAS,
