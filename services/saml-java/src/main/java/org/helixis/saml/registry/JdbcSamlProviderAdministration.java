@@ -38,7 +38,8 @@ public final class JdbcSamlProviderAdministration implements SamlProviderAdminis
     }
 
     @Override
-    public ProviderAdminResult register(SamlProviderAdminActor actor, RegistrationDraft draft) {
+    public ProviderAdminResult register(SamlProviderAdminActor actor, String providerId, RegistrationDraft draft) {
+        requireProviderId(providerId);
         Objects.requireNonNull(draft, "draft");
         return inTenant(actor, () -> {
             jdbc.update(connection -> {
@@ -47,10 +48,10 @@ public final class JdbcSamlProviderAdministration implements SamlProviderAdminis
                           tenant_id,provider_id,display_name,status,version,
                           idp_entity_id,idp_sso_url,idp_sso_binding,sp_entity_id,acs_url,
                           authn_requests_signed,allowed_name_id_formats,max_authentication_age_seconds
-                        ) VALUES (?,?,?,'DISABLED',1,?,?,?,?,?,?,?,?,?)
+                        ) VALUES (?,?,?,'DISABLED',1,?,?,?,?,?,?,?,?)
                         """);
                 statement.setString(1, actor.tenantId());
-                statement.setString(2, requireProviderId(draft, actor));
+                statement.setString(2, providerId);
                 statement.setString(3, draft.displayName());
                 statement.setString(4, draft.idpEntityId());
                 statement.setString(5, draft.idpSsoUrl().toString());
@@ -63,7 +64,7 @@ public final class JdbcSamlProviderAdministration implements SamlProviderAdminis
                 statement.setInt(11, draft.maxAuthenticationAgeSeconds());
                 return statement;
             });
-            return loadResult(actor.tenantId(), requireProviderId(draft, actor));
+            return loadResult(actor.tenantId(), providerId);
         });
     }
 
@@ -272,10 +273,6 @@ public final class JdbcSamlProviderAdministration implements SamlProviderAdminis
             case HTTP_REDIRECT -> "HTTP-Redirect";
             case HTTP_POST -> "HTTP-POST";
         };
-    }
-
-    private static String requireProviderId(RegistrationDraft draft, SamlProviderAdminActor actor) {
-        throw new IllegalArgumentException("Provider ID must be supplied separately from the registration draft");
     }
 
     private static void requireProviderId(String providerId) {
