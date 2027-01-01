@@ -212,3 +212,14 @@ The first full Spring Boot service-context test exposed two composition defects 
 The Spring Boot test now starts the real application context with the protocol API explicitly enabled for test and executes requests through the actual `FilterChainProxy`. The current CI job reports 45 Java tests passing, with zero failures, errors or skips. PostgreSQL and Node status are tracked independently against the same immutable head. This test correction is not an independent human security review or institutional approval.
 
 No cryptographic vendor or production workload identity is configured. SAML and the protocol API remain disabled in deployment defaults; existing OIDC behavior and Helixis-owned authorization remain unchanged.
+
+
+## P92.3 — strict Next.js verified identity envelope contract — 2027-01-01
+
+The Java-to-Next.js service boundary terminates in a web-session creation operation. Even though the handoff is returned only over mTLS after an atomic one-time consume, the ACS must validate the wire representation as a strict contract before calling the session repository. The previous inline parser used Node's permissive Base64 and UTF-8 conversions and had only partial field and scope checks.
+
+The ACS now delegates to `parseVerifiedSamlHandoff`. The parser rejects non-canonical Base64, invalid UTF-8, malformed JSON, unknown outer or inner fields, unexpected identity claims, invalid or non-positive provider versions, mismatched tenant/provider/version, mismatched SP entity ID or ACS URL, malformed AuthnRequest IDs, oversized values, control characters and malformed UTC instants. The only identity payload fields admitted by schema v1 are issuer, subject, displayName, authenticatedAt, expiresAt and optional assuranceLevel. Groups, roles, permissions, membership, facility and MFA claims are not part of this envelope schema and cannot be silently copied into `VerifiedIdentity`.
+
+The expected callback URL and scope are passed from the actual route; the parser cross-checks them with both the outer authenticated consume metadata and the inner AES-GCM-authenticated envelope. Only after those checks does the ACS call the existing Postgres session repository. The existing identity-expiry clamp remains in force and authorization remains independent.
+
+Tests cover parser negative cases and must be evaluated against the exact CI head. This is defense-in-depth at the application handoff boundary, not production enablement, institutional approval or independent security review. OIDC is unchanged; no cryptographic backend/vendor is selected.
