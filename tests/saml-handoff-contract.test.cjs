@@ -78,6 +78,14 @@ test("rejects non-canonical, malformed, empty and oversized Base64 envelopes", (
     {...valid, identityEnvelopeJson: "A".repeat(24 * 1024 + 4)}, expected, NOW));
 });
 
+test("rejects UTF-8 byte-order marks rather than normalizing them before JSON parsing", () => {
+  const json = "\\uFEFF" + JSON.stringify(envelope());
+  const valid = consumed();
+  assert.throws(() => parseVerifiedSamlHandoff({
+    ...valid, identityEnvelopeJson: Buffer.from(json, "utf8").toString("base64"),
+  }, expected, NOW));
+});
+
 test("rejects invalid UTF-8 and non-JSON envelope bytes", () => {
   const valid = consumed();
   assert.throws(() => parseVerifiedSamlHandoff({
@@ -134,6 +142,7 @@ test("enforces Java-side identity field bounds, nonblank values and control-char
     ["issuer", "x".repeat(2049)],
     ["issuer", "bad\nissuer"],
     ["subject", "x".repeat(513)],
+    ["subject", "not-a-canonical-saml-subject"],
     ["subject", "bad\u0000subject"],
     ["displayName", "x".repeat(161)],
     ["displayName", "bad\u007fname"],
