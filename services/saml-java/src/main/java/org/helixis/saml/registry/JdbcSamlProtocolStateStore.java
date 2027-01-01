@@ -105,13 +105,13 @@ public final class JdbcSamlProtocolStateStore implements SamlProtocolStateStore 
             jdbc.update("""
                     INSERT INTO public.helixis_saml_identity_handoffs (
                       handoff_code_digest,tenant_id,provider_id,provider_version,
-                      browser_correlation_digest,encryption_key_id,encryption_nonce,
+                      browser_correlation_digest,encryption_key_id,wrapped_data_key,encryption_nonce,
                       encryption_auth_tag,encrypted_identity,created_at,expires_at
-                    ) VALUES (?,?,?,?,?,?,?,?,?,?,?)
+                    ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)
                     """,
                     handoff.handoffCodeDigest(), handoff.tenantId(), handoff.providerId(),
                     handoff.providerVersion(), handoff.browserCorrelationDigest(),
-                    handoff.encryptionKeyId(), handoff.encryptionNonce(),
+                    handoff.encryptionKeyId(), handoff.wrappedDataKey(), handoff.encryptionNonce(),
                     handoff.authenticationTag(), handoff.encryptedIdentity(),
                     Timestamp.from(handoff.createdAt()), Timestamp.from(handoff.expiresAt()));
         });
@@ -140,7 +140,7 @@ public final class JdbcSamlProtocolStateStore implements SamlProtocolStateStore 
                       AND provider_version=? AND browser_correlation_digest=?
                       AND expires_at > clock_timestamp()
                     RETURNING handoff_code_digest,tenant_id,provider_id,provider_version,
-                              browser_correlation_digest,encryption_key_id,encryption_nonce,
+                              browser_correlation_digest,encryption_key_id,wrapped_data_key,encryption_nonce,
                               encryption_auth_tag,encrypted_identity,created_at,expires_at
                     """, (rs, rowNum) -> new SamlEncryptedIdentityHandoff(
                             rs.getString("handoff_code_digest"),
@@ -149,6 +149,7 @@ public final class JdbcSamlProtocolStateStore implements SamlProtocolStateStore 
                             rs.getLong("provider_version"),
                             rs.getString("browser_correlation_digest"),
                             rs.getString("encryption_key_id"),
+                            rs.getBytes("wrapped_data_key"),
                             rs.getBytes("encryption_nonce"),
                             rs.getBytes("encryption_auth_tag"),
                             rs.getBytes("encrypted_identity"),
