@@ -6,7 +6,7 @@
 - **Product statement:** An intelligence layer to help clinicians eliminate consultant blindness.
 - **Repository:** https://github.com/yourgeekbro/Helixis-AI
 - **Log started:** 2026-12-29
-- **Current phase:** P93 end-to-end SAML protocol, mTLS, PostgreSQL replay/handoff and existing-session assurance is implemented and merged; P94.1–P94.6 strengthen vendor-neutral key-wrap contracts and Java/Next.js plaintext-buffer handling. SAML remains disabled. Institutional key-custody decisions and independent human security review remain pre-launch gates.
+- **Current phase:** P93 end-to-end SAML protocol, mTLS, PostgreSQL replay/handoff and existing-session assurance is implemented and merged; P94.1–P94.7 strengthen vendor-neutral key-wrap contracts and Java/Next.js request/response plaintext-buffer handling. SAML remains disabled. Institutional key-custody decisions and independent human security review remain pre-launch gates.
 - **Current baseline:** Initial workspace PR #1 merged into `main`; governance milestones P31–P35 subsequently merged externally. See the milestone entries below for exact PRs and CI evidence.
 
 ---
@@ -2551,3 +2551,13 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - Added tests for decoded-buffer cleanup after accepted and rejected handoff envelopes, response chunk/body cleanup over the synthetic mTLS server, and ACS encoded-envelope reference release on valid and invalid handoffs.
 - JavaScript strings and parsed identity fields remain immutable; TextDecoder/JSON/V8, TLS/HTTP, diagnostics, garbage collection and session persistence may create additional copies. This is application-owned buffer lifetime hardening, not complete Node.js/V8/transport zeroization.
 - No API/schema/session/database/key-provider/backend/vendor/SDK/KMS/HSM/cloud/IAM/ARN/secret configuration, new key purpose, production key or SAML activation. Strict protocol bindings, identity-only claims, existing Helixis session creation and Helixis-owned authorization remain unchanged; OIDC behavior is unchanged. Exact-head CI is required before validation is recorded.
+
+
+## P94.7 — SAML request-side buffer ownership — 2027-01-01
+
+- The ACS route now treats Fetch ReadableStream chunks as borrowed input. Accepted chunks are copied into application-owned Buffers and only those copies are cleared after bounded body assembly; the source chunks are not mutated. An over-limit source chunk is rejected without being retained or cleared by the route.
+- The existing assembled raw form Buffer remains ACS-owned and is cleared after the mTLS validation call succeeds or fails.
+- The mTLS protocol client now distinguishes borrowed caller Buffers from JSON-serialization Buffers it owns. Caller-supplied Buffers are never cleared by the client. Client-owned JSON payloads are cleared after Node's request-write callback and on timeout/error/constructor/submit failures, oversize rejection and response arrival.
+- Added synthetic mTLS coverage asserting serialized JSON payload-buffer cleanup, caller-provided raw POST Buffer preservation, and unchanged request bytes. Added ACS route coverage proving a source ReadableStream chunk is not mutated while the owned copies are cleared.
+- Node TLS/socket/kernel internals may retain outbound copies; JS strings and object values are immutable and runtime-managed. This reduces application-owned byte-buffer lifetime only and does not claim complete Node/V8/transport/hardware zeroization.
+- No API/schema/session/database/key-provider/backend/vendor/SDK/KMS/HSM/cloud/IAM/ARN/secret configuration, new key purpose, production key or SAML activation. OIDC unchanged; strict SAML validation, mTLS, one-time handoff, existing Helixis session and Helixis-owned authorization semantics remain unchanged. Exact-head CI is required.
