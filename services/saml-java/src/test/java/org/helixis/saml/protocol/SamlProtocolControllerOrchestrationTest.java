@@ -248,7 +248,7 @@ class SamlProtocolControllerOrchestrationTest {
         } catch (Exception failure) {
             throw new AssertionError("Unable to read controller JSON response", failure);
         }
-        Matcher matcher = Pattern.compile("\\\"" + Pattern.quote(field) + "\\\"\\\\s*:\\\\s*(\\\\d+)")
+        Matcher matcher = Pattern.compile("\"" + Pattern.quote(field) + "\"\\s*:\\s*(\\d+)")
                 .matcher(json);
         assertTrue(matcher.find(), "JSON response is missing numeric field " + field + ": " + json);
         return Long.parseLong(matcher.group(1));
