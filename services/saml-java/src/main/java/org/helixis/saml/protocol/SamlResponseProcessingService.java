@@ -85,10 +85,10 @@ public final class SamlResponseProcessingService {
                 browserCorrelationValue)
                 .orElseThrow(() -> new IllegalArgumentException("SAML transaction is missing, expired or mismatched"));
 
-        var response = xmlParser.parseResponse(post.xml());
-        signatures.verify(response, provider);
+        var parsedResponse = xmlParser.parseResponse(post.xml());
+        VerifiedSamlResponse verifiedResponse = signatures.verify(parsedResponse, provider);
         SamlVerifiedIdentity identity = semantics.validate(
-                response, provider, transaction, clock.instant());
+                verifiedResponse, provider, transaction, clock.instant());
 
         SamlAuthenticationTransaction consumed = transactions.consumeValidatedResponse(
                 authenticatedTenantId,
@@ -96,8 +96,8 @@ public final class SamlResponseProcessingService {
                 provider.version(),
                 post.relayState(),
                 browserCorrelationValue,
-                response.getID(),
-                response.getAssertions().getFirst().getID())
+                verifiedResponse.responseEnvelope().getID(),
+                verifiedResponse.verifiedAssertion().getID())
                 .orElseThrow(() -> new IllegalArgumentException("SAML transaction was already consumed or provider changed"));
 
         if (!consumed.requestId().equals(transaction.requestId())
