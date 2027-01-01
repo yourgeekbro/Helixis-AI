@@ -75,7 +75,7 @@ const INSERT_REPLAY_SQL =
   "INSERT INTO public.helixis_saml_replay_identifiers (" +
   "tenant_id,provider_id,provider_version,identifier_type,identifier_digest,created_at,expires_at" +
   ") VALUES ($1,$2,$3,$4,$5,statement_timestamp(),statement_timestamp()+INTERVAL '48 hours') " +
-  "ON CONFLICT (identifier_type,identifier_digest) DO NOTHING";
+  "ON CONFLICT DO NOTHING";
 
 const CREATE_HANDOFF_SQL =
   "INSERT INTO public.helixis_saml_identity_handoffs (" +
@@ -235,6 +235,8 @@ test("SAML protocol state is tenant-isolated, least-privileged, atomic under rep
       "has_table_privilege($1,'public.helixis_saml_provider_registrations','UPDATE') AS provider_write, " +
       "has_table_privilege($1,'public.helixis_saml_replay_identifiers','INSERT') AS replay_insert, " +
       "has_table_privilege($1,'public.helixis_saml_replay_identifiers','SELECT') AS replay_read, " +
+      "has_column_privilege($1,'public.helixis_saml_replay_identifiers','identifier_type','SELECT') AS replay_type_read, " +
+      "has_column_privilege($1,'public.helixis_saml_replay_identifiers','identifier_digest','SELECT') AS replay_digest_read, " +
       "has_table_privilege($1,'public.helixis_saml_replay_identifiers','DELETE') AS replay_delete",
       [roleName],
     );
@@ -248,6 +250,8 @@ test("SAML protocol state is tenant-isolated, least-privileged, atomic under rep
       provider_write: false,
       replay_insert: true,
       replay_read: false,
+      replay_type_read: false,
+      replay_digest_read: false,
       replay_delete: false,
     }]);
 
