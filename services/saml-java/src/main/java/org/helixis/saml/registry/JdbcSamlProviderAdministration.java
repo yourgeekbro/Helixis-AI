@@ -51,8 +51,9 @@ public final class JdbcSamlProviderAdministration implements SamlProviderAdminis
                         INSERT INTO public.helixis_saml_provider_registrations (
                           tenant_id,provider_id,display_name,status,version,
                           idp_entity_id,idp_sso_url,idp_sso_binding,sp_entity_id,acs_url,
-                          authn_requests_signed,allowed_name_id_formats,max_authentication_age_seconds
-                        ) VALUES (?,?,?,'DISABLED',1,?,?,?,?,?,?,?,?)
+                          allow_assertion_signature,allow_response_signature,authn_requests_signed,
+                          allowed_name_id_formats,max_authentication_age_seconds
+                        ) VALUES (?,?,?,'DISABLED',1,?,?,?,?,?,?,?,?,?,?)
                         """);
                 statement.setString(1, actor.tenantId());
                 statement.setString(2, providerId);
@@ -62,10 +63,12 @@ public final class JdbcSamlProviderAdministration implements SamlProviderAdminis
                 statement.setString(6, bindingValue(draft.idpSsoBinding()));
                 statement.setString(7, draft.spEntityId());
                 statement.setString(8, draft.assertionConsumerServiceUrl().toString());
-                statement.setBoolean(9, draft.authnRequestsSigned());
-                statement.setArray(10, connection.createArrayOf(
+                statement.setBoolean(9, draft.allowAssertionSignature());
+                statement.setBoolean(10, draft.allowResponseSignature());
+                statement.setBoolean(11, draft.authnRequestsSigned());
+                statement.setArray(12, connection.createArrayOf(
                         "text", draft.allowedNameIdFormats().toArray(String[]::new)));
-                statement.setInt(11, draft.maxAuthenticationAgeSeconds());
+                statement.setInt(13, draft.maxAuthenticationAgeSeconds());
                 return statement;
             });
             return loadResult(actor.tenantId(), providerId);
@@ -83,7 +86,7 @@ public final class JdbcSamlProviderAdministration implements SamlProviderAdminis
                 PreparedStatement statement = connection.prepareStatement("""
                         UPDATE public.helixis_saml_provider_registrations
                         SET display_name=?, idp_entity_id=?, idp_sso_url=?, idp_sso_binding=?,
-                            sp_entity_id=?, acs_url=?, authn_requests_signed=?,
+                            sp_entity_id=?, acs_url=?, allow_assertion_signature=?, allow_response_signature=?, authn_requests_signed=?,
                             allowed_name_id_formats=?, max_authentication_age_seconds=?,
                             status='DISABLED', version=version+1, updated_at=clock_timestamp()
                         WHERE tenant_id=? AND provider_id=? AND version=?
@@ -94,13 +97,15 @@ public final class JdbcSamlProviderAdministration implements SamlProviderAdminis
                 statement.setString(4, bindingValue(draft.idpSsoBinding()));
                 statement.setString(5, draft.spEntityId());
                 statement.setString(6, draft.assertionConsumerServiceUrl().toString());
-                statement.setBoolean(7, draft.authnRequestsSigned());
-                statement.setArray(8, connection.createArrayOf(
+                statement.setBoolean(7, draft.allowAssertionSignature());
+                statement.setBoolean(8, draft.allowResponseSignature());
+                statement.setBoolean(9, draft.authnRequestsSigned());
+                statement.setArray(10, connection.createArrayOf(
                         "text", draft.allowedNameIdFormats().toArray(String[]::new)));
-                statement.setInt(9, draft.maxAuthenticationAgeSeconds());
-                statement.setString(10, actor.tenantId());
-                statement.setString(11, providerId);
-                statement.setLong(12, expectedVersion);
+                statement.setInt(11, draft.maxAuthenticationAgeSeconds());
+                statement.setString(12, actor.tenantId());
+                statement.setString(13, providerId);
+                statement.setLong(14, expectedVersion);
                 return statement;
             });
             requireOneRow(changed, "SAML provider version changed or provider was not found");
