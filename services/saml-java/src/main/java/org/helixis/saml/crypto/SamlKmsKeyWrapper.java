@@ -9,7 +9,7 @@ public interface SamlKmsKeyWrapper {
 
     String currentKeyId();
 
-    byte[] wrap(String keyId, byte[] plaintextDataKey);
+    byte[] wrap(String keyId, byte[] plaintextDataKey, java.util.Map<String, String> encryptionContext);
 
-    byte[] unwrap(String keyId, byte[] wrappedDataKey);
+    byte[] unwrap(String keyId, byte[] wrappedDataKey, java.util.Map<String, String> encryptionContext);
 }
