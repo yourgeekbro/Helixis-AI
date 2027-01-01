@@ -1,7 +1,7 @@
 diff --git a/docs/p89-saml-source-security-review.md b/docs/p89-saml-source-security-review.md
 --- a/docs/p89-saml-source-security-review.md
 +++ b/docs/p89-saml-source-security-review.md
-@@ -1,5 +1,10 @@
+@@ -1,5 +1,9 @@
  # P89.2 — Node-SAML exact-release source and dependency review
  
 +> **STATUS CLARIFICATION — FINAL DISPOSITION CONTROLS.** The opening “leading candidate” statement below is an interim historical assessment and is superseded by the final P89.2 disposition: @node-saml/node-saml 5.3.0 is **NO-GO** and samlify 2.15.1 is **NOT APPROVED**. Successful completion of the candidate-review workflow means the evidence-generation workflow ran and produced artifacts; it does not mean either library passed P88, was independently reviewed, or was security-approved.
