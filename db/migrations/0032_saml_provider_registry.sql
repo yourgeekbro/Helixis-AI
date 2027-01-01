@@ -22,7 +22,11 @@ CREATE TABLE public.helixis_saml_provider_registrations (
   authn_requests_signed BOOLEAN NOT NULL DEFAULT TRUE,
   allowed_name_id_formats TEXT[] NOT NULL DEFAULT ARRAY[
     'urn:oasis:names:tc:SAML:1.1:nameid-format:unspecified'
-  ]::TEXT[] CHECK (cardinality(allowed_name_id_formats) BETWEEN 1 AND 8),
+  ]::TEXT[] CHECK (cardinality(allowed_name_id_formats) BETWEEN 1 AND 2)
+    CHECK (allowed_name_id_formats <@ ARRAY[
+      'urn:oasis:names:tc:SAML:1.1:nameid-format:unspecified',
+      'urn:oasis:names:tc:SAML:2.0:nameid-format:persistent'
+    ]::TEXT[]),
   max_authentication_age_seconds INTEGER NOT NULL DEFAULT 300
     CHECK (max_authentication_age_seconds BETWEEN 60 AND 3600),
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
