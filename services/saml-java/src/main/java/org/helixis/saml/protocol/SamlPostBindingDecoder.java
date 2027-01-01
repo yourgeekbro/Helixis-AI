@@ -76,7 +76,9 @@ public final class SamlPostBindingDecoder {
         if (xml.length == 0 || xml.length > properties.maxXmlBytes()) {
             throw new IllegalArgumentException("Decoded SAML XML exceeds the configured limit");
         }
-        return new DecodedPost(xml, relayState);
+        DecodedPost decoded = new DecodedPost(xml, relayState);
+        java.util.Arrays.fill(xml, (byte) 0);
+        return decoded;
     }
 
     private static String decodeComponent(String value) {
