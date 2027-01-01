@@ -369,20 +369,25 @@ class JdbcSamlProtocolStateStorePostgresIntegrationTest {
                 throw failure;
             }
 
-            HikariConfig config = new HikariConfig();
-            config.setPoolName("saml-state-it-" + suffix.substring(0, 8));
-            config.setJdbcUrl(databaseUrl);
-            config.setUsername(roleName);
-            config.setPassword(rolePassword);
-            config.setDriverClassName("org.postgresql.Driver");
-            config.setMaximumPoolSize(8);
-            config.setMinimumIdle(0);
-            config.setConnectionTimeout(5000);
-            config.setInitializationFailTimeout(5000);
-            HikariDataSource stateDataSource = new HikariDataSource(config);
-            return new DatabaseFixture(
-                    adminUrl, adminUsername, adminPassword,
-                    databaseName, databaseUrl, roleName, rolePassword, stateDataSource);
+            try {
+                HikariConfig config = new HikariConfig();
+                config.setPoolName("saml-state-it-" + suffix.substring(0, 8));
+                config.setJdbcUrl(databaseUrl);
+                config.setUsername(roleName);
+                config.setPassword(rolePassword);
+                config.setDriverClassName("org.postgresql.Driver");
+                config.setMaximumPoolSize(8);
+                config.setMinimumIdle(0);
+                config.setConnectionTimeout(5000);
+                config.setInitializationFailTimeout(5000);
+                HikariDataSource stateDataSource = new HikariDataSource(config);
+                return new DatabaseFixture(
+                        adminUrl, adminUsername, adminPassword,
+                        databaseName, databaseUrl, roleName, rolePassword, stateDataSource);
+            } catch (Exception failure) {
+                dropDatabaseAndRole(adminUrl, adminUsername, adminPassword, databaseName, roleName);
+                throw failure;
+            }
         }
 
         private static void createSchemaAndGrants(
