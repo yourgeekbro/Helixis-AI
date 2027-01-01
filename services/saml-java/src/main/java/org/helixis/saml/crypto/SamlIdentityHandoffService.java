@@ -11,6 +11,7 @@ import java.util.Objects;
 import java.util.Optional;
 
 import org.helixis.saml.registry.SamlEncryptedIdentityHandoff;
+import org.helixis.saml.config.SamlServiceProperties;
 import org.helixis.saml.registry.SamlProtocolStateStore;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.stereotype.Service;
@@ -23,29 +24,37 @@ import org.springframework.stereotype.Service;
 @ConditionalOnBean(SamlIdentityEnvelopeCipher.class)
 public final class SamlIdentityHandoffService {
 
-    private static final Duration HANDOFF_LIFETIME = Duration.ofSeconds(60);
     private static final int CODE_BYTES = 32;
 
     private final SamlProtocolStateStore stateStore;
     private final SamlIdentityEnvelopeCipher envelopeCipher;
     private final SecureRandom secureRandom;
     private final Clock clock;
+    private final Duration handoffTtl;
 
     public SamlIdentityHandoffService(
             SamlProtocolStateStore stateStore,
-            SamlIdentityEnvelopeCipher envelopeCipher) {
-        this(stateStore, envelopeCipher, new SecureRandom(), Clock.systemUTC());
+            SamlIdentityEnvelopeCipher envelopeCipher,
+            SamlServiceProperties properties) {
+        this(stateStore, envelopeCipher, properties.handoffTtl(),
+                new SecureRandom(), Clock.systemUTC());
     }
 
     SamlIdentityHandoffService(
             SamlProtocolStateStore stateStore,
             SamlIdentityEnvelopeCipher envelopeCipher,
+            Duration handoffTtl,
             SecureRandom secureRandom,
             Clock clock) {
         this.stateStore = Objects.requireNonNull(stateStore, "stateStore");
         this.envelopeCipher = Objects.requireNonNull(envelopeCipher, "envelopeCipher");
         this.secureRandom = Objects.requireNonNull(secureRandom, "secureRandom");
         this.clock = Objects.requireNonNull(clock, "clock");
+        this.handoffTtl = Objects.requireNonNull(handoffTtl, "handoffTtl");
+        if (handoffTtl.isZero() || handoffTtl.isNegative()
+                || handoffTtl.compareTo(Duration.ofMinutes(2)) > 0) {
+            throw new IllegalArgumentException("SAML handoff TTL must be positive and at most 2 minutes");
+        }
     }
 
     public String issue(
@@ -68,7 +77,7 @@ public final class SamlIdentityHandoffService {
         SamlEncryptedIdentityHandoff encrypted = envelopeCipher.encrypt(
                 handoffDigest, tenantId, providerId, providerVersion,
                 correlationDigest, verifiedIdentityPayload,
-                createdAt, createdAt.plus(HANDOFF_LIFETIME));
+                createdAt, createdAt.plus(handoffTtl));
         stateStore.createHandoff(encrypted);
         return rawCode;
     }
