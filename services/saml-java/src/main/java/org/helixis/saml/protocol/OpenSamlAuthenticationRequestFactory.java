@@ -4,9 +4,6 @@ import java.io.ByteArrayOutputStream;
 import java.net.URI;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
-import java.security.PrivateKey;
-import java.security.Signature;
-import java.security.interfaces.RSAPrivateKey;
 import java.util.Base64;
 import java.util.Objects;
 import java.util.zip.Deflater;
@@ -109,12 +106,10 @@ public final class OpenSamlAuthenticationRequestFactory {
                     + "&RelayState=" + urlEncode(relayState);
 
             if (provider.authnRequestsSigned()) {
-                PrivateKey key = resolveSigningKey(provider);
                 String signingInput = query + "&SigAlg=" + urlEncode(RSA_SHA256);
-                Signature signer = Signature.getInstance("SHA256withRSA");
-                signer.initSign(key);
-                signer.update(signingInput.getBytes(StandardCharsets.UTF_8));
-                String signature = Base64.getEncoder().encodeToString(signer.sign());
+                byte[] signatureBytes = signRedirectQuery(
+                        provider, signingInput.getBytes(StandardCharsets.UTF_8));
+                String signature = Base64.getEncoder().encodeToString(signatureBytes);
                 query = signingInput + "&Signature=" + urlEncode(signature);
             }
 
@@ -138,17 +133,19 @@ public final class OpenSamlAuthenticationRequestFactory {
         throw new IllegalStateException("No supported stable NameID format is configured");
     }
 
-    private PrivateKey resolveSigningKey(SamlProviderConfiguration provider) {
+    private byte[] signRedirectQuery(
+            SamlProviderConfiguration provider,
+            byte[] signingInput) {
         SamlRequestSigningKeyProvider keyProvider = signingKeyProviders.getIfAvailable();
         if (keyProvider == null) {
-            throw new IllegalStateException("Provider requires a signed AuthnRequest but no signing-key provider is configured");
+            keyProvider = new org.helixis.saml.crypto.FailClosedSamlRequestSigningKeyProvider();
         }
-        PrivateKey key = keyProvider.signingKey(
-                provider.tenantId(), provider.providerId(), provider.version());
-        if (!(key instanceof RSAPrivateKey rsaKey) || rsaKey.getModulus().bitLength() < 2048) {
-            throw new IllegalStateException("AuthnRequest signing requires an RSA private key of at least 2048 bits");
+        byte[] signature = keyProvider.signRedirectQuery(
+                provider.tenantId(), provider.providerId(), provider.version(), signingInput);
+        if (signature == null || signature.length < 256 || signature.length > 1024) {
+            throw new IllegalStateException("Approved signing backend returned an invalid RSA-SHA256 signature length");
         }
-        return key;
+        return signature;
     }
 
     private static byte[] deflateRaw(byte[] xml) throws Exception {
