@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.Objects;
 
 import org.helixis.saml.registry.SamlProviderConfiguration;
+import org.helixis.saml.registry.SamlX509CertificateSupport;
 import org.opensaml.saml.saml2.core.Assertion;
 import org.opensaml.saml.saml2.core.Response;
 import org.opensaml.security.x509.BasicX509Credential;
@@ -130,13 +131,8 @@ public final class SamlResponseSignatureVerifier {
     private static X509Certificate parseAndValidateCertificate(
             SamlProviderConfiguration.TrustedSigningCertificate trusted, Instant now) {
         try {
-            String encoded = trusted.certificatePem()
-                    .replace("-----BEGIN CERTIFICATE-----", "")
-                    .replace("-----END CERTIFICATE-----", "")
-                    .replaceAll("\\s", "");
-            byte[] der = java.util.Base64.getDecoder().decode(encoded);
-            X509Certificate certificate = (X509Certificate) CertificateFactory.getInstance("X.509")
-                    .generateCertificate(new ByteArrayInputStream(der));
+            X509Certificate certificate = SamlX509CertificateSupport
+                    .parseSinglePemCertificate(trusted.certificatePem());
             certificate.checkValidity(java.util.Date.from(now));
             if (!(certificate.getPublicKey() instanceof RSAPublicKey rsa)
                     || rsa.getModulus().bitLength() < 2048) {
