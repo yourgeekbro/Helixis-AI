@@ -145,3 +145,23 @@ Required deployment settings (all remain off/empty by default):
 - Next.js: `HELIXIS_SAML_ADMIN_SERVICE_URL`, `HELIXIS_SAML_ADMIN_CLIENT_CERT_PEM`, `HELIXIS_SAML_ADMIN_CLIENT_KEY_PEM`, and `HELIXIS_SAML_ADMIN_CA_PEM`.
 
 These are configuration names, not production-ready credentials or a deployment recommendation. Institution DBA provisioning must create separate non-owner, NOSUPERUSER, NOBYPASSRLS roles with the minimum grants for protocol lookup/state and administration. The API and UI are not production-enabled until the workload certificates, database roles, network policy and deployment settings are provisioned and independently reviewed.
+
+## Private SP-initiated protocol API
+
+The private protocol API is implemented under `/internal/v1/saml` and remains disabled by default. It requires both `helixis.saml.enabled=true` and `helixis.saml.protocol-api.enabled=true`, plus mTLS and one exact Next.js workload SPIFFE URI SAN.
+
+- `POST /internal/v1/saml/requests` resolves the enabled tenant/provider registration in Java, creates durable request and RelayState state, and returns the IdP redirect URI. The caller cannot submit IdP metadata, ACS policy, certificates or a provider version.
+- `POST /internal/v1/saml/responses/validate` accepts the original bounded HTTP-POST form body and browser-correlation value, performs the existing strict response pipeline, atomically consumes the request/replay identifiers, and returns only an opaque handoff code plus provider version.
+- `POST /internal/v1/saml/handoffs/consume` atomically consumes the browser-bound one-time handoff and returns the encrypted identity envelope with its immutable tenant/provider/SP/ACS bindings.
+
+The Next.js routes are `GET /api/auth/saml/start/{tenantId}/{providerId}` and `POST /api/auth/saml/acs/{tenantId}/{providerId}`. The start route sets a short-lived host-only `__Host-helixis-saml-init` cookie with `Secure`, `HttpOnly`, `Path=/` and `SameSite=None`; the ACS route forwards the original form bytes without parsing the SAML XML. After consuming and checking the one-time handoff and all tenant/provider/version/SP/ACS bindings, Next.js constructs the existing `VerifiedIdentity` contract and calls the existing PostgreSQL session repository. No SAML attribute grants membership or clinical access.
+
+Protocol workload settings (all disabled/empty by default):
+
+- Java: `HELIXIS_SAML_PROTOCOL_CLIENT_URI_SAN`, `helixis.saml.protocol-api.enabled=true`, `helixis.saml.enabled=true`, and `HELIXIS_SAML_MTLS_ENABLED=true`.
+- Next.js: `HELIXIS_SAML_PROTOCOL_SERVICE_URL`, `HELIXIS_SAML_PROTOCOL_CLIENT_CERT_PEM`, `HELIXIS_SAML_PROTOCOL_CLIENT_KEY_PEM`, and `HELIXIS_SAML_PROTOCOL_CA_PEM`.
+
+The Java TLS trust store must validate the client certificate chain, and the protocol API filter additionally checks the exact SPIFFE URI SAN, validity, digitalSignature key usage and TLS client-auth EKU. Use a distinct workload identity from the SAML administration API. Keep the protocol service on a private network; do not expose these internal routes publicly.
+
+This slice does not supply an institution KMS/HSM adapter or SP signing-key provider. Response validation and handoff consumption fail closed until the institution-approved KMS/HSM integration is configured. The SAML routes are not production-ready or security-approved merely because the HTTP boundary exists. Consolidated validation and independent review remain required before launch.
+
