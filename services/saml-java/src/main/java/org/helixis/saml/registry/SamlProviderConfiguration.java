@@ -37,7 +37,7 @@ public record SamlProviderConfiguration(
         if (version < 1) {
             throw new IllegalArgumentException("version must be positive");
         }
-        idpEntityId = requireText(idpEntityId, "idpEntityId", 2048);
+        idpEntityId = requireText(idpEntityId, "idpEntityId", 512);
         spEntityId = requireText(spEntityId, "spEntityId", 2048);
         idpSsoUrl = requireHttpsUri(idpSsoUrl, "idpSsoUrl");
         assertionConsumerServiceUrl = requireHttpsUri(
