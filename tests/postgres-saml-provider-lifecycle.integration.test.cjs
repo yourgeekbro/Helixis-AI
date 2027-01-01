@@ -28,7 +28,9 @@ function connectionUrl(databaseName) {
 function readCertificate(pem) {
   const certificate = new X509Certificate(pem);
   return {
-    pem,
+    // The migration check requires the END marker to be the final PEM text;
+    // Java's PEM parser accepts a trailing newline, PostgreSQL's LIKE check does not.
+    pem: pem.trim(),
     fingerprint: certificate.fingerprint256.replace(/:/g, "").toLowerCase(),
     notBefore: new Date(certificate.validFrom),
     notAfter: new Date(certificate.validTo),
