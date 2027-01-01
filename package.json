@@ -9,6 +9,7 @@
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
     "test": "tsc --project tsconfig.test.json && node --test tests/*.test.cjs",
+    "test:journey": "tsc --project tsconfig.test.json && node --test tests/clinical-journey.cjs",
     "test:postgres": "tsc --project tsconfig.test.json && node scripts/test-postgres.cjs",
     "migrate:status": "node scripts/migrate.cjs status",
     "migrate:plan": "node scripts/migrate.cjs plan",
