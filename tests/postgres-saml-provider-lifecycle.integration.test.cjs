@@ -81,11 +81,13 @@ test("SAML provider lifecycle supports versioned enabled-provider certificate ov
 
     const tenantId = "tenant-saml-rollover";
     const issuer = "https://identity.example.test";
+    const organizationCreatedAt = new Date().toISOString();
     await app.query(
       "INSERT INTO public.helixis_organizations " +
-      "(tenant_id,name,organization_type,status,owner_issuer,owner_subject) " +
-      "VALUES ($1,'Synthetic SAML Rollover Organization','HOSPITAL','ACTIVE',$2,'rollover-owner')",
-      [tenantId, issuer],
+      "(tenant_id,name,organization_type,status,owner_issuer,owner_subject,created_at,updated_at) " +
+      "VALUES ($1,'Synthetic SAML Rollover Organization','HOSPITAL','ACTIVE',$2," +
+      "'rollover-owner',$3,$3)",
+      [tenantId, issuer, organizationCreatedAt],
     );
 
     const firstCertificate = readCertificate(
