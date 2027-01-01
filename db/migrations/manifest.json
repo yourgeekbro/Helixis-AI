@@ -277,6 +277,14 @@
         "0009_tenant_authorization.sql",
         "0030_oidc_provider_registry.sql"
       ]
+    },
+    {
+      "id": "0032_saml_provider_registry.sql",
+      "filename": "0032_saml_provider_registry.sql",
+      "sequence": 34,
+      "dependsOn": [
+        "0009_tenant_authorization.sql"
+      ]
     }
   ]
 }
