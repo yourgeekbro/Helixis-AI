@@ -46,6 +46,7 @@ export default async function DashboardPage({ searchParams }: {
         )}</ul>}
       {directory.ok && directory.truncated && <p>Showing the first 100 organizations. Enter a known identifier to open another.</p>}
     </section>
+    <div className="workspace-links"><Link href="/accept-invitation">Accept an invitation</Link><Link href="/organization-onboarding">Request an organization</Link></div>
     <form action="/dashboard" method="get" className="dashboard-organization-form">
       <label htmlFor="tenant-id">Organization identifier</label>
       <div><input id="tenant-id" name="tenantId" maxLength={128} required placeholder="Organization ID" defaultValue={selected?.ok ? selected.tenantId : ""} />

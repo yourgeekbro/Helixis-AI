@@ -1011,6 +1011,25 @@ export class PostgresOrganizationAccessRepository implements
     });
   }
 
+  /** Owner-only, tenant-scoped onboarding projection; never grants active access. */
+  async findOwnedOrganizationStatus(input: { tenantId: string; issuer: string; subject: string }): Promise<{
+    tenantId: string; name: string; type: OrganizationRecord["type"]; status: OrganizationRecord["status"];
+  } | null> {
+    return this.inTenant(input.tenantId, async (tx) => {
+      const result = await tx.query<{
+        tenant_id: string; name: string; organization_type: OrganizationRecord["type"]; status: OrganizationRecord["status"];
+      }>(
+        "SELECT o.tenant_id,o.name,o.organization_type,o.status FROM helixis_organizations o " +
+        "WHERE o.tenant_id=$1 AND o.owner_issuer=$2 AND o.owner_subject=$3 AND EXISTS (" +
+        "SELECT 1 FROM helixis_organization_memberships m WHERE m.tenant_id=o.tenant_id " +
+        "AND m.issuer=$2 AND m.subject=$3 AND m.status='ACTIVE')",
+        [input.tenantId, input.issuer, input.subject],
+      );
+      const row = result.rows[0];
+      return row ? { tenantId: row.tenant_id, name: row.name, type: row.organization_type, status: row.status } : null;
+    });
+  }
+
   async getOrganizationOverview(tenantId: string): Promise<{
     tenantId: string; name: string; type: OrganizationRecord["type"]; status: OrganizationRecord["status"];
     facilities: Array<{ facilityId: string; name: string; status: FacilityRecord["status"]; timeZone: string }>;

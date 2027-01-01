@@ -557,7 +557,7 @@ export function OrganizationAdminConsole(props: Props) {
               <div><strong>One-time invitation token created</strong><span>{issuedToken.email} · expires {dateLabel(issuedToken.expiresAt)}</span></div>
               <code>{issuedToken.token}</code>
               <button type="button" className="org-secondary-button" onClick={() => void copyToken()}>{copied ? "Copied" : "Copy token"}</button>
-              <small>This token is shown only in this response. Securely deliver it to the intended recipient; do not include it in tickets or public messages.</small>
+              <small>This token is shown only in this response. Securely deliver it and the organization identifier <code>{tenantId}</code> to the intended recipient. Ask them to sign in and open /accept-invitation; never include the token in a URL, ticket or public message.</small>
             </div>}
           </section> : <div className="org-alert">You can view memberships, but role assignment requires the organization role-management permission.</div>}
 

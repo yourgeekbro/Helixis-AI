@@ -26,7 +26,7 @@ Visible only when the resolved membership has organization.audit.read. It displa
 
 ## Invitation token handling
 
-The P57 creation endpoint returns the bearer token once. The console displays it only in the just-created response state and provides an explicit copy action. The token is not persisted by the browser, included in invitation listings, or re-fetched after navigation/reload. Invitation email delivery is not configured; administrators must securely deliver the one-time token out of band. The acceptance endpoint exists, but a polished recipient-facing acceptance form and automated email delivery remain future work.
+The P57 creation endpoint returns the bearer token once. The console displays it only in the just-created response state and provides an explicit copy action. The token is not persisted by the browser, included in invitation listings, or re-fetched after navigation/reload. Invitation email delivery is not configured; administrators must securely deliver the one-time token out of band. The acceptance endpoint is now connected to the separate authenticated /accept-invitation page; automated email delivery remains unconfigured. Administrators securely share the identifier and token separately from any public link.
 
 ## Authorization and data handling
 
