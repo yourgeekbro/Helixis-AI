@@ -16,7 +16,9 @@ public class ServiceSecurityConfiguration {
     SecurityFilterChain serviceSecurityFilterChain(
             HttpSecurity http,
             SamlAdminApiProperties adminProperties,
-            org.springframework.beans.factory.ObjectProvider<SamlAdminWorkloadAuthenticationFilter> workloadFilter)
+            SamlProtocolApiProperties protocolProperties,
+            org.springframework.beans.factory.ObjectProvider<SamlAdminWorkloadAuthenticationFilter> adminFilter,
+            org.springframework.beans.factory.ObjectProvider<SamlProtocolWorkloadAuthenticationFilter> protocolFilter)
             throws Exception {
         http
             .csrf(csrf -> csrf.disable())
@@ -32,10 +34,16 @@ public class ServiceSecurityConfiguration {
                             adminProperties.enabled()
                             && authentication.get().getAuthorities().stream()
                                 .anyMatch(authority -> "SAML_ADMIN_WORKLOAD".equals(authority.getAuthority()))))
+                .requestMatchers("/internal/v1/saml/**")
+                    .access((authentication, context) -> new org.springframework.security.authorization.AuthorizationDecision(
+                            protocolProperties.enabled()
+                            && authentication.get().getAuthorities().stream()
+                                .anyMatch(authority -> "SAML_PROTOCOL_WORKLOAD".equals(authority.getAuthority()))))
                 .anyRequest().denyAll())
             .headers(Customizer.withDefaults());
 
-        workloadFilter.ifAvailable(filter -> http.addFilterBefore(filter, AuthorizationFilter.class));
+        adminFilter.ifAvailable(filter -> http.addFilterBefore(filter, AuthorizationFilter.class));
+        protocolFilter.ifAvailable(filter -> http.addFilterBefore(filter, AuthorizationFilter.class));
         return http.build();
     }
 
@@ -44,5 +52,12 @@ public class ServiceSecurityConfiguration {
     SamlAdminWorkloadAuthenticationFilter samlAdminWorkloadAuthenticationFilter(
             SamlAdminApiProperties properties) {
         return new SamlAdminWorkloadAuthenticationFilter(properties.expectedClientUriSan());
+    }
+
+    @Bean
+    @ConditionalOnProperty(prefix = "helixis.saml.protocol-api", name = "enabled", havingValue = "true")
+    SamlProtocolWorkloadAuthenticationFilter samlProtocolWorkloadAuthenticationFilter(
+            SamlProtocolApiProperties properties) {
+        return new SamlProtocolWorkloadAuthenticationFilter(properties.expectedClientUriSan());
     }
 }

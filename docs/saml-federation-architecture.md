@@ -143,3 +143,22 @@ A separate Spring Security 7.2.1 / OpenSAML 5.3.0 Java service-stack candidate i
 The Java proof harness currently has only local test sources and no production service source or HTTP integration. Its reported seven passing tests are preliminary fixture/provider evidence. The exact source archive, effective POM, full dependency tree, test reports and SHA-256 digests must be attached before an independent reviewer can reproduce the findings. The Java candidate must satisfy the complete P88 contract; the stock provider's default behavior is not presumed to enforce it.
 
 Until an independent human reviewer records a scoped decision for an immutable Java candidate artifact, no SAML runtime implementation, dependency pin, provider schema, route, migration, live IdP connection or production enablement is authorized. OIDC remains the supported implemented federation protocol and must remain unchanged.
+
+
+## P89.3 — IdP, Helixis authorization and key-management decision — 2027-01-01
+
+This addendum corrects prior cross-layer drift and is authoritative for the SAML implementation:
+
+1. **Identity providers:** Keycloak and Microsoft Entra ID are the intended federation IdPs. They authenticate the person and issue protocol assertions. They do not define Helixis tenant authorization.
+2. **Authorization:** Helixis alone decides organization/tenant membership, facility scope, roles, granular permissions and clinical access. SAML attributes and IdP groups are identity context only. A valid SAML assertion does not create or imply a Helixis grant.
+3. **Firebase Auth drift:** an earlier Firebase Auth suggestion was not aligned with this selected Keycloak + Microsoft Entra ID federation direction. It is withdrawn for this workstream. Do not conflate Firebase Authentication, Keycloak/Entra federation, and Helixis authorization as three interchangeable stacks. Existing OIDC behavior remains unchanged.
+4. **Key management:** no vendor is selected. Do not add AWS KMS SDKs, IAM assumptions/policies, ARN configuration, AWS-specific deployment topology or other vendor-specific configuration to the SAML runtime/PRs at this stage. Keep signing, verification-key lookup and authenticated data-key wrapping behind narrow provider-neutral interfaces. An absent, invalid, expired, wrong-version or unreachable approved key backend must fail closed; never fall back to local, static or software-held private key material.
+5. **Vendor decision gate:** defer AWS KMS, GCP Cloud KMS, Azure Key Vault or HSM selection until a concrete deployment target or hospital security requirement exists. This is a future deployment decision, not an implementation assumption.
+
+### Required independent test suites
+
+- **SAML IdP/protocol:** synthetic or mocked IdP metadata and fixtures; validate signature coverage, issuer/audience/recipient/time checks, request correlation, replay protection and one-time handoff. These tests prove authentication protocol behavior only.
+- **Helixis authorization:** independently test tenant membership, facility scope, roles and granular permissions after identity handoff. No IdP group or assertion attribute may grant access.
+- **Key material:** independently test missing, malformed/invalid, expired, wrong-version and unreachable signing/verification/wrapping key material; each must reject without fallback.
+
+These suites are separate by responsibility. They are required before launch; no test execution or pass status is asserted by this architecture addendum. OIDC remains unchanged, SAML remains production-disabled, and independent security review remains a release gate.

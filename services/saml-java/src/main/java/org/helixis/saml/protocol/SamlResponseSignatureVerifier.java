@@ -13,12 +13,13 @@ import java.util.List;
 import java.util.Objects;
 
 import org.helixis.saml.registry.SamlProviderConfiguration;
+import org.helixis.saml.crypto.SamlVerificationKeyProvider;
+import org.springframework.stereotype.Component;
 import org.opensaml.saml.saml2.core.Assertion;
 import org.opensaml.saml.saml2.core.Response;
 import org.opensaml.security.x509.BasicX509Credential;
 import org.opensaml.xmlsec.signature.Signature;
 import org.opensaml.xmlsec.signature.support.SignatureValidator;
-import org.springframework.stereotype.Component;
 import org.w3c.dom.Element;
 import org.w3c.dom.Node;
 
@@ -28,6 +29,12 @@ import org.w3c.dom.Node;
  */
 @Component
 public final class SamlResponseSignatureVerifier {
+
+    private final SamlVerificationKeyProvider verificationKeyProvider;
+
+    public SamlResponseSignatureVerifier(SamlVerificationKeyProvider verificationKeyProvider) {
+        this.verificationKeyProvider = Objects.requireNonNull(verificationKeyProvider, "verificationKeyProvider");
+    }
 
     private static final String DSIG_NS = "http://www.w3.org/2000/09/xmldsig#";
     private static final String RSA_SHA256 = "http://www.w3.org/2001/04/xmldsig-more#rsa-sha256";
@@ -45,6 +52,11 @@ public final class SamlResponseSignatureVerifier {
             throw new IllegalArgumentException("Exactly one direct SAML Assertion is required");
         }
 
+        List<SamlProviderConfiguration.TrustedSigningCertificate> trustedCertificates =
+                List.copyOf(verificationKeyProvider.resolveTrustedSigningCertificates(provider));
+        if (trustedCertificates.isEmpty()) {
+            throw new IllegalArgumentException("No institution-approved SAML verification key is available");
+        }
         Assertion assertion = response.getAssertions().getFirst();
         Signature responseSignature = response.getSignature();
         Signature assertionSignature = assertion.getSignature();
@@ -72,10 +84,10 @@ public final class SamlResponseSignatureVerifier {
         }
 
         if (responseSigned) {
-            verifyOne(responseSignature, responseElement, response.getID(), provider);
+            verifyOne(responseSignature, responseElement, response.getID(), trustedCertificates);
         }
         if (assertionSigned) {
-            verifyOne(assertionSignature, assertionElement, assertion.getID(), provider);
+            verifyOne(assertionSignature, assertionElement, assertion.getID(), trustedCertificates);
         }
 
         VerifiedSamlResponse.SignatureCoverage coverage;
@@ -93,7 +105,7 @@ public final class SamlResponseSignatureVerifier {
             Signature signature,
             Element signedElement,
             String signedElementId,
-            SamlProviderConfiguration provider) {
+            List<SamlProviderConfiguration.TrustedSigningCertificate> trustedCertificates) {
         if (signedElementId == null || signedElementId.isBlank()
                 || signature.getDOM() == null
                 || signature.getDOM().getParentNode() != signedElement) {
@@ -108,7 +120,7 @@ public final class SamlResponseSignatureVerifier {
         boolean valid = false;
         Instant now = Instant.now();
         for (SamlProviderConfiguration.TrustedSigningCertificate trusted
-                : provider.signingCertificates()) {
+                : trustedCertificates) {
             if (trusted.status() == SamlProviderConfiguration.CertificateStatus.REVOKED
                     || now.isBefore(trusted.notBefore()) || !now.isBefore(trusted.notAfter())) {
                 continue;
