@@ -145,9 +145,7 @@ class SamlResponseProcessingHandoffTest {
         @Override
         public byte[] unwrap(String keyId, byte[] wrappedDataKey) {
             try {
-                java.lang.reflect.Field field = SyntheticSamlFixtures.class.getDeclaredField("privateKey");
-                field.setAccessible(true);
-                Key privateKey = (Key) field.get(fixtures);
+                java.security.PrivateKey privateKey = fixtures.privateKey();
                 Cipher cipher = Cipher.getInstance("RSA/ECB/OAEPWithSHA-256AndMGF1Padding");
                 cipher.init(Cipher.DECRYPT_MODE, privateKey);
                 return cipher.doFinal(wrappedDataKey);
