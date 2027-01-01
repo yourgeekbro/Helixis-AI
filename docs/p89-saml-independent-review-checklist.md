@@ -11,6 +11,8 @@ This review must be completed and personally attested by a qualified human secur
 - P89.1 comparative library evaluation.
 - P89.2 exact Node-SAML v5.3.0 source review and Actions evidence artifact.
 - P89.2 samlify 2.15.1 exact-release source review and its candidate test/audit artifact, when complete.
+- Current Java Spring Security/OpenSAML implementation and P93.1–P93.6 synthetic, mTLS, PostgreSQL and session-boundary evidence for the exact immutable reviewed head.
+- P94.1 tenant/provider/version/purpose-bound data-key wrapping contract and fail-closed composition.
 - Helixis identity, tenant membership, facility scope, role, granular permission, and product-grant invariants.
 - Explicit exclusions: IdP-initiated SSO, SLO, Artifact/SOAP/ECP, encrypted assertions, dynamic metadata trust, live patient data, clinical write operations and production enablement.
 
@@ -52,6 +54,10 @@ The reviewer should independently reproduce or challenge each result, not merely
 - [ ] IdP groups/attributes do not create or elevate tenant membership or clinical access.
 - [ ] Provider configuration, certificates, enablement and rollover remain institution-controlled, disabled by default, audited and independently approved.
 - [ ] Secrets remain outside source control and outside browser-controlled state.
+- [ ] Handoff data-key wrap and unwrap are scoped by exact tenant, provider, immutable provider version and purpose.
+- [ ] Wrapped-key references identify immutable key versions; unwrap uses the exact persisted reference, never a mutable alias or current-key fallback.
+- [ ] Missing, unreachable, denied, revoked, expired, unknown-reference, wrong-scope and wrong-version key operations fail closed; no local/software/environment-key or alternate-provider fallback exists.
+- [ ] The institution has explicitly decided key custody ownership, isolation unit, approval/separation of duties, rotation, emergency revocation, recovery, availability and audit requirements before a production adapter is implemented.
 - [ ] No SAML flow can bypass the existing OIDC/session/authz services or invoke clinical endpoints, connectors, write operations or autonomous decisions.
 - [ ] Institution interoperability testing, security operations, backup/recovery and clinical governance gates are not inferred from CI.
 

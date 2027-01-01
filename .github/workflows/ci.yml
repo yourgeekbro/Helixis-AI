@@ -81,12 +81,41 @@ jobs:
         run: npm run test:migrations
 
   saml-java:
-    name: Java SAML protocol and cryptographic tests
+    name: Java SAML protocol, cryptographic, and PostgreSQL state integration tests
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: helixis_saml_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d helixis_saml_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      HELIXIS_SAML_TEST_ADMIN_JDBC_URL: jdbc:postgresql://localhost:5432/helixis_saml_test
+      HELIXIS_SAML_TEST_ADMIN_DB_USERNAME: postgres
+      HELIXIS_SAML_TEST_ADMIN_DB_PASSWORD: postgres
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+
+      - name: Set up Node.js for real Next.js protocol-client integration
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install Node.js dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Compile the actual Next.js server protocol client for the Java integration test
+        run: npx tsc --project tsconfig.test.json
 
       - name: Set up Java 21
         uses: actions/setup-java@v4
@@ -98,4 +127,8 @@ jobs:
 
       - name: Compile and run SAML service tests
         working-directory: services/saml-java
+        env:
+          HELIXIS_SAML_CROSS_COMPONENT_ENABLED: "true"
+          HELIXIS_SAML_CROSS_COMPONENT_REPO_ROOT: ${{ github.workspace }}
+          HELIXIS_SAML_CROSS_COMPONENT_NODE_BIN: node
         run: mvn -B -ntp clean verify
