@@ -204,3 +204,10 @@ These controls reduce avoidable application-level key copies but cannot promise 
 The Java handoff service owns the temporary byte array returned by SamlIdentityEnvelopeCipher.decrypt. It copies the payload into the defensive ConsumedHandoff value and zeroes the cipher-returned array in a finally block. The controller copies the record's payload into the response DTO and clears the record-owned snapshot in its own finally block. The existing Base64 JSON response contract is unchanged.
 
 The response DTO must remain readable until Spring/Jackson serializes it. This is a deliberate final application boundary, not evidence of framework-wide zeroization. JSON serialization, HTTP buffers, JVM/JCE internals, garbage collection and diagnostics may retain copies outside application control. No complete-memory-zeroization claim is made, and the Next.js consumer requires a separately reviewed lifecycle.
+
+
+## P94.6 — receiving-process plaintext buffer ownership
+
+The Next.js SAML protocol client takes ownership of copies of the Java service's HTTP response chunks, clears those chunk copies and the assembled response-body Buffer after JSON parsing, and clears owned chunks on oversized, aborted, malformed or failed responses. The strict handoff parser clears its Base64-decoded plaintext-envelope Buffer in a finally block. The controller copies the record's payload into the response DTO and clears the record-owned snapshot in its own finally block. The ACS route clears its bounded incoming form chunks and assembled raw SAML POST Buffer after forwarding, and blanks the encoded handoff envelope property after parsing on both success and failure.
+
+Only application-owned byte buffers and the mutable response object's encoded-envelope reference are explicitly cleared. JavaScript strings and parsed identity fields cannot be overwritten in place; runtime, TLS/HTTP, JSON/TextDecoder, V8, garbage-collection, diagnostics and downstream session persistence may create separate copies. No complete runtime zeroization is claimed. The final VerifiedIdentity remains live only for the existing session-creation call.
