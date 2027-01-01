@@ -48,6 +48,7 @@ CREATE TABLE public.helixis_saml_identity_handoffs (
   provider_version BIGINT NOT NULL CHECK (provider_version > 0),
   browser_correlation_digest TEXT NOT NULL CHECK (browser_correlation_digest ~ '^[a-f0-9]{64}$'),
   encryption_key_id TEXT NOT NULL CHECK (length(trim(encryption_key_id)) BETWEEN 1 AND 128),
+  wrapped_data_key BYTEA NOT NULL CHECK (octet_length(wrapped_data_key) BETWEEN 32 AND 4096),
   encryption_nonce BYTEA NOT NULL CHECK (octet_length(encryption_nonce) = 12),
   encryption_auth_tag BYTEA NOT NULL CHECK (octet_length(encryption_auth_tag) = 16),
   encrypted_identity BYTEA NOT NULL CHECK (octet_length(encrypted_identity) BETWEEN 32 AND 16384),
