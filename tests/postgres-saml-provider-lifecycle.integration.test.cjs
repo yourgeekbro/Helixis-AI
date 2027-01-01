@@ -77,7 +77,7 @@ test("SAML provider lifecycle supports versioned zero-downtime certificate rollo
     });
     assert.equal(applied.pendingCount, 0);
     assert.equal(applied.appliedCount, migrations.length);
-    assert.equal(applied.entries.at(-1).filename, "0035_saml_zero_downtime_key_rollover.sql");
+    assert.equal(applied.entries.at(-1).filename, "0035_saml_enabled_provider_key_rollover.sql");
 
     const tenantId = "tenant-saml-rollover";
     const issuer = "https://identity.example.test";
