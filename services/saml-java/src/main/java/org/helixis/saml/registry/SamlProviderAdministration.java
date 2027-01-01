@@ -10,7 +10,7 @@ import java.util.Set;
  * transaction. The persistence implementation binds the verified actor fields
  * to transaction-local helixis.saml_provider_admin_* settings before writing.
  * Database triggers remain the final enforcement point for permission, recent
- * MFA, lifecycle transitions, dual-identity approval and append-only audit.
+ * MFA, lifecycle transitions, separate-membership approval and append-only audit.
  */
 public interface SamlProviderAdministration {
 
@@ -83,15 +83,12 @@ public interface SamlProviderAdministration {
             Set<String> allowedNameIdFormats,
             int maxAuthenticationAgeSeconds) {
         public RegistrationDraft {
-            if (displayName == null || displayName.isBlank() || displayName.length() > 120) {
+            if (displayName == null || displayName.isBlank() || displayName.length() > 120
+                    || displayName.codePoints().anyMatch(Character::isISOControl)) {
                 throw new IllegalArgumentException("displayName is required and bounded");
             }
-            if (idpEntityId == null || idpEntityId.isBlank() || idpEntityId.length() > 512) {
-                throw new IllegalArgumentException("idpEntityId is required and bounded");
-            }
-            if (spEntityId == null || spEntityId.isBlank() || spEntityId.length() > 2048) {
-                throw new IllegalArgumentException("spEntityId is required and bounded");
-            }
+            idpEntityId = requireEntityId(idpEntityId, "idpEntityId", 512);
+            spEntityId = requireEntityId(spEntityId, "spEntityId", 2048);
             if (idpSsoUrl == null || !"https".equalsIgnoreCase(idpSsoUrl.getScheme())
                     || idpSsoUrl.getHost() == null || idpSsoUrl.getUserInfo() != null
                     || idpSsoUrl.getFragment() != null) {
@@ -121,6 +118,22 @@ public interface SamlProviderAdministration {
             if (maxAuthenticationAgeSeconds < 60 || maxAuthenticationAgeSeconds > 3600) {
                 throw new IllegalArgumentException("maxAuthenticationAgeSeconds must be 60..3600");
             }
+        }
+
+        private static String requireEntityId(String value, String field, int maxLength) {
+            if (value == null || value.isBlank() || value.length() > maxLength
+                    || value.codePoints().anyMatch(Character::isISOControl)) {
+                throw new IllegalArgumentException(field + " is required and bounded");
+            }
+            try {
+                URI uri = URI.create(value);
+                if (!uri.isAbsolute() || uri.getUserInfo() != null) {
+                    throw new IllegalArgumentException(field + " must be an absolute URI without userinfo");
+                }
+            } catch (IllegalArgumentException invalidUri) {
+                throw new IllegalArgumentException(field + " must be a valid absolute URI", invalidUri);
+            }
+            return value;
         }
     }
 
