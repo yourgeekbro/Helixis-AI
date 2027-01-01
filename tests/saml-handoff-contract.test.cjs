@@ -179,3 +179,39 @@ test("rejects future authentication, expired identity and reversed time ordering
   reversed.identity.expiresAt = "2027-01-01T11:58:00Z";
   assert.throws(() => parseVerifiedSamlHandoff(consumed(reversed), expected, NOW));
 });
+
+test("clears the decoded plaintext envelope buffer after successful parsing", () => {
+  const originalFrom = Buffer.from;
+  const decodedBuffers = [];
+  Buffer.from = function (...args) {
+    const value = originalFrom.apply(Buffer, args);
+    if (typeof args[0] === "string" && args[1] === "base64") decodedBuffers.push(value);
+    return value;
+  };
+  try {
+    const result = parseVerifiedSamlHandoff(consumed(), expected, NOW);
+    assert.equal(result.identity.subject, "saml-nameid-v1:YWJj");
+  } finally {
+    Buffer.from = originalFrom;
+  }
+  assert.equal(decodedBuffers.length, 1);
+  assert.deepEqual(decodedBuffers[0], Buffer.alloc(decodedBuffers[0].length));
+});
+
+test("clears the decoded plaintext envelope buffer when schema validation rejects it", () => {
+  const originalFrom = Buffer.from;
+  const decodedBuffers = [];
+  Buffer.from = function (...args) {
+    const value = originalFrom.apply(Buffer, args);
+    if (typeof args[0] === "string" && args[1] === "base64") decodedBuffers.push(value);
+    return value;
+  };
+  try {
+    const invalidPayload = envelope({ groups: ["not-an-authorization-source"] });
+    assert.throws(() => parseVerifiedSamlHandoff(consumed(invalidPayload), expected, NOW));
+  } finally {
+    Buffer.from = originalFrom;
+  }
+  assert.equal(decodedBuffers.length, 1);
+  assert.deepEqual(decodedBuffers[0], Buffer.alloc(decodedBuffers[0].length));
+});
