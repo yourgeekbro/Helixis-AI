@@ -53,7 +53,7 @@ export default async function ClinicalWorkspacePage({ params, searchParams }: {
         <h2>Medication reconciliation demonstration</h2>
         <p>Fabricated case <code>{result.cases[0].subjectRef}</code></p>
         {!result.reconciliation ? <div className="auth-blocked"><strong>Evidence access not granted</strong><span>The case grant alone does not provide the clinical evidence-read permission.</span></div> : <>
-          <p>Server-computed from the repository's fixed synthetic medication fixture, evaluated at {result.reconciliation.evaluatedAt}. This is evidence reconciliation, not a prescribing decision.</p>
+          <p>Server-computed from the fixed synthetic medication fixture in the repository, evaluated at {result.reconciliation.evaluatedAt}. This is evidence reconciliation, not a prescribing decision.</p>
           {result.reconciliation.groups.map(group => <article className="synthetic-evidence-group" key={group.groupKey}>
             <h3>{group.medication.display} {group.medication.strength}</h3>
             <p><strong>Evidence state: {group.assessment.state}</strong> · Review: {group.review.coverage.replaceAll("_", " ")}</p>

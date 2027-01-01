@@ -56,7 +56,7 @@ export async function resolveSyntheticClinicalWorkspace(
 
     // Fixed historical fixture clock makes the demonstration reproducible.
     // This is computed only for a specifically granted case with BOTH permissions.
-    const reconciliation = input.subjectRef && cases[0]?.canReadEvidence &&
+    const reconciliation = input.subjectRef && cases[0]?.canReadEvidence === true &&
       access.access.permissions.has("clinical.evidence.read")
       ? reconcileMedicationEvidence({
           assertions: syntheticMedicationAssertions,
