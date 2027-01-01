@@ -127,3 +127,18 @@ Provider policy permits either signed Assertion or signed Response (or both). If
 
 
 The encrypted handoff envelope includes schema version, tenant ID, provider ID/version, SP entity ID, ACS URL and the validated identity. The durable handoff row separately binds the originating AuthnRequest ID, SP entity ID, ACS URL, provider version and browser-correlation digest; these fields are also included in AES-GCM associated data. The private consume operation returns the same binding metadata with the decrypted envelope so Next.js can compare it to its original transaction before creating a Helixis session.
+
+
+## Private mTLS API boundary
+
+The internal workflow endpoints are now implemented but remain disabled by default. They are registered only when all three operator switches are true: `helixis.saml.enabled`, `helixis.saml.mtls.enabled` and `helixis.saml.crypto.enabled`.
+
+- `POST /internal/v1/saml/requests` resolves the enabled provider from the tenant-scoped registry, checks the caller's expected version and ACS URL, creates the durable transaction and returns the IdP redirect URI.
+- `POST /internal/v1/saml/responses/validate/{tenantId}/{providerId}` accepts only the original `application/x-www-form-urlencoded` body, enforces the configured raw body limit and returns only the opaque handoff code.
+- `POST /internal/v1/saml/handoffs/consume` atomically consumes the one-time code and returns the versioned identity envelope as JSON.
+
+The service binds to loopback by default. Opt-in TLS configuration uses a server PKCS#12 keystore and client-CA truststore through `HELIXIS_SAML_SERVER_KEYSTORE`, `HELIXIS_SAML_SERVER_KEYSTORE_PASSWORD`, `HELIXIS_SAML_CLIENT_TRUSTSTORE` and `HELIXIS_SAML_CLIENT_TRUSTSTORE_PASSWORD`. The expected client workload URI SAN is configured with `HELIXIS_SAML_EXPECTED_WORKLOAD_URI`. TLS client authentication requests a certificate; the Spring Security workload filter then requires a valid, trusted client certificate with digitalSignature key usage, clientAuth EKU and exactly one matching URI SAN. No CN fallback or forwarded-certificate header is accepted.
+
+The private body-limit filter runs only after workload authentication and bounds JSON requests to 16 KiB and the raw SAML form body to the configured 256 KiB default. Generic error responses do not reflect SAML values, handoff codes or identity data. Health is the only endpoint exposed by the default deny-all security chain.
+
+No KMS/HSM adapter, SP signing-key provider, browser-facing Next.js ACS/start route or Next.js session acceptance code is included yet. The three switches must remain false until those deployment integrations and independent pre-launch review are complete.
