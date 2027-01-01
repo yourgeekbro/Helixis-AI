@@ -53,6 +53,10 @@ helixis:
       enabled: false
     crypto:
       enabled: false
+      aws-kms:
+        enabled: false
+        region: "${AWS_REGION:}"
+        key-alias-arn: "${HELIXIS_SAML_KMS_KEY_ALIAS_ARN:}"
     mtls:
       enabled: "${HELIXIS_SAML_MTLS_ENABLED:false}"
       expected-workload-uri: "${HELIXIS_SAML_EXPECTED_WORKLOAD_URI:}"
