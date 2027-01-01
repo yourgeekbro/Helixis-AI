@@ -106,14 +106,17 @@ public final class SamlResponseProcessingService {
         }
 
         byte[] identityPayload = identitySerializer.serialize(identity);
-        String handoffCode = handoffService.issue(
-                authenticatedTenantId,
-                registeredProviderId,
-                provider.version(),
-                browserCorrelationValue,
-                identityPayload);
-        java.util.Arrays.fill(identityPayload, (byte) 0);
-        return new ProcessingResult(handoffCode);
+        try {
+            String handoffCode = handoffService.issue(
+                    authenticatedTenantId,
+                    registeredProviderId,
+                    provider.version(),
+                    browserCorrelationValue,
+                    identityPayload);
+            return new ProcessingResult(handoffCode);
+        } finally {
+            java.util.Arrays.fill(identityPayload, (byte) 0);
+        }
     }
 
     public record ProcessingResult(String oneTimeHandoffCode) {
