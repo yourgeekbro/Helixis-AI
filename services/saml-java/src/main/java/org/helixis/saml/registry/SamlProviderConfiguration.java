@@ -37,8 +37,8 @@ public record SamlProviderConfiguration(
         if (version < 1) {
             throw new IllegalArgumentException("version must be positive");
         }
-        idpEntityId = requireText(idpEntityId, "idpEntityId", 512);
-        spEntityId = requireText(spEntityId, "spEntityId", 2048);
+        idpEntityId = requireEntityId(idpEntityId, "idpEntityId", 512);
+        spEntityId = requireEntityId(spEntityId, "spEntityId", 2048);
         idpSsoUrl = requireHttpsUri(idpSsoUrl, "idpSsoUrl");
         assertionConsumerServiceUrl = requireHttpsUri(
                 assertionConsumerServiceUrl, "assertionConsumerServiceUrl");
@@ -70,6 +70,22 @@ public record SamlProviderConfiguration(
     private static String requireText(String value, String field, int maxLength) {
         if (value == null || value.isBlank() || value.length() > maxLength) {
             throw new IllegalArgumentException(field + " is required and must be bounded");
+        }
+        return value;
+    }
+
+    private static String requireEntityId(String value, String field, int maxLength) {
+        if (value == null || value.isBlank() || value.length() > maxLength
+                || value.codePoints().anyMatch(Character::isISOControl)) {
+            throw new IllegalArgumentException(field + " is required and bounded");
+        }
+        try {
+            URI entityId = URI.create(value);
+            if (!entityId.isAbsolute() || entityId.getUserInfo() != null) {
+                throw new IllegalArgumentException(field + " must be an absolute URI without userinfo");
+            }
+        } catch (IllegalArgumentException invalidUri) {
+            throw new IllegalArgumentException(field + " must be a valid absolute URI", invalidUri);
         }
         return value;
     }
