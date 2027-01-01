@@ -24,7 +24,6 @@ public final class SamlResponseProcessingService {
     private final HardenedSamlXmlParser xmlParser;
     private final SamlResponseSignatureVerifier signatures;
     private final SamlResponseSemanticValidator semantics;
-    private final SamlVerifiedIdentitySerializer identitySerializer;
     private final ObjectProvider<SamlIdentityHandoffService> handoffServices;
     private final Clock clock;
 
@@ -35,10 +34,9 @@ public final class SamlResponseProcessingService {
             HardenedSamlXmlParser xmlParser,
             SamlResponseSignatureVerifier signatures,
             SamlResponseSemanticValidator semantics,
-            SamlVerifiedIdentitySerializer identitySerializer,
             ObjectProvider<SamlIdentityHandoffService> handoffServices) {
         this(providers, postDecoder, transactions, xmlParser, signatures, semantics,
-                identitySerializer, handoffServices, Clock.systemUTC());
+                handoffServices, Clock.systemUTC());
     }
 
     SamlResponseProcessingService(
@@ -48,7 +46,6 @@ public final class SamlResponseProcessingService {
             HardenedSamlXmlParser xmlParser,
             SamlResponseSignatureVerifier signatures,
             SamlResponseSemanticValidator semantics,
-            SamlVerifiedIdentitySerializer identitySerializer,
             ObjectProvider<SamlIdentityHandoffService> handoffServices,
             Clock clock) {
         this.providers = Objects.requireNonNull(providers, "providers");
@@ -57,7 +54,6 @@ public final class SamlResponseProcessingService {
         this.xmlParser = Objects.requireNonNull(xmlParser, "xmlParser");
         this.signatures = Objects.requireNonNull(signatures, "signatures");
         this.semantics = Objects.requireNonNull(semantics, "semantics");
-        this.identitySerializer = Objects.requireNonNull(identitySerializer, "identitySerializer");
         this.handoffServices = Objects.requireNonNull(handoffServices, "handoffServices");
         this.clock = Objects.requireNonNull(clock, "clock");
     }
@@ -105,18 +101,9 @@ public final class SamlResponseProcessingService {
             throw new IllegalStateException("Consumed SAML transaction differs from the validated transaction");
         }
 
-        byte[] identityPayload = identitySerializer.serialize(identity);
-        try {
-            String handoffCode = handoffService.issue(
-                    authenticatedTenantId,
-                    registeredProviderId,
-                    provider.version(),
-                    browserCorrelationValue,
-                    identityPayload);
-            return new ProcessingResult(handoffCode);
-        } finally {
-            java.util.Arrays.fill(identityPayload, (byte) 0);
-        }
+        String handoffCode = handoffService.issue(
+                consumed, browserCorrelationValue, identity);
+        return new ProcessingResult(handoffCode);
     }
 
     public record ProcessingResult(String oneTimeHandoffCode) {
