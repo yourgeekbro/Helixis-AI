@@ -191,6 +191,8 @@ public final class SamlResponseSignatureVerifier {
         Element signatureMethod = signedInfoChildren.get(1);
         Element reference = signedInfoChildren.get(2);
         requireOnlyAttributes(signedInfo, java.util.Set.of());
+        requireOnlyAttributes(canonicalization, java.util.Set.of("Algorithm"));
+        requireOnlyAttributes(signatureMethod, java.util.Set.of("Algorithm"));
         requireOnlyAttributes(reference, java.util.Set.of("URI"));
         requireAlgorithm(canonicalization, EXCLUSIVE_C14N);
         requireAlgorithm(signatureMethod, RSA_SHA256);
