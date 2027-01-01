@@ -266,15 +266,7 @@ public final class JdbcSamlProviderAdministration implements SamlProviderAdminis
     }
 
     private static X509Certificate parseCertificate(String pem) {
-        try {
-            String encoded = pem.replace("-----BEGIN CERTIFICATE-----", "")
-                    .replace("-----END CERTIFICATE-----", "").replaceAll("\\s", "");
-            byte[] der = Base64.getDecoder().decode(encoded);
-            return (X509Certificate) CertificateFactory.getInstance("X.509")
-                    .generateCertificate(new ByteArrayInputStream(der));
-        } catch (Exception invalid) {
-            throw new IllegalArgumentException("SAML signing certificate is not valid PEM X.509", invalid);
-        }
+        return SamlX509CertificateSupport.parseSinglePemCertificate(pem);
     }
 
     private static String fingerprint(X509Certificate certificate) {
