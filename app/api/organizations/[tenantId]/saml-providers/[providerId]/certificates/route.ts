@@ -16,7 +16,7 @@ export async function POST(request: NextRequest, context: RouteContext) {
   if (!requireSameOrigin(request)) return NextResponse.json({ error: "ORIGIN_INVALID" }, { status: 403 });
   const authorization = await authorizeSamlProviderAdmin(tenantId);
   if (!authorization.ok) return authorization.response;
-  const body = await readBoundedJson(request);
+  const body = await readBoundedJson(request, 48 * 1024);
   if (!body || typeof body.rationale !== "string" ||
       typeof body.certificateId !== "string" || typeof body.certificatePem !== "string" ||
       typeof body.expectedSha256Fingerprint !== "string") {
