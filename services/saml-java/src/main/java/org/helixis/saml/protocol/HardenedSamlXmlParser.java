@@ -127,8 +127,7 @@ public final class HardenedSamlXmlParser {
                         if ("ID".equals(name)) {
                             idAttributes++;
                             String value = attribute.getValue();
-                            if (value.isBlank() || value.chars().anyMatch(Character::isWhitespace)
-                                    || !ids.add(value)) {
+                            if (!value.matches("[A-Za-z_][A-Za-z0-9._-]{0,255}") || !ids.add(value)) {
                                 throw new IllegalArgumentException("SAML XML contains an empty, malformed or duplicate ID");
                             }
                             ((Element) node).setIdAttributeNode(attribute, true);
