@@ -42,8 +42,23 @@ jobs:
       - name: Production build
         run: npm run build
 
-      - name: Synthetic clinician journey (isolated Next.js, PostgreSQL and Chrome)
+      - name: Temporary synthetic staging acceptance (Next.js, PostgreSQL and Chrome)
+        env:
+          HELIXIS_STAGING_EVIDENCE_PATH: ${{ runner.temp }}/helixis-staging-evidence.json
         run: npm run test:journey
+
+      - name: Validate aggregate staging evidence and summarize gates
+        env:
+          HELIXIS_STAGING_EVIDENCE_PATH: ${{ runner.temp }}/helixis-staging-evidence.json
+        run: node scripts/validate-staging-evidence.cjs
+
+      - name: Retain aggregate synthetic staging result only
+        uses: actions/upload-artifact@v4
+        with:
+          name: helixis-synthetic-staging-evidence
+          path: ${{ runner.temp }}/helixis-staging-evidence.json
+          retention-days: 14
+          if-no-files-found: error
 
   postgres-integration:
     name: PostgreSQL repository integration
