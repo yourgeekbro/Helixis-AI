@@ -190,3 +190,16 @@ The PostgreSQL integration contract verifies this role boundary, tenant isolatio
 The PostgreSQL-backed replay insert uses `ON CONFLICT DO NOTHING` without naming a conflict target. In PostgreSQL 16, naming an arbiter index/constraint target requires SELECT privileges on the referenced index columns, even for DO NOTHING. That would force the runtime role to read the Response/Assertion replay keys and would violate the intended INSERT-only design.
 
 The unqualified DO NOTHING form is valid because PostgreSQL allows omission of the conflict target for this action. Migration 0034 defines the replay table's sole unique constraint as its primary key on (identifier_type, identifier_digest); a duplicate replay tuple therefore still returns zero inserted rows and the Java adapter still fails the enclosing transaction. The database test verifies that the state role has INSERT but no table/column SELECT privilege on replay identifiers, while duplicate inserts remain detectable and roll back transaction consumption.
+
+
+## P92.1 — private protocol workload identity and handoff runtime wiring — 2027-01-01
+
+The implementation review found that the private Java protocol endpoints and Next.js handoff consumer were present, while the Spring Security configuration omitted the protocol workload filter and protocol authority matcher. The default catch-all deny rule therefore blocked the request/validate/consume endpoints when explicitly enabled. This was a fail-closed availability defect, not an authorization bypass.
+
+The SecurityFilterChain now inserts the exact protocol workload certificate filter and permits `/internal/v1/saml/**` only when protocol-api is enabled and the filter has established `SAML_PROTOCOL_WORKLOAD`. The admin API retains its separate authority. Both workload filters are disabled for direct servlet-container registration and execute only at their explicit Spring Security positions. The filter checks leaf certificate validity, digitalSignature usage, clientAuth EKU and exact configured URI SAN after TLS trust-store chain validation.
+
+The service configuration now supplies an explicit disabled protocol-api default and a positive bounded form-body limit, preventing configuration binding from constructing the required integer as zero. A duplicated crypto configuration was removed; only the single conditional handoff-crypto configuration remains, and it activates only when an explicit institution `SamlKmsKeyWrapper` bean exists. With no approved key backend, no handoff service is available and no fallback is permitted.
+
+The Next.js ACS path consumes the one-time handoff and reuses the existing PostgreSQL session repository. That repository caps session expiry at the earlier of the configured session TTL and the VerifiedIdentity expiry. The resulting personal session does not grant tenant membership, facility scope, roles, product permissions or clinical access.
+
+This correction adds no vendor-specific key SDK, IAM assumption, ARN or cloud topology. No production key backend or mTLS material is provisioned; SAML and protocol API defaults remain disabled. OIDC remains unchanged. CI determines test outcomes at the exact immutable PR head; this addendum is not independent human security review or production approval.
