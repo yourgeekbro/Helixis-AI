@@ -33,6 +33,8 @@ helixis:
     enabled: false
     admin:
       enabled: false
+    crypto:
+      enabled: false
     max-form-body-bytes: 262144
     max-xml-bytes: 196608
     transaction-ttl: PT5M
