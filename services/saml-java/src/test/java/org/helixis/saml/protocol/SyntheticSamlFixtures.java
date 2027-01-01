@@ -230,6 +230,20 @@ final class SyntheticSamlFixtures {
             String recipient,
             String responseDestination,
             String responseInResponseTo) throws Exception {
+        return responseXmlWithOverrides(transaction, now, signatureMode, audience, recipient,
+                responseDestination, responseInResponseTo, null, null);
+    }
+
+    byte[] responseXmlWithOverrides(
+            SamlAuthenticationTransaction transaction,
+            Instant now,
+            SignatureMode signatureMode,
+            String audience,
+            String recipient,
+            String responseDestination,
+            String responseInResponseTo,
+            String assertionInResponseTo,
+            Instant assertionExpiry) throws Exception {
         DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
         factory.setNamespaceAware(true);
         Document document = factory.newDocumentBuilder().newDocument();
@@ -274,15 +288,18 @@ final class SyntheticSamlFixtures {
         confirmation.setAttribute("Method", "urn:oasis:names:tc:SAML:2.0:cm:bearer");
         Element confirmationData = element(document, ASSERTION_NS, "saml:SubjectConfirmationData", null);
         confirmationData.setAttribute("Recipient", recipient == null ? ACS_URL : recipient);
-        confirmationData.setAttribute("InResponseTo", transaction.requestId());
-        confirmationData.setAttribute("NotOnOrAfter", now.plusSeconds(240).toString());
+        confirmationData.setAttribute("InResponseTo",
+                assertionInResponseTo == null ? transaction.requestId() : assertionInResponseTo);
+        Instant confirmationExpiry = assertionExpiry == null ? now.plusSeconds(240) : assertionExpiry;
+        confirmationData.setAttribute("NotOnOrAfter", confirmationExpiry.toString());
         confirmation.appendChild(confirmationData);
         subject.appendChild(confirmation);
         assertion.appendChild(subject);
 
         Element conditions = element(document, ASSERTION_NS, "saml:Conditions", null);
         conditions.setAttribute("NotBefore", now.minusSeconds(30).toString());
-        conditions.setAttribute("NotOnOrAfter", now.plusSeconds(300).toString());
+        conditions.setAttribute("NotOnOrAfter",
+                (assertionExpiry == null ? now.plusSeconds(300) : assertionExpiry).toString());
         Element restriction = element(document, ASSERTION_NS, "saml:AudienceRestriction", null);
         Element audienceElement = element(document, ASSERTION_NS, "saml:Audience",
                 audience == null ? SP_ENTITY : audience);
