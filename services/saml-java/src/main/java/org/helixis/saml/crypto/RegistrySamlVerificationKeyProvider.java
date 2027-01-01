@@ -5,9 +5,11 @@ import java.util.Objects;
 
 import org.helixis.saml.registry.SamlProviderConfiguration;
 import org.springframework.stereotype.Component;
+import org.springframework.context.annotation.Primary;
 
 /** Provider-neutral adapter over the authenticated, server-loaded provider registry. */
 @Component
+@Primary
 public final class RegistrySamlVerificationKeyProvider implements SamlVerificationKeyProvider {
     @Override
     public SamlVerificationKeySet resolveTrustedSigningKeys(SamlProviderConfiguration provider) {
