@@ -323,6 +323,24 @@ CREATE TRIGGER helixis_saml_certificate_admin_audit
   AFTER INSERT OR UPDATE ON public.helixis_saml_provider_signing_certificates
   FOR EACH ROW EXECUTE FUNCTION public.helixis_append_saml_certificate_admin_event();
 
+CREATE OR REPLACE FUNCTION public.helixis_reject_saml_provider_delete()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = public, pg_temp
+AS $
+BEGIN
+  RAISE EXCEPTION 'SAML provider registrations and certificate records cannot be deleted';
+END;
+$;
+
+CREATE TRIGGER helixis_saml_provider_no_delete
+  BEFORE DELETE ON public.helixis_saml_provider_registrations
+  FOR EACH ROW EXECUTE FUNCTION public.helixis_reject_saml_provider_delete();
+CREATE TRIGGER helixis_saml_certificate_no_delete
+  BEFORE DELETE ON public.helixis_saml_provider_signing_certificates
+  FOR EACH ROW EXECUTE FUNCTION public.helixis_reject_saml_provider_delete();
+
+REVOKE ALL ON FUNCTION public.helixis_reject_saml_provider_delete() FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.helixis_validate_saml_provider_admin_write() FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.helixis_append_saml_provider_admin_event() FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.helixis_validate_saml_certificate_admin_write() FROM PUBLIC;
