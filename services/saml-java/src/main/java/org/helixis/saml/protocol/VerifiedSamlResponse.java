@@ -9,15 +9,30 @@ import org.opensaml.saml.saml2.core.Response;
  * The exact Assertion object selected and cryptographically covered by the
  * signature verifier. Downstream identity extraction must use this reference.
  */
-public record VerifiedSamlResponse(
-        Response responseEnvelope,
-        Assertion verifiedAssertion,
-        SignatureCoverage signatureCoverage) {
+public final class VerifiedSamlResponse {
+    private final Response responseEnvelope;
+    private final Assertion verifiedAssertion;
+    private final SignatureCoverage signatureCoverage;
 
-    public VerifiedSamlResponse {
-        Objects.requireNonNull(responseEnvelope, "responseEnvelope");
-        Objects.requireNonNull(verifiedAssertion, "verifiedAssertion");
-        Objects.requireNonNull(signatureCoverage, "signatureCoverage");
+    VerifiedSamlResponse(
+            Response responseEnvelope,
+            Assertion verifiedAssertion,
+            SignatureCoverage signatureCoverage) {
+        this.responseEnvelope = Objects.requireNonNull(responseEnvelope, "responseEnvelope");
+        this.verifiedAssertion = Objects.requireNonNull(verifiedAssertion, "verifiedAssertion");
+        this.signatureCoverage = Objects.requireNonNull(signatureCoverage, "signatureCoverage");
+    }
+
+    public Response responseEnvelope() {
+        return responseEnvelope;
+    }
+
+    public Assertion verifiedAssertion() {
+        return verifiedAssertion;
+    }
+
+    public SignatureCoverage signatureCoverage() {
+        return signatureCoverage;
     }
 
     public enum SignatureCoverage {
