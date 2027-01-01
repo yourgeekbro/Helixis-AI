@@ -11,6 +11,7 @@ import java.util.Objects;
 import java.util.Optional;
 
 import org.helixis.saml.config.SamlServiceProperties;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 /**
@@ -27,6 +28,7 @@ public final class SamlAuthenticationTransactionService {
     private final SecureRandom secureRandom;
     private final Clock clock;
 
+    @Autowired
     public SamlAuthenticationTransactionService(
             SamlProtocolStateStore stateStore,
             SamlServiceProperties properties) {

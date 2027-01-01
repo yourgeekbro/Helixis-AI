@@ -30,7 +30,7 @@ import org.springframework.transaction.support.TransactionTemplate;
  */
 @Repository
 @ConditionalOnProperty(prefix = "helixis.saml.admin", name = "enabled", havingValue = "true")
-public final class JdbcSamlProviderAdministration implements SamlProviderAdministration {
+public class JdbcSamlProviderAdministration implements SamlProviderAdministration {
 
     private final JdbcTemplate jdbc;
     private final TransactionTemplate transactions;

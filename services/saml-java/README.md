@@ -1,6 +1,6 @@
 # Helixis SAML Service
 
-Private Java protocol adapter for Helixis AI. This module is being implemented against the P88 SP-initiated profile and the service boundary in [docs/saml-java-service-boundary.md](../../docs/saml-java-service-boundary.md).
+Private Java protocol adapter for Helixis AI, implementing the P88 SP-initiated profile and the service boundary in [docs/saml-java-service-boundary.md](../../docs/saml-java-service-boundary.md).
 
 ## Runtime baseline
 
@@ -14,7 +14,7 @@ The OpenSAML BOM is explicitly pinned to 5.3.0. This is a deliberate compatibili
 
 ## Current implementation slice
 
-The module foundation, provider registry, durable protocol-state stores, AuthnRequest generation and strict Response validation pipeline are in progress. Concrete KMS integration, mTLS workload authentication and Next.js session handoff integration are not implemented yet. SAML is disabled by default. No endpoint in this module may issue a Helixis identity or session.
+The Java module includes the provider registry and lifecycle, durable transaction/replay/handoff stores, AuthnRequest generation, strict Response validation, private request/validate/consume endpoints and the mTLS workload-authentication boundary. The Next.js start and ACS routes call those endpoints; the ACS consumes the one-time handoff and creates the existing Helixis session. No institution-approved key-wrapping adapter or production workload certificates are configured. SAML, the protocol API and handoff crypto remain disabled by default. Java never creates a Helixis application session or authorization grant.
 
 ## Required topology
 
@@ -38,7 +38,7 @@ From this directory:
 mvn -B -ntp clean package
 ```
 
-Validation is intentionally deferred to the consolidated post-implementation phase. Do not treat this scaffold as a completed or security-validated SAML service.
+Consolidated Maven, PostgreSQL, Node and migration checks run in CI against the exact commit under review. A successful CI run is not independent security validation, institutional interoperability approval or production authorization.
 
 
 ## Provider registry foundation
@@ -53,7 +53,7 @@ All three tables use forced row-level security with the existing transaction-loc
 
 The Java `SamlProviderRegistry` port and immutable `SamlProviderConfiguration` model establish the service boundary. A persistence adapter must set tenant RLS only from authenticated internal request context. It must validate certificate bytes, X.509 validity and computed fingerprints before constructing trusted configuration. Browser input must never supply or override provider trust configuration.
 
-This slice is schema and domain-contract work only. It does not yet implement registry administration, persistence wiring, lifecycle authorization, certificate parsing, metadata ingestion, SAML protocol endpoints or production database grants. Consolidated testing remains deferred until implementation completion.
+The provider registry and lifecycle have JDBC persistence, certificate validation, tenant-scoped RLS and private administration endpoints. Provider metadata and trust remain institution-controlled; this does not authorize arbitrary metadata ingestion or production database provisioning. Migration, adapter and protocol-state tests run in CI against the exact commit under review.
 
 
 ## Provider lifecycle administration foundation
@@ -67,7 +67,7 @@ Migration `0033_saml_provider_admin_lifecycle.sql` adds controlled provider admi
 - Requires provider disablement before configuration or signing-certificate changes. Certificate material and identity are immutable; rollover adds a new certificate, while retirement and revocation are explicit transitions.
 - Blocks provider and certificate deletion and appends actor-attributed lifecycle evidence to the immutable event ledger.
 
-The Java `SamlProviderAdminActor` and `SamlProviderAdministration` types define the control-plane contract. `JdbcSamlProviderAdministration` implements registration, versioned configuration updates, enable requests, independent approval, disablement and certificate add/retire/revoke operations. It is enabled only when `helixis.saml.admin.enabled=true` and uses a separately configured administration datasource. No HTTP control-plane endpoints are exposed yet.
+The Java `SamlProviderAdminActor` and `SamlProviderAdministration` types define the control-plane contract. `JdbcSamlProviderAdministration` implements registration, versioned configuration updates, enable requests, independent approval, disablement and certificate add/retire/revoke operations. It is enabled only when `helixis.saml.admin.enabled=true` and uses a separately configured administration datasource. Private HTTP administration endpoints are implemented under `/internal/v1/saml/admin`; they remain disabled unless their API and datasource channels are explicitly enabled and workload-authenticated.
 
 ## Authentication-time registry lookup
 
@@ -77,7 +77,7 @@ The deployment must provide a PostgreSQL JDBC URL and a least-privilege database
 
 The optional administration pool is disabled by default. Enabling it requires `helixis.saml.admin.enabled=true` and the separate `HELIXIS_SAML_ADMIN_DB_URL`, `HELIXIS_SAML_ADMIN_DB_USERNAME` and `HELIXIS_SAML_ADMIN_DB_PASSWORD` secrets. Its role must be non-owner, NOSUPERUSER and NOBYPASSRLS, with only the required provider/certificate SELECT, INSERT and constrained UPDATE privileges. Neither role receives direct event-ledger write privileges. The database triggers create immutable actor-attributed events.
 
-The lifecycle migration and adapter have not been run or tested yet. Per owner direction, consolidated build, migration and security testing remain deferred until implementation is complete; independent review is required before launch.
+The lifecycle migrations and JDBC adapters have PostgreSQL integration coverage in CI. Check results against the exact immutable PR head; successful automated tests do not replace institutional provisioning or independent human security review.
 
 
 ## Durable protocol state foundation
@@ -92,7 +92,7 @@ Migration `0034_saml_protocol_state.sql` adds three separate tenant-scoped, forc
 
 Protocol state uses its own PostgreSQL datasource and database role, separate from both the read-only provider lookup role and the provider administration role. Configure `HELIXIS_SAML_STATE_DB_URL`, `HELIXIS_SAML_STATE_DB_USERNAME` and `HELIXIS_SAML_STATE_DB_PASSWORD`. The role must be non-owner, NOSUPERUSER and NOBYPASSRLS, with SELECT, INSERT and DELETE on authentication transactions; INSERT-only on replay identifiers; and SELECT, INSERT and DELETE on identity handoffs. Because the state adapter re-checks the provider's current enabled status and version inside each state transaction, the role also needs column-level SELECT on only (tenant_id, provider_id, version, status) in helixis_saml_provider_registrations. That table remains FORCE RLS protected by the transaction-local helixis.tenant_id setting. Do not grant this role provider configuration columns, certificate or administration-event access, provider writes, membership/session access, or clinical access. Expired replay-row cleanup remains a separately controlled maintenance operation.
 
-This is durable storage infrastructure only. The SAML protocol endpoints, AuthnRequest generation, XML parsing/signature validation, cryptographic envelope/KMS integration, mTLS and Next.js handoff integration remain unimplemented. Consolidated testing is deferred until implementation completion.
+The durable stores are consumed by the Java request, Response-validation and handoff endpoints. AES-256-GCM envelope encryption is implemented behind the SamlKmsKeyWrapper port; no approved institutional adapter is supplied, so the handoff service remains unavailable/fail-closed until one is explicitly provided. The protocol API requires the configured mTLS workload identity. Next.js consumes the one-time response and uses the existing session repository; these paths remain disabled by default.
 
 
 ## Durable transaction and handoff services
@@ -108,7 +108,7 @@ The AES-256-GCM envelope cipher uses a fresh per-handoff data key, a 96-bit nonc
 
 `OpenSamlBootstrapConfiguration` initializes OpenSAML once during application startup and fails startup if initialization fails. `OpenSamlAuthenticationRequestFactory` builds the AuthnRequest through OpenSAML's registered builders and emits the P88 HTTP-Redirect binding: raw DEFLATE, Base64, RelayState and (when the provider requires it) an RSA-SHA256 Redirect query signature. The request specifies HTTP-POST as the expected Response binding and uses the exact registered IdP SSO URL, SP entity ID and ACS URL.
 
-The signing key is resolved by exact tenant/provider/configuration version through `SamlRequestSigningKeyProvider`. No concrete private-key provider is committed. If the provider requires a signed AuthnRequest and no key provider is configured, generation fails closed. The factory is a service component only; no public or private HTTP endpoint is exposed yet.
+The signing key is resolved by exact tenant/provider/configuration version through `SamlRequestSigningKeyProvider`. No concrete private-key provider is committed. If the provider requires a signed AuthnRequest and no approved key provider is configured, generation fails closed. The factory is invoked only by the private protocol request endpoint, which remains disabled unless both the SAML service and protocol API are explicitly enabled.
 
 The registry accepts only persistent and unspecified NameID formats. Persistent is preferred when both are configured. Transient NameIDs are not accepted as a stable Helixis identity.
 
@@ -163,3 +163,28 @@ For HTTP-Redirect requests, the factory applies raw DEFLATE and Base64 to the Au
 The request factory rejects transaction data whose tenant, provider, provider version, IdP SSO URL, IdP binding, SP entity ID or ACS URL differs from the current provider configuration. Configured destinations containing reserved Redirect binding parameters are rejected before the signing provider is invoked. Missing or unreachable signing backends and malformed signature output fail closed.
 
 The Java test suite verifies the binding contract with a temporary in-memory RSA key and verifies the resulting signature over the exact encoded query bytes. This is test-only behavior; no production signer implementation or KMS/HSM vendor is included or selected.
+
+
+## Private protocol API and Next.js identity handoff
+
+The Java protocol API is mounted under `/internal/v1/saml`:
+
+- `POST /requests` creates a provider/version-bound AuthnRequest transaction.
+- `POST /responses/validate` processes the bounded original HTTP-POST form and returns only an opaque, one-time handoff code.
+- `POST /handoffs/consume` authenticates the caller, atomically consumes the handoff and returns the verified identity envelope to the private Next.js workload.
+
+The protocol workload filter is inserted into the Spring Security chain and requires a valid client certificate with digitalSignature key usage, the TLS client-auth EKU and the exact configured URI SAN. The filter is not separately registered as an outer servlet-container filter. The service security chain denies all other routes by default. The server trust store must validate the certificate chain; the filter does not replace TLS chain validation.
+
+Required Java protocol workload settings (all deliberately disabled/empty by default):
+
+- `helixis.saml.enabled=true` and `helixis.saml.protocol-api.enabled=true` are required to expose the protocol controller.
+- `helixis.saml.protocol-api.mtls-enabled=true` and `HELIXIS_SAML_PROTOCOL_CLIENT_URI_SAN` are required to configure the exact Next.js workload identity.
+- `HELIXIS_SAML_MTLS_ENABLED=true`, `HELIXIS_SAML_SERVER_KEYSTORE`, `HELIXIS_SAML_SERVER_KEYSTORE_PASSWORD`, `HELIXIS_SAML_CLIENT_TRUSTSTORE` and `HELIXIS_SAML_CLIENT_TRUSTSTORE_PASSWORD` configure TLS client authentication and server trust.
+- The protocol body limit defaults to 262144 bytes and is independently bounded by the service configuration.
+- Next.js uses `HELIXIS_SAML_PROTOCOL_SERVICE_URL`, `HELIXIS_SAML_PROTOCOL_CLIENT_CERT_PEM`, `HELIXIS_SAML_PROTOCOL_CLIENT_KEY_PEM` and `HELIXIS_SAML_PROTOCOL_CA_PEM`.
+
+The callback route checks tenant, provider, exact provider version, AuthnRequest ID shape, SP entity ID and ACS URL before constructing `VerifiedIdentity`. It then calls the existing `PostgresAuthRepository.createSession()` path. That repository caps session expiry at the earlier of the configured session TTL and the verified identity expiry. The personal session does not create a tenant membership, facility grant, role or clinical permission; later authorization continues through Helixis-owned records.
+
+Handoff encryption is AES-256-GCM with a per-handoff data key and length-prefixed associated data binding. Wrapping and unwrapping are delegated to `SamlKmsKeyWrapper`; there is no local key, environment-key or software fallback. No AWS KMS SDK, IAM policy, ARN, cloud topology or KMS/HSM vendor is selected. When no approved adapter is configured, the handoff path is unavailable and fails closed.
+
+These are implementation details, not production deployment instructions. Do not enable SAML or the protocol API, provision institutional trust or use live IdP credentials before institution-led provisioning and independent human security review. Existing OIDC behavior is unchanged.

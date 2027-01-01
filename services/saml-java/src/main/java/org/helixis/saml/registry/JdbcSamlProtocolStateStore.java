@@ -17,7 +17,7 @@ import org.springframework.transaction.support.TransactionTemplate;
  * Each operation binds tenant RLS context on the transaction-bound connection.
  */
 @Repository
-public final class JdbcSamlProtocolStateStore implements SamlProtocolStateStore {
+public class JdbcSamlProtocolStateStore implements SamlProtocolStateStore {
 
     private final JdbcTemplate jdbc;
     private final TransactionTemplate transactions;

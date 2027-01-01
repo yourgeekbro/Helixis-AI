@@ -1,6 +1,6 @@
 # Proposed Java SAML service boundary
 
-**Status:** Architecture proposal for independent review — not implemented or approved  
+**Status:** Owner-authorized application implementation present; production validation and independent human security review pending  
 **Date:** 2027-01-01  
 **Related contract:** P88, in docs/saml-federation-architecture.md
 
@@ -53,7 +53,7 @@ The following is the default topology proposed for review. It deliberately keeps
 9. Next.js checks that the returned tenant/provider/version matches the callback route and current approved registration state. It constructs the shared VerifiedIdentity object from the authenticated envelope, then uses the existing PostgreSQL authentication repository to create the Helixis session and set the existing secure session cookie. It does not create a membership or any tenant/facility/clinical grant.
 10. The Next.js route clears the short-lived SAML initiation cookie on both success and failure. Failure at any step produces no authenticated session. A user must restart login after an ambiguous timeout or consumed transaction; retry must never create a second success.
 
-The exact route names and endpoint schemas are proposed names, not implemented routes. A reviewer may require a different ingress pattern if browser, proxy, cookie or Spring Security constraints make this topology unsafe.
+The route names and endpoint boundaries in this design are now implemented in the Java private protocol controller and the Next.js SAML start/ACS routes. The protocol API remains disabled by default and requires mTLS workload authentication. Reviewers may still require changes before production use if browser, proxy, cookie or Spring Security deployment constraints make this topology unsafe.
 
 ## 5. Trust and provider configuration
 
@@ -130,7 +130,7 @@ The identity pair remains issuer plus subject. For SAML, issuer is the exact val
 8. Session expiry relationship to Assertion validity and the institution's maximum authentication age.
 9. Whether the Spring Security SAML filter chain can be safely adapted to this stateless handoff boundary, or whether a custom integration around the provider is required.
 
-No implementation should begin until the candidate review addresses the service/filter/session implications and these decisions have owners.
+The remaining items are production and institutional approval gates. Application implementation has proceeded under the owner authorization in §12; unresolved deployment, workload identity and institutional trust decisions remain launch blockers.
 
 ## 11. Explicit non-scope
 
@@ -146,3 +146,16 @@ OIDC behavior and the current application OIDC routes remain unchanged.
 The project owner has authorized implementation of the planned Java SAML service and superseded prior candidate NO-GO/NOT-APPROVED dispositions as implementation blockers. Consolidated testing is scheduled after implementation completion; independent testing/review remains required before launch.
 
 This authorization changes project priority and delivery sequence. It does not claim that unperformed validation has passed. The Java service remains a protocol adapter and must not create Helixis sessions or authorization grants. Next.js remains responsible for consuming the authenticated handoff and creating the existing Helixis session. Existing OIDC behavior remains unchanged.
+
+
+## 13. Application implementation status — 2027-01-01
+
+The repository now contains the Java service implementation and Next.js application seam described by this design. The Java controller exposes private request creation, raw HTTP-POST Response validation and one-time handoff consumption. The Next.js start route creates the short-lived browser-correlation cookie; the ACS route bounds and forwards the original form body, consumes the opaque code over mTLS, validates tenant/provider/version and SP/ACS bindings, constructs the existing VerifiedIdentity contract and creates a web session through the existing PostgreSQL auth repository.
+
+The Java workload-authentication filter is registered at the explicit Spring Security filter-chain position for `/internal/v1/saml/**`; the protocol routes require the protocol workload authority. The filter checks a valid client certificate, digitalSignature key usage, TLS client-auth EKU and the exact configured URI SAN. Its servlet-container registration is disabled so it cannot run outside the SecurityContext established by the security chain. The service remains stateless and denies unlisted routes. Protocol API settings have explicit disabled defaults and a bounded form-body limit.
+
+The handoff ciphertext is stored using AES-256-GCM; the associated data includes handoff digest, tenant/provider/version, AuthnRequest, SP entity ID, ACS URL, browser-correlation digest and key identifier. The wrapped data key is managed only through the `SamlKmsKeyWrapper` interface. No approved institution key adapter, production mTLS trust material, or live IdP is configured. The duplicate handoff-crypto configuration has been removed so a single conditional configuration activates only when an explicit key-wrapper bean is supplied; without it, the handoff path remains unavailable/fail closed.
+
+The existing PostgreSQL session repository limits session expiry to the earlier of its configured TTL and the verified identity expiry. Session creation does not establish tenant membership, facility scope, roles, product permissions or clinical access. Helixis authorization remains separate, and OIDC is unchanged.
+
+Automated Java, Node, PostgreSQL and migration checks are tracked against exact immutable PR heads. Passing automation is evidence for code/test behavior, not institutional interoperability, independent human security review or production approval. SAML and the private protocol API remain disabled by default.

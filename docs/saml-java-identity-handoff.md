@@ -1,6 +1,6 @@
 # SAML verified-identity handoff contract
 
-**Status:** Proposed contract for independent review — not implemented  
+**Status:** Java/Next.js handoff code path implemented; production key backend and independent security validation pending  
 **Date:** 2027-01-01  
 **Parent design:** docs/saml-java-service-boundary.md
 
@@ -42,7 +42,7 @@ The private consume request includes the expected tenant/provider/version and br
 
 The Next.js service calls consume immediately within the same callback request. It does not place the code in a redirect URL, browser form, DOM, cookie, local/session storage, analytics event or application log.
 
-## 4. Proposed HTTP contract
+## 4. Implemented HTTP contract
 
 ### Private consume request
 
@@ -65,7 +65,7 @@ No field in this request is sourced from SAML attributes. The tenant/provider/ve
 
 ### Successful response envelope
 
-The envelope is returned only to Next.js over mTLS. It is not a browser response.
+The envelope is returned only to Next.js over mTLS. It is not a browser response. The implemented consume response also carries tenantId, providerId, providerVersion, authnRequestId, spEntityId and acsUrl as binding metadata. The identityEnvelopeJson byte array is serialized by the Java JSON layer as a Base64 string; it is the decrypted, fixed-schema VerifiedIdentity JSON returned over the authenticated private channel, not an encrypted blob or browser token. The AES-GCM ciphertext and wrapped data key are persisted server-side and decrypted only after successful atomic consume.
 
     {
       "schemaVersion": 1,
@@ -121,7 +121,7 @@ After consuming the handoff, Next.js must:
 
 A successful identity handoff does not create or activate an account membership. Each later tenant/facility request continues through the existing membership and authorization resolvers.
 
-The exact relationship between identity expiresAt and application session TTL must be explicitly resolved before implementation. The Java service must not silently extend an authentication validity window; Next.js must apply a documented session policy consistent with P88 and the existing Helixis identity contract.
+The existing PostgresAuthRepository.createSession() implementation resolves the session-expiry relationship: it uses the earlier of the configured web-session TTL and the VerifiedIdentity expiresAt. The Next.js ACS route passes the server-configured TTL; a SAML-authenticated session therefore cannot outlive the accepted identity expiry.
 
 ## 7. Required failure and race tests
 
@@ -138,4 +138,18 @@ The exact relationship between identity expiresAt and application session TTL mu
 
 ## 8. Open decisions
 
-Before implementation, reviewers and owners must settle the final schema, code lifetime, encryption/key rotation, database privileges, browser-cookie behavior, exact NameID encoding and maximum length, assurance mappings, error taxonomy, session expiry relationship and operational ownership. No API or schema in this document currently exists.
+The HTTP endpoints, versioned envelope schema, short-lived opaque code, AES-GCM storage envelope, state-table privileges, browser-correlation cookie and existing session integration now exist in code. Remaining gates include an institution-approved key-wrapping backend, production mTLS certificate/trust-store provisioning, exact institutional NameID and assurance policy approval, operational ownership, full P88 conformance review and independent human security review. No production backend or live IdP is configured.
+
+
+## 9. Implementation status addendum — 2027-01-01
+
+The contract now has an application-level implementation:
+
+- Java exposes private request, Response-validation and handoff-consume endpoints under `/internal/v1/saml`. Response validation returns only the opaque one-time code; the handoff consume endpoint returns the binding metadata plus the fixed-schema identity envelope.
+- `SamlIdentityHandoffService` generates 256-bit random codes, persists only their SHA-256 digests, binds the handoff to tenant/provider/version, AuthnRequest, SP/ACS and browser-correlation digests, and consumes it once.
+- The stored payload uses AES-256-GCM with per-handoff data keys and associated data. Key wrapping/unwrapping stays behind `SamlKmsKeyWrapper`. No approved institution adapter is configured, and there is no local fallback; the handoff service is not activated without an approved adapter.
+- The Next.js ACS route forwards bounded raw form bytes, consumes the handoff through its mTLS client, validates the response bindings, constructs `VerifiedIdentity` server-side, and calls the existing session repository. The repository clamps session expiry to the identity expiry.
+- The personal session does not grant organization or facility membership, roles, product permissions or clinical access. These continue to resolve independently from Helixis authorization records.
+- The protocol API defaults to disabled. When explicitly enabled, the Spring Security chain requires the exact workload certificate identity; certificate validation includes trust-chain validation by the configured TLS trust store and leaf checks for validity, digitalSignature usage, clientAuth EKU and exact URI SAN.
+
+This application implementation is not production enablement. Institution-owned cryptographic adapter selection/provisioning, mTLS identities, provider approval, independent human review and deployment authorization remain outstanding. OIDC behavior is unchanged.
