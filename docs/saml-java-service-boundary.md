@@ -179,3 +179,12 @@ The record treats SP signing, IdP verification certificates, handoff wrapping ke
 A specific contract-fit issue is called out: P94.1 supplies tenant ID, provider ID, immutable provider configuration version and the fixed IDENTITY_HANDOFF purpose, but no institution ID or institution-specific lifecycle API. If an institution requires an institution-wide scope spanning tenants, an authoritative mapping must be reviewed or the contract must be changed in a narrow separate milestone. Do not infer the institution boundary, add speculative purpose values, or select a vendor to conceal the gap.
 
 P94.2 is a documentation/decision milestone only. It adds no production key backend, key provisioning, SDK, cloud/IAM/ARN/endpoint/secret configuration, migration, or SAML enablement. The fail-closed no-backend behavior remains mandatory.
+
+
+## 15. P94.3 consumer-side provider conformance assurance
+
+The application-side conformance test specification is recorded in [P94.3 — SAML handoff key-provider conformance assurance](saml-key-provider-conformance.md). The Java suite exercises the actual AES-GCM handoff cipher and verifies exact P94.1 scope propagation, immutable historical reference use after rotation, no current-key substitution after revocation, rejection of unknown references, independent GCM binding of tenant/provider/version/reference, missing-backend failure and invalid AES key-size rejection.
+
+The in-memory providers are explicitly non-cryptographic test fixtures. They do not represent a key backend, access-control policy, custody mechanism, audit system or production wrapping algorithm. Their tests establish only consumer-side invariants. A future institution-approved adapter must supply additional tests against its exact approved configuration for its actual authorization, lifecycle, outage, concurrency, recovery and audit behavior.
+
+P94.3 does not add a production provider, new purpose, administration/lifecycle endpoint or deployment assumption. P94.2 institutional decisions remain prerequisites to adapter design and all production gates remain BLOCKED.
