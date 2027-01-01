@@ -153,8 +153,10 @@ public final class JdbcSamlProviderRegistry implements SamlProviderRegistry {
                     expectedFingerprint.getBytes(java.nio.charset.StandardCharsets.US_ASCII))) {
                 throw new IllegalStateException("Stored SAML certificate fingerprint does not match certificate bytes");
             }
-            if (certificate.getNotBefore().toInstant().isAfter(notBefore.plusSeconds(1))
-                    || certificate.getNotAfter().toInstant().isBefore(notAfter.minusSeconds(1))) {
+            Instant certificateNotBefore = certificate.getNotBefore().toInstant();
+            Instant certificateNotAfter = certificate.getNotAfter().toInstant();
+            if (Math.abs(Duration.between(certificateNotBefore, notBefore).toSeconds()) > 1
+                    || Math.abs(Duration.between(certificateNotAfter, notAfter).toSeconds()) > 1) {
                 throw new IllegalStateException("Stored SAML certificate validity does not match certificate bytes");
             }
         } catch (Exception invalidCertificate) {
