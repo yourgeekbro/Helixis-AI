@@ -354,3 +354,15 @@ REVOKE ALL ON FUNCTION public.helixis_append_saml_certificate_admin_event() FROM
 -- NOSUPERUSER, NOBYPASSRLS and not own these tables. Grant only SELECT to the
 -- SAML authentication process; use a separate controlled admin DB role for writes.
 -- Never grant direct INSERT/UPDATE/DELETE on the event ledger.
+
+-- Institution DBA provisioning examples for the separate administration role:
+-- GRANT USAGE ON SCHEMA public TO helixis_saml_admin_runtime;
+-- GRANT SELECT, INSERT ON helixis_saml_provider_registrations TO helixis_saml_admin_runtime;
+-- GRANT UPDATE (display_name,idp_entity_id,idp_sso_url,idp_sso_binding,sp_entity_id,
+--   acs_url,allow_assertion_signature,allow_response_signature,authn_requests_signed,
+--   allowed_name_id_formats,max_authentication_age_seconds,status,version,updated_at)
+--   ON helixis_saml_provider_registrations TO helixis_saml_admin_runtime;
+-- GRANT SELECT, INSERT ON helixis_saml_provider_signing_certificates TO helixis_saml_admin_runtime;
+-- GRANT UPDATE (status) ON helixis_saml_provider_signing_certificates TO helixis_saml_admin_runtime;
+-- Do not grant DELETE, TRUNCATE, table ownership, SUPERUSER or BYPASSRLS.
+-- The admin adapter never writes the event ledger directly; triggers append events.
