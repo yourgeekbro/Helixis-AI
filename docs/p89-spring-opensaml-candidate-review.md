@@ -144,3 +144,22 @@ A positive decision must state the exact Spring Security, Spring Framework/Boot 
 - Signed report/ticket/reference:
 
 **Approval boundary:** This review cannot authorize production deployment, institutional IdP enablement, live user authentication, database migrations, clinical data access or clinical operations. Those remain separate gates.
+
+
+## 9. Owner authorization superseding prior implementation disposition
+
+**Owner authorization date:** 2027-01-01  
+**Implementation disposition:** GO
+
+The project owner has explicitly authorized proceeding with the full planned SAML implementation scope. Earlier NO-GO and NOT-APPROVED candidate dispositions are superseded as project implementation blockers. The Spring Security/OpenSAML Java direction is authorized for implementation.
+
+The owner has directed that consolidated testing be performed after implementation is complete and that independent testing/review be completed before launch. This revised sequence does not convert prior engineering observations into passed controls and does not establish production security assurance.
+
+Updated status:
+- Implementation authorization: GO.
+- Java SAML service implementation: GO.
+- Consolidated security and functional validation: pending implementation completion.
+- Independent pre-launch testing/review: required.
+- Production enablement and launch: pending completion of implementation and launch gates.
+
+The previously recorded candidate findings remain relevant engineering input and must be addressed in the implementation. They are not reasons to halt implementation under the updated owner authorization.
