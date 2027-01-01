@@ -6,6 +6,7 @@ const { Client } = require("pg");
 const { PostgresSyntheticSubjectAccessRepository } = require("../.test-dist/lib/server/clinical/postgres-synthetic-subject-access.js");
 const { PostgresOrganizationAccessRepository } = require("../.test-dist/lib/server/auth/postgres-organization-access-repository.js");
 const { resolveSyntheticClinicalWorkspace } = require("../.test-dist/lib/server/clinical/synthetic-subject-access.js");
+const { provisionSyntheticEvidence } = require("../.test-dist/lib/server/clinical/postgres-synthetic-evidence-provisioner.js");
 const databaseUrl = process.env.HELIXIS_TEST_DATABASE_URL;
 
 test("synthetic subject grants are exact to tenant, facility, identity and live session; lifecycle revokes access", {skip:!databaseUrl}, async()=>{
@@ -38,11 +39,11 @@ test("synthetic subject grants are exact to tenant, facility, identity and live 
   await client.connect();
   try {
     await client.query("BEGIN");
-    for(const file of ["0008_oidc_sessions.sql","0009_tenant_authorization.sql","0037_synthetic_clinical_subject_access.sql"])
+    for(const file of ["0002_clinical_evidence.sql","0003_claim_proofs.sql","0008_oidc_sessions.sql","0009_tenant_authorization.sql","0037_synthetic_clinical_subject_access.sql","0038_synthetic_evidence_publications.sql"])
       await client.query(fs.readFileSync("db/migrations/"+file,"utf8"));
     await client.query("CREATE ROLE "+role+" NOLOGIN NOSUPERUSER NOCREATEROLE NOCREATEDB NOINHERIT NOREPLICATION NOBYPASSRLS");
     await client.query("GRANT USAGE ON SCHEMA public TO "+role);
-    await client.query("GRANT SELECT ON helixis_web_sessions,helixis_organizations,helixis_organization_facilities,helixis_organization_memberships,helixis_organization_roles,helixis_membership_roles,helixis_membership_facilities,helixis_synthetic_clinical_subjects,helixis_synthetic_clinical_subject_grants TO "+role);
+    await client.query("GRANT SELECT ON helixis_web_sessions,helixis_organizations,helixis_organization_facilities,helixis_organization_memberships,helixis_organization_roles,helixis_membership_roles,helixis_membership_facilities,helixis_synthetic_clinical_subjects,helixis_synthetic_clinical_subject_grants,helixis_synthetic_evidence_publications TO "+role);
     for(const t of [tenant,otherTenant]){
       await client.query("INSERT INTO helixis_organizations(tenant_id,name,organization_type,status,owner_issuer,owner_subject,created_at,updated_at) VALUES($1,'Synthetic','HOSPITAL','ACTIVE',$2,$3,$4,$4)",[t,issuer,subject,now]);
       for(const f of [facility,otherFacility]) await client.query("INSERT INTO helixis_organization_facilities(tenant_id,facility_id,name,status,time_zone,created_at,updated_at) VALUES($1,$2,'Synthetic','ACTIVE','UTC',$3,$3)",[t,f,now]);
@@ -68,9 +69,30 @@ test("synthetic subject grants are exact to tenant, facility, identity and live 
     await client.query("ROLLBACK TO SAVEPOINT invalid_grant");
     assert.equal((await client.query("SELECT has_table_privilege($1,'helixis_synthetic_clinical_subject_grants','INSERT') AS allowed",[role])).rows[0].allowed,false);
     await setRuntime();
+    const unpublished=await resolveSyntheticClinicalWorkspace(session,cookie,{tenantId:tenant,facilityId:facility,subjectRef:active},{memberships:repo,roles:repo,subjects});
+    assert.equal(unpublished.ok,true);assert.equal(unpublished.evidenceState,"UNPUBLISHED");assert.equal(unpublished.reconciliation,null);
+    await setAdmin();
+    const scope={tenantId:tenant,subjectRef:active,confirmation:"SYNTHETIC_ONLY"};
+    // A real transaction adapter is required; this test runs inside a rollback-only fixture transaction.
+    assert.equal(await provisionSyntheticEvidence(db,scope),"PUBLISHED");
+    assert.equal(await provisionSyntheticEvidence(db,scope),"ALREADY_PUBLISHED");
+    assert.equal((await client.query("SELECT count(*)::int AS n FROM helixis_medication_assertions WHERE tenant_id=$1 AND subject_ref=$2",[tenant,active])).rows[0].n,2);
+    assert.equal((await client.query("SELECT count(*)::int AS n FROM helixis_claim_proofs WHERE tenant_id=$1 AND subject_ref=$2",[tenant,active])).rows[0].n,1);
+    assert.equal((await client.query("SELECT count(*)::int AS n FROM helixis_claim_proof_assertions WHERE tenant_id=$1 AND subject_ref=$2",[tenant,active])).rows[0].n,2);
+    await client.query("SAVEPOINT immutable_publication");
+    await assert.rejects(()=>client.query("UPDATE helixis_synthetic_evidence_publications SET snapshot='{}' WHERE tenant_id=$1",[tenant]),/append-only/);
+    await client.query("ROLLBACK TO SAVEPOINT immutable_publication");
+    for (const table of ["helixis_evidence_sources","helixis_medication_assertions","helixis_evidence_coverage","helixis_claim_proofs","helixis_claim_proof_assertions"]) {
+      assert.equal((await client.query("SELECT has_table_privilege($1,$2,'SELECT') AS allowed",[role,table])).rows[0].allowed,false);
+    }
+    for (const privilege of ["INSERT","UPDATE","DELETE","TRUNCATE"]) {
+      assert.equal((await client.query("SELECT has_table_privilege($1,'helixis_synthetic_evidence_publications',$2) AS allowed",[role,privilege])).rows[0].allowed,false);
+    }
+    await setRuntime();
     await client.query("SELECT set_config('helixis.tenant_id','',true)");
     assert.equal((await client.query("SELECT * FROM helixis_synthetic_clinical_subjects")).rowCount,0);
     assert.equal((await client.query("SELECT * FROM helixis_synthetic_clinical_subject_grants")).rowCount,0);
+    assert.equal((await client.query("SELECT * FROM helixis_synthetic_evidence_publications")).rowCount,0);
     const expected=[{subjectRef:active,facilityId:facility,caseCode:"MEDICATION_RECONCILIATION_V1",canReadEvidence:true}];
     assert.deepEqual(await list(),expected);
     assert.deepEqual(await subjects.readAuthorizedCases({...query,subjectRef:unrelated}),[]);
@@ -80,10 +102,14 @@ test("synthetic subject grants are exact to tenant, facility, identity and live 
     assert.deepEqual(await subjects.readAuthorizedCases({...query,opaqueCookie:randomBytes(32).toString("base64url")}),[]);
     const actual=await resolveSyntheticClinicalWorkspace(session,cookie,{tenantId:tenant,facilityId:facility,subjectRef:active},{memberships:repo,roles:repo,subjects});
     assert.equal(actual.ok,true);assert.equal(actual.reconciliation.groups[0].assessment.state,"CONFLICTED");
+    assert.equal(actual.evidenceState,"PUBLISHED");assert.equal(actual.proof.status,"CONFLICTED");
+    assert.equal((await subjects.readAuthorizedCases({...query,subjectRef:unrelated,includeEvidence:true})).length,0);
+    assert.equal((await subjects.readAuthorizedCases({...query,subjectRef:active,includeEvidence:false}))[0].publication,undefined);
     await setAdmin();
     await client.query("UPDATE helixis_organization_roles SET permissions=$2 WHERE tenant_id=$1 AND role_id='clinician'",[tenant,["clinical.patient_context.read"]]);
     await setRuntime();
     assert.deepEqual(await list(),[{...expected[0],canReadEvidence:false}]);
+    assert.equal((await subjects.readAuthorizedCases({...query,subjectRef:active,includeEvidence:true}))[0].publication,undefined);
     await setAdmin();
     await client.query("UPDATE helixis_organization_roles SET status='RETIRED' WHERE tenant_id=$1 AND role_id='clinician'",[tenant]);
     await setRuntime();assert.deepEqual(await list(),[]);

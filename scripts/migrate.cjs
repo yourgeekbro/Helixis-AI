@@ -334,6 +334,7 @@ async function verifyDatabaseSchema(client, migrations) {
     "helixis_import_events",
     "helixis_synthetic_clinical_subjects",
     "helixis_synthetic_clinical_subject_grants",
+    "helixis_synthetic_evidence_publications",
   ];
   const relationResult = await client.query(
     "SELECT expected.name, to_regclass('public.' || quote_ident(expected.name))::text AS relation " +
@@ -426,6 +427,7 @@ async function verifyDatabaseSchema(client, migrations) {
     ["helixis_oidc_provider_registrations", "helixis_oidc_provider_admin_validate"],
     ["helixis_oidc_provider_registrations", "helixis_oidc_provider_admin_audit"],
     ["helixis_oidc_provider_registration_events", "helixis_oidc_provider_admin_events_immutable"],
+    ["helixis_synthetic_evidence_publications", "helixis_synthetic_publication_immutable"],
   ];
   const triggerResult = await client.query(
     "SELECT c.relname AS table_name, t.tgname AS trigger_name, t.tgenabled " +
@@ -539,12 +541,13 @@ async function verifyDatabaseSchema(client, migrations) {
     "SELECT c.relname,c.relrowsecurity,c.relforcerowsecurity," +
     "EXISTS (SELECT 1 FROM pg_policy p WHERE p.polrelid=c.oid AND p.polname=CASE " +
     "WHEN c.relname='helixis_synthetic_clinical_subjects' THEN 'helixis_synthetic_subject_tenant' " +
+    "WHEN c.relname='helixis_synthetic_evidence_publications' THEN 'helixis_synthetic_publication_tenant' " +
     "ELSE 'helixis_synthetic_subject_grant_tenant' END) AS tenant_policy " +
     "FROM pg_class c JOIN pg_namespace n ON c.relnamespace=n.oid " +
     "WHERE n.nspname='public' AND c.relname=ANY($1::text[])",
-    [["helixis_synthetic_clinical_subjects","helixis_synthetic_clinical_subject_grants"]],
+    [["helixis_synthetic_clinical_subjects","helixis_synthetic_clinical_subject_grants","helixis_synthetic_evidence_publications"]],
   );
-  if (syntheticRls.rows.length !== 2 || syntheticRls.rows.some(row =>
+  if (syntheticRls.rows.length !== 3 || syntheticRls.rows.some(row =>
     !row.relrowsecurity || !row.relforcerowsecurity || !row.tenant_policy)) {
     fail("MIGRATION_SCHEMA_CHECK_FAILED", "Synthetic subject and grant tables must enforce tenant RLS.");
   }

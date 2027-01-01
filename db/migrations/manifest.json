@@ -331,6 +331,15 @@
         "0009_tenant_authorization.sql",
         "0036_session_organization_directory.sql"
       ]
+    },
+    {
+      "id": "0038_synthetic_evidence_publications.sql",
+      "filename": "0038_synthetic_evidence_publications.sql",
+      "sequence": 40,
+      "dependsOn": [
+        "0003_claim_proofs.sql",
+        "0037_synthetic_clinical_subject_access.sql"
+      ]
     }
   ]
 }

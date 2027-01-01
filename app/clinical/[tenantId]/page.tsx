@@ -52,8 +52,8 @@ export default async function ClinicalWorkspacePage({ params, searchParams }: {
         <Link href={facilityHref}>Back to assigned cases</Link>
         <h2>Medication reconciliation demonstration</h2>
         <p>Fabricated case <code>{result.cases[0].subjectRef}</code></p>
-        {!result.reconciliation ? <div className="auth-blocked"><strong>Evidence access not granted</strong><span>The case grant alone does not provide the clinical evidence-read permission.</span></div> : <>
-          <p>Server-computed from the fixed synthetic medication fixture in the repository, evaluated at {result.reconciliation.evaluatedAt}. This is evidence reconciliation, not a prescribing decision.</p>
+        {!result.reconciliation ? <div className="auth-blocked"><strong>{result.evidenceState === "UNPUBLISHED" ? "Synthetic evidence not published" : "Evidence access not granted"}</strong><span>{result.evidenceState === "UNPUBLISHED" ? "An authorized staging operator must publish this fabricated case before evidence is displayed." : "The case grant alone does not provide the clinical evidence-read permission."}</span></div> : <>
+          <p>Server-computed from the published synthetic evidence snapshot, evaluated at {result.reconciliation.evaluatedAt}. This is evidence reconciliation, not a prescribing decision.</p>
           {result.reconciliation.groups.map(group => <article className="synthetic-evidence-group" key={group.groupKey}>
             <h3>{group.medication.display} {group.medication.strength}</h3>
             <p><strong>Evidence state: {group.assessment.state}</strong> · Review: {group.review.coverage.replaceAll("_", " ")}</p>
@@ -63,7 +63,13 @@ export default async function ClinicalWorkspacePage({ params, searchParams }: {
               <tbody>{group.assertions.map(assertion => <tr key={assertion.id}><td>{assertion.source.displayName}</td><td>{assertion.assertedStatus}</td><td>{assertion.temporal.recordedAt}</td></tr>)}</tbody>
             </table></div>
           </article>)}
-          <p>No durable evidence or review decision has been written. All data on this page comes from a fixed fabricated fixture.</p>
+          {result.proof && <article className="synthetic-evidence-group">
+            <h3>Stored claim proof: {result.proof.status}</h3>
+            <p>Proof <code>{result.proofId}</code> · Evaluated at {result.proof.evaluatedAt}</p>
+            <p>{result.proof.statement}</p>
+            <ul>{result.proof.reasons.map(reason => <li key={reason}>{reason}</li>)}</ul>
+          </article>}
+          <p>Published evidence and proof are durable fabricated snapshots. No clinician review decision has been written.</p>
         </>}
       </section>}
     </>}

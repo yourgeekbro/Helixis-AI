@@ -15,7 +15,10 @@ Helixis supports the development of a verification-first clinical intelligence a
 - [PR #142](https://github.com/yourgeekbro/Helixis-AI/pull/142) merged at `56bbbdc4c86c7a4c5cd1211584d2078aa63f9497`; [main CI](https://github.com/yourgeekbro/Helixis-AI/actions/runs/53159880405) passed. This dashboard selection slice removes the legacy global OIDC requirement from shared organization API/session logout paths. An authenticated person can select a known tenant identifier, resolve their active membership through existing RLS-scoped repositories, and view only assigned active facilities and eligible navigation. 
 - [PR #143](https://github.com/yourgeekbro/Helixis-AI/pull/143) merged at `677e0480e3b085e9075d4bc17108664cb8fa8e25`; [CI](https://github.com/yourgeekbro/Helixis-AI/actions/runs/53163873654), [candidate review](https://github.com/yourgeekbro/Helixis-AI/actions/runs/53163873699) and [post-merge CI](https://github.com/yourgeekbro/Helixis-AI/actions/runs/53164130948) passed. The active organization directory is implemented; approved runtime EXECUTE grant remains necessary.
 - Onboarding [PR #144](https://github.com/yourgeekbro/Helixis-AI/pull/144) merged at `a84644fb33facb629a0a76922c60ebab47b1a921`; [CI](https://github.com/yourgeekbro/Helixis-AI/actions/runs/53164747443), [candidate review](https://github.com/yourgeekbro/Helixis-AI/actions/runs/53164747480) and [main CI](https://github.com/yourgeekbro/Helixis-AI/actions/runs/53165058471) passed. Actual environment configuration, independent review, rate limiting and email delivery remain outstanding.
-- This synthetic clinical scope slice introduces tenant-RLS subject/grant tables and server-rendered fixture reconciliation gated by a live session, active membership, facility, explicit case grant and evidence permission. Exact-head CI, approved synthetic provisioning and role grants are required; no live records or durable review endpoints are exposed.
+- [PR #145](https://github.com/yourgeekbro/Helixis-AI/pull/145) merged at `044ab7be152a12b704121c64e7da82c1430d284d`; [post-merge CI](https://github.com/yourgeekbro/Helixis-AI/actions/runs/53166130082) passed.
+- The synthetic clinical scope slice introduces tenant-RLS subject/grant tables and server-rendered fixture reconciliation gated by a live session, active membership, facility, explicit case grant and evidence permission. Exact-head CI, approved synthetic provisioning and role grants are required; no live records or durable review endpoints are exposed.
+
+- This candidate adds explicit synthetic-only publication through existing evidence and claim-proof repositories; the web role reads only the immutable publication, with no raw clinical table privileges. Staging provisioning, exact-head CI and independent release gates remain required.
 
 ## Capability register
 
@@ -23,10 +26,10 @@ Helixis supports the development of a verification-first clinical intelligence a
 |---|---|---|
 | Identity | OIDC runtime, sessions, organization/facility authorization, administrative APIs and consoles | Verify onboarding and invitation UI; approved environment configuration, delivery and operational controls |
 | SAML | Private Java protocol adapter, PostgreSQL replay/state, mTLS and handoff tests | Institutional key decisions and independent approval |
-| Clinical domain | Typed evidence, medication reconciliation, deterministic claim proof, narrative reconciliation, review services and persistence | Verify synthetic subject grants and fixture workflow; durable evidence, real subject mapping, encounter composition and clinical validation |
+| Clinical domain | Typed evidence, medication reconciliation, deterministic claim proof, narrative reconciliation, review services and persistence | Verify published synthetic evidence and proof; durable review, real subject mapping, encounter composition and clinical validation |
 | Integration | Registry, certification, institutional authorization, preflight, attestations, receipts, readiness evaluator | Synthetic adapter, execution and synchronization runtime, identity mapping and operational UI |
 | Governance | Versioned registers, approval lifecycle, audit chains and platform governance | Approved key custody, operational archive/checkpoints, telemetry, response procedures |
-| Database | 39 ordered migrations, checksum ledger, verification and restricted roles | Approved staging/production provisioning and DBM-007 operational recovery rehearsal |
+| Database | 40 ordered migrations, checksum ledger, verification and restricted roles | Approved staging/production provisioning and DBM-007 operational recovery rehearsal |
 | UI | Public portal and administration pages, isolated synthetic workspaces | Complete organization dashboard and permissions-based navigation; synthetic clinical workspace verification; durable clinical and integration product UI |
 
 ## Active work sequence

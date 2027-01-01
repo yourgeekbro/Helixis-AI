@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import type { AuthTransactionalDatabase } from "../auth/postgres-auth-repository";
+import { validateSyntheticPublication } from "./synthetic-evidence-publication";
 import type { SyntheticSubject, SyntheticSubjectQuery, SyntheticSubjectRepository } from "./synthetic-subject-access";
 
 /** Tenant-scoped, SELECT-only adapter. All authorization conditions are rechecked
@@ -12,7 +13,7 @@ export class PostgresSyntheticSubjectAccessRepository implements SyntheticSubjec
     return this.database.transaction(async tx => {
       await tx.query("SELECT set_config('helixis.tenant_id',$1,true)", [input.tenantId]);
       const result = await tx.query<{
-        subject_ref: string; facility_id: string; case_code: SyntheticSubject["caseCode"]; can_read_evidence: boolean;
+        subject_ref: string; facility_id: string; case_code: SyntheticSubject["caseCode"]; can_read_evidence: boolean; snapshot: unknown;
       }>(
         `WITH eligible AS (
           SELECT m.tenant_id,m.membership_id,mf.facility_id,
@@ -38,22 +39,26 @@ export class PostgresSyntheticSubjectAccessRepository implements SyntheticSubjec
               JOIN public.helixis_organization_roles r ON r.tenant_id=mr.tenant_id AND r.role_id=mr.role_id
               WHERE mr.tenant_id=m.tenant_id AND mr.membership_id=m.membership_id AND r.status<>'ACTIVE')
         )
-        SELECT s.subject_ref,s.facility_id,s.case_code,e.can_read_evidence
+        SELECT s.subject_ref,s.facility_id,s.case_code,e.can_read_evidence,p.snapshot
         FROM eligible e
         JOIN public.helixis_synthetic_clinical_subject_grants g
           ON g.tenant_id=e.tenant_id AND g.membership_id=e.membership_id AND g.facility_id=e.facility_id
         JOIN public.helixis_synthetic_clinical_subjects s
           ON s.tenant_id=g.tenant_id AND s.subject_ref=g.subject_ref AND s.facility_id=g.facility_id
+        LEFT JOIN public.helixis_synthetic_evidence_publications p
+          ON p.tenant_id=s.tenant_id AND p.subject_ref=s.subject_ref
+            AND e.can_read_evidence AND $8::text IS NOT NULL AND $9::boolean
         WHERE s.status='ACTIVE' AND g.revoked_at IS NULL
           AND g.valid_from<=statement_timestamp() AND g.expires_at>statement_timestamp()
           AND ($8::text IS NULL OR s.subject_ref=$8::text)
         ORDER BY s.subject_ref LIMIT 101`,
         [input.tenantId, input.facilityId, input.membershipId, input.issuer, input.subject,
-         input.sessionRef, digest, input.subjectRef ?? null],
+         input.sessionRef, digest, input.subjectRef ?? null, input.includeEvidence === true],
       );
       return result.rows.map(row => ({
         subjectRef: row.subject_ref, facilityId: row.facility_id,
         caseCode: row.case_code, canReadEvidence: row.can_read_evidence === true,
+        ...(row.snapshot != null ? {publication: validateSyntheticPublication(row.snapshot)} : {}),
       }));
     });
   }
