@@ -177,3 +177,14 @@ No CI result, repository owner authorization, completed markdown template or PR 
 - [ ] Confirm the cipher clears the unwrapped DEK after both successful AES-GCM decryption and authentication/key failure.
 - [ ] Review JCE/runtime/diagnostic/crash-dump residual key exposure; do not interpret application array clearing as proof of complete JVM or hardware zeroization.
 - [ ] Verify the institution-approved adapter's exact implementation and runtime evidence independently; the in-memory conformance fixtures do not prove provider-internal erasure.
+
+
+## P94.5 — plaintext identity-envelope buffer handling
+
+- [ ] Confirm the cipher's decrypted identity-envelope array is treated as a temporary owned buffer by SamlIdentityHandoffService.consume.
+- [ ] Confirm the service clears that decrypt-result array after defensive snapshot creation, including exceptional snapshot-construction paths.
+- [ ] Confirm ConsumedHandoff provides defensive access and an idempotent clear operation for its service-owned snapshot.
+- [ ] Confirm the private controller transfers one defensive copy into the response DTO and clears the service-owned snapshot in a finally block.
+- [ ] Confirm the response payload remains byte-for-byte compatible with the Next.js consumer and no handoff/API/session/authorization semantics change.
+- [ ] Review Jackson/JVM/transport buffer handling separately; do not claim complete zeroization or assume application clearing erases framework/runtime copies.
+- [ ] Review the receiving Next.js process's response parsing and plaintext-buffer lifecycle independently.
