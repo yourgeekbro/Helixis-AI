@@ -50,11 +50,45 @@ class SamlKeyProviderFailClosedTest {
     }
 
     @Test
-    void missingWrappingBackendRejectsBothWrapAndUnwrap() {
-        var unavailable = new FailClosedSamlKmsKeyWrapper();
-        assertThrows(IllegalStateException.class, unavailable::currentKeyId);
-        assertThrows(IllegalStateException.class, () -> unavailable.wrap("key-1", new byte[32]));
-        assertThrows(IllegalStateException.class, () -> unavailable.unwrap("key-1", new byte[64]));
+    void missingWrappingBackendRejectsScopedWrapAndUnwrap() {
+        var unavailable = new FailClosedSamlDataKeyWrappingProvider();
+        var context = new SamlDataKeyWrappingContext(
+                "tenant-a", "keycloak", 7,
+                SamlDataKeyWrappingContext.Purpose.IDENTITY_HANDOFF);
+        var wrapped = new SamlWrappedDataKey("opaque-key-reference:v1", new byte[256]);
+        assertTrue(assertThrows(IllegalStateException.class, () ->
+                unavailable.wrap(context, new byte[32])).getMessage()
+                .contains("BACKEND_UNAVAILABLE"));
+        assertTrue(assertThrows(IllegalStateException.class, () ->
+                unavailable.unwrap(context, wrapped)).getMessage()
+                .contains("BACKEND_UNAVAILABLE"));
+    }
+
+    @Test
+    void dataKeyWrappingContextRequiresValidProviderScopeAndPurpose() {
+        assertThrows(IllegalArgumentException.class, () -> new SamlDataKeyWrappingContext(
+                " ", "keycloak", 7, SamlDataKeyWrappingContext.Purpose.IDENTITY_HANDOFF));
+        assertThrows(IllegalArgumentException.class, () -> new SamlDataKeyWrappingContext(
+                "tenant-a", "INVALID_PROVIDER", 7, SamlDataKeyWrappingContext.Purpose.IDENTITY_HANDOFF));
+        assertThrows(IllegalArgumentException.class, () -> new SamlDataKeyWrappingContext(
+                "tenant-a", "keycloak", 0, SamlDataKeyWrappingContext.Purpose.IDENTITY_HANDOFF));
+        assertThrows(NullPointerException.class, () -> new SamlDataKeyWrappingContext(
+                "tenant-a", "keycloak", 7, null));
+    }
+
+    @Test
+    void wrappedDataKeyUsesDefensiveCopiesAndBoundedOpaqueReference() {
+        assertThrows(IllegalArgumentException.class, () ->
+                new SamlWrappedDataKey(" ", new byte[256]));
+        assertThrows(IllegalArgumentException.class, () ->
+                new SamlWrappedDataKey("key-reference:v1", new byte[8]));
+        byte[] ciphertext = new byte[256];
+        SamlWrappedDataKey wrapped = new SamlWrappedDataKey("opaque-key-reference:v7", ciphertext);
+        ciphertext[0] = 1;
+        assertEquals(0, wrapped.wrappedKey()[0]);
+        byte[] exposed = wrapped.wrappedKey();
+        exposed[0] = 2;
+        assertEquals(0, wrapped.wrappedKey()[0]);
     }
 
     @Test
