@@ -31,7 +31,7 @@ CREATE TABLE public.helixis_saml_replay_identifiers (
   identifier_digest TEXT NOT NULL CHECK (identifier_digest ~ '^[a-f0-9]{64}$'),
   created_at TIMESTAMPTZ NOT NULL,
   expires_at TIMESTAMPTZ NOT NULL,
-  PRIMARY KEY (tenant_id, provider_id, identifier_type, identifier_digest),
+  PRIMARY KEY (identifier_type, identifier_digest),
   FOREIGN KEY (tenant_id, provider_id)
     REFERENCES public.helixis_saml_provider_registrations (tenant_id, provider_id),
   CHECK (expires_at > created_at),
