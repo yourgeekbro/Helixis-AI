@@ -111,8 +111,11 @@ public interface SamlProviderAdministration {
                 throw new IllegalArgumentException("idpSsoBinding is required");
             }
             allowedNameIdFormats = Set.copyOf(allowedNameIdFormats);
-            if (allowedNameIdFormats.isEmpty() || allowedNameIdFormats.size() > 8
-                    || allowedNameIdFormats.stream().anyMatch(v -> v == null || v.isBlank() || v.length() > 512)) {
+            if (allowedNameIdFormats.isEmpty() || allowedNameIdFormats.size() > 2
+                    || !Set.of(
+                            "urn:oasis:names:tc:SAML:1.1:nameid-format:unspecified",
+                            "urn:oasis:names:tc:SAML:2.0:nameid-format:persistent")
+                            .containsAll(allowedNameIdFormats)) {
                 throw new IllegalArgumentException("allowedNameIdFormats is invalid");
             }
             if (maxAuthenticationAgeSeconds < 60 || maxAuthenticationAgeSeconds > 3600) {
