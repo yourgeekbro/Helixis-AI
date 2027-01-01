@@ -153,3 +153,12 @@ The contract now has an application-level implementation:
 - The protocol API defaults to disabled. When explicitly enabled, the Spring Security chain requires the exact workload certificate identity; certificate validation includes trust-chain validation by the configured TLS trust store and leaf checks for validity, digitalSignature usage, clientAuth EKU and exact URI SAN.
 
 This application implementation is not production enablement. Institution-owned cryptographic adapter selection/provisioning, mTLS identities, provider approval, independent human review and deployment authorization remain outstanding. OIDC behavior is unchanged.
+
+
+## 10. Next.js envelope validation addendum — 2027-01-01
+
+The Next.js ACS validates the mTLS consume response and its Base64-encoded `identityEnvelopeJson` through a strict server-side parser before session creation. Schema v1 contains only tenant/provider/version, SP entity ID, ACS URL and the identity fields issuer, subject, displayName, authenticatedAt, expiresAt and optional assuranceLevel. The parser uses canonical standard Base64, fatal UTF-8 decoding, exact object-key allow-lists, bounded identity fields and strict UTC ISO instant validation. Unknown claims—including groups, roles, permissions, membership/facility scope and MFA data—are rejected rather than copied or silently accepted.
+
+The parser cross-binds the expected route tenant/provider/version and callback ACS URL to both the authenticated outer consume response and the decrypted inner envelope. It also validates the returned AuthnRequest ID and SP entity ID consistency. Any mismatch fails before `PostgresAuthRepository.createSession()` is called. The existing repository continues to cap the session expiry at the verified identity expiry.
+
+This is a web-application boundary check in addition to Java's SAML validation, AEAD associated-data binding and one-time handoff consume. It does not establish membership or clinical authorization, enable a provider, or satisfy institutional approval or independent human security review.
