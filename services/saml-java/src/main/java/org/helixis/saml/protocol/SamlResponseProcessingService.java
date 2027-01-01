@@ -9,6 +9,7 @@ import org.helixis.saml.registry.SamlAuthenticationTransactionService;
 import org.helixis.saml.registry.SamlProviderConfiguration;
 import org.helixis.saml.registry.SamlProviderRegistry;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 /**
@@ -27,6 +28,7 @@ public final class SamlResponseProcessingService {
     private final ObjectProvider<SamlIdentityHandoffService> handoffServices;
     private final Clock clock;
 
+    @Autowired
     public SamlResponseProcessingService(
             SamlProviderRegistry providers,
             SamlPostBindingDecoder postDecoder,
