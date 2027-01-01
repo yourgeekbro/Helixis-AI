@@ -38,7 +38,7 @@ class SamlKeyProviderFailClosedTest {
     @Test
     void missingVerificationBackendRejectsWithoutFallback() {
         var unavailable = new FailClosedSamlVerificationKeyProvider();
-        assertThrows(IllegalStateException.class, () -> unavailable.resolveTrustedSigningCertificates(provider));
+        assertThrows(IllegalStateException.class, () -> unavailable.resolveTrustedSigningKeys(provider));
     }
 
     @Test
@@ -59,7 +59,7 @@ class SamlKeyProviderFailClosedTest {
 
     @Test
     void activePinnedSyntheticCertificateIsResolved() {
-        var resolver = new SamlVerificationCertificateResolver(p -> provider.signingCertificates());
+        var resolver = new SamlVerificationCertificateResolver(p -> new SamlVerificationKeySet(p.tenantId(), p.providerId(), p.version(), provider.signingCertificates()));
         assertEquals(1, resolver.resolveActiveCertificates(provider, Instant.now()).size());
     }
 
@@ -68,7 +68,7 @@ class SamlKeyProviderFailClosedTest {
         var expiredProvider = provider(certificatePem, fingerprint(certificate),
                 Instant.parse("2020-01-01T00:00:00Z"), Instant.parse("2021-01-01T00:00:00Z"),
                 SamlProviderConfiguration.CertificateStatus.TRUSTED);
-        var resolver = new SamlVerificationCertificateResolver(p -> expiredProvider.signingCertificates());
+        var resolver = new SamlVerificationCertificateResolver(p -> new SamlVerificationKeySet(p.tenantId(), p.providerId(), p.version(), expiredProvider.signingCertificates()));
         assertThrows(IllegalStateException.class,
                 () -> resolver.resolveActiveCertificates(expiredProvider, Instant.now()));
     }
@@ -78,7 +78,7 @@ class SamlKeyProviderFailClosedTest {
         var revokedProvider = provider(certificatePem, fingerprint(certificate),
                 certificate.getNotBefore().toInstant(), certificate.getNotAfter().toInstant(),
                 SamlProviderConfiguration.CertificateStatus.REVOKED);
-        var resolver = new SamlVerificationCertificateResolver(p -> revokedProvider.signingCertificates());
+        var resolver = new SamlVerificationCertificateResolver(p -> new SamlVerificationKeySet(p.tenantId(), p.providerId(), p.version(), revokedProvider.signingCertificates()));
         assertThrows(IllegalStateException.class,
                 () -> resolver.resolveActiveCertificates(revokedProvider, Instant.now()));
     }
@@ -88,7 +88,7 @@ class SamlKeyProviderFailClosedTest {
         var badProvider = provider(certificatePem, "0".repeat(64),
                 certificate.getNotBefore().toInstant(), certificate.getNotAfter().toInstant(),
                 SamlProviderConfiguration.CertificateStatus.TRUSTED);
-        var resolver = new SamlVerificationCertificateResolver(p -> badProvider.signingCertificates());
+        var resolver = new SamlVerificationCertificateResolver(p -> new SamlVerificationKeySet(p.tenantId(), p.providerId(), p.version(), badProvider.signingCertificates()));
         assertThrows(IllegalArgumentException.class,
                 () -> resolver.resolveActiveCertificates(badProvider, Instant.now()));
     }
