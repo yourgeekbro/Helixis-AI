@@ -52,6 +52,8 @@ test("Synthetic external OIDC and institutional onboarding with PostgreSQL and C
     await client.query("GRANT SELECT,INSERT ON helixis_organizations,helixis_organization_memberships,helixis_organization_roles,helixis_membership_roles,helixis_organization_access_events TO stageauth");
     await client.query("GRANT SELECT ON helixis_membership_facilities,helixis_organization_facilities TO stageauth");
     await client.query("GRANT INSERT ON helixis_platform_organization_review_queue TO stageauth");
+    await client.query("GRANT SELECT ON helixis_oidc_provider_registrations TO stageauth");
+    const scoped=redirect+"/stage-institution/demo";
     const authUrl="postgres://stageauth:"+password+"@127.0.0.1:39473/postgres?sslmode=verify-full&sslrootcert="+encodeURIComponent(cert);
     const crypto=require("node:crypto");
     const {privateKey,publicKey}=crypto.generateKeyPairSync("rsa",{modulusLength:2048});
@@ -67,16 +69,16 @@ test("Synthetic external OIDC and institutional onboarding with PostgreSQL and C
         grant_types_supported:["authorization_code"],id_token_signing_alg_values_supported:["RS256"],
         token_endpoint_auth_methods_supported:["none"],code_challenge_methods_supported:["S256"]});
       if(pathname==="/keys"){jwks++;return json({keys:[{...publicKey.export({format:"jwk"}),kid:"stage",alg:"RS256",use:"sig"}]})}
-      if(pathname==="/authorize"&&q.get("redirect_uri")===redirect&&q.get("client_id")==="demo"&&q.get("code_challenge_method")==="S256"&&q.get("nonce")){
+      if(pathname==="/authorize"&&[redirect,scoped].includes(q.get("redirect_uri"))&&q.get("client_id")==="demo"&&q.get("code_challenge_method")==="S256"&&q.get("nonce")){
         const code=randomUUID();
         pending.set(code,{q,person});
-        res.writeHead(302,{Location:redirect+"?"+new URLSearchParams({state:q.get("state"),code})});return res.end();
+        res.writeHead(302,{Location:q.get("redirect_uri")+"?"+new URLSearchParams({state:q.get("state"),code})});return res.end();
       }
       if(pathname==="/token"){
         let data="";for await(const chunk of req)data+=chunk;
         const form=new URLSearchParams(data),code=form.get("code"),record=pending.get(code);
         pending.delete(code);
-        if(record&&form.get("client_id")==="demo"&&form.get("redirect_uri")===redirect&&
+        if(record&&form.get("client_id")==="demo"&&form.get("redirect_uri")===record.q.get("redirect_uri")&&
           createHash("sha256").update(form.get("code_verifier")||"").digest("base64url")===record.q.get("code_challenge")){
           exchanges++;
           const now=Math.floor(Date.now()/1000),sub=record.person;
@@ -131,9 +133,9 @@ test("Synthetic external OIDC and institutional onboarding with PostgreSQL and C
 
   const open=route=>call("/url",{url:origin+route});
   const api=(route,method="GET",body)=>call("/execute/async",{script:"const done=arguments[3];fetch(arguments[0],{method:arguments[1],headers:{'Content-Type':'application/json'},body:arguments[2]?JSON.stringify(arguments[2]):undefined}).then(async r=>done({status:r.status,data:await r.json().catch(()=>null)})).catch(()=>done({status:0}))",args:[route,method,body||null]});
-  const login=async name=>{
+  const login=async (name,suffix="")=>{
     person=name;
-    await open("/api/auth/oidc/start");
+    await open("/api/auth/oidc/start"+suffix);
     console.log("Sign-in result",name,await run("location.pathname"));
     assert.equal(await run("location.pathname"),"/dashboard");
     const session=(await call("/cookie")).find(c=>c.name==="__Host-helixis_session");
@@ -172,5 +174,16 @@ test("Synthetic external OIDC and institutional onboarding with PostgreSQL and C
   assert.equal(exchanges,3);
   assert.equal((await client.query("SELECT count(*) FROM helixis_organizations")).rows[0].count,"1");
   console.log("Verified isolation, unverified identity denial, logout and PKCE",exchanges,"exchanges, JWKS requests",jwks);
+  await client.query("INSERT INTO helixis_organizations(tenant_id,name,organization_type,status,owner_issuer,owner_subject,created_at,updated_at) VALUES ('stage-institution','Synthetic Network','HOSPITAL','ACTIVE',$1,'institution-owner',now(),now())",[issuer]);
+  await client.query("INSERT INTO helixis_oidc_provider_registrations(tenant_id,provider_id,display_name,status,issuer_url,client_id,redirect_uri,client_authentication) VALUES ('stage-institution','demo','Synthetic SSO','DISABLED',$1,'demo',$2,'none')",[issuer,scoped]);
+  const suffix="/stage-institution/demo";
+  assert.equal((await api("/api/auth/oidc/start"+suffix)).status,404);
+  await client.query("UPDATE helixis_oidc_provider_registrations SET status='ENABLED' WHERE tenant_id='stage-institution'");
+  assert.equal((await api("/api/auth/oidc/start/"+tenant+"/demo")).status,404);
+  await login("institution-owner",suffix);
+  assert.equal((await api(route)).status,404);
+  await logout();
+  assert.equal(exchanges,4);
+  console.log("Scoped OIDC route, disabled and wrong tenant checks passed");
   }finally{await client.end()}
 });
