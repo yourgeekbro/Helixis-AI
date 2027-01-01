@@ -282,11 +282,10 @@ public final class JdbcSamlProviderAdministration implements SamlProviderAdminis
             }
             String encoded = pem.replace(begin, "").replace(end, "").replaceAll("\\s", "");
             byte[] der = Base64.getDecoder().decode(encoded);
-            var input = new ByteArrayInputStream(der);
-            X509Certificate certificate = (X509Certificate) CertificateFactory.getInstance("X.509")
-                    .generateCertificate(input);
-            if (input.available() != 0) {
-                throw new IllegalArgumentException("Trailing certificate data is not permitted");
+            var parsed = CertificateFactory.getInstance("X.509")
+                    .generateCertificates(new ByteArrayInputStream(der));
+            if (parsed.size() != 1 || !(parsed.iterator().next() instanceof X509Certificate certificate)) {
+                throw new IllegalArgumentException("Exactly one X.509 certificate is required");
             }
             return certificate;
         } catch (Exception invalid) {
