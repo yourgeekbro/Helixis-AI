@@ -102,3 +102,10 @@ Additional Java-specific review items:
 - [ ] Confirm no SAML-derived identity can create membership, facility scope, role, permission, product grant or clinical access.
 
 The reviewer must issue a separate scoped decision for this exact Java candidate. A positive decision may authorize only a bounded service implementation experiment if the reviewer explicitly says so. It does not approve production deployment, institutional IdP activation, database migration or clinical access. See the candidate review record for the requested decision categories and attestation fields.
+
+
+## Owner authorization update — 2027-01-01
+
+The project owner has authorized proceeding with implementation and has superseded prior candidate NO-GO/NOT-APPROVED dispositions as implementation blockers. The full SAML implementation may proceed. Consolidated validation is deferred until implementation completion, and independent testing/review is required before launch.
+
+The checklist remains the planned pre-launch independent validation scope. Its existence does not mean validation has already occurred. The implementation team must retain the P88 invariants and use this checklist to organize the final independent assessment.
