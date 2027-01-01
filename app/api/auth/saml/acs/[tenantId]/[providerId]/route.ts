@@ -2,11 +2,11 @@ import { NextRequest, NextResponse } from "next/server";
 import {
   consumeSamlHandoff,
   validateSamlResponse,
-} from "../../../../../../../lib/server/auth/saml-protocol-service-client";
-import type { VerifiedIdentity } from "../../../../../../lib/server/auth/contracts";
-import { getPostgresAuthRepository } from "../../../../../../lib/server/auth/postgres-auth-runtime";
-import { loadOidcInfrastructureConfiguration } from "../../../../../../lib/server/auth/oidc-runtime-config";
-import { HELIXIS_SESSION_COOKIE } from "../../../../../../lib/server/auth/require-current-session";
+} from "../../../../../../../../lib/server/auth/saml-protocol-service-client";
+import type { VerifiedIdentity } from "../../../../../../../lib/server/auth/contracts";
+import { getPostgresAuthRepository } from "../../../../../../../lib/server/auth/postgres-auth-runtime";
+import { loadOidcInfrastructureConfiguration } from "../../../../../../../lib/server/auth/oidc-runtime-config";
+import { HELIXIS_SESSION_COOKIE } from "../../../../../../../lib/server/auth/require-current-session";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
