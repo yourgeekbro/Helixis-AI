@@ -1,4 +1,4 @@
-import https from "node:https";
+import * as https from "node:https";
 import type { IncomingMessage } from "node:http";
 
 export interface SamlProviderStartContext {
