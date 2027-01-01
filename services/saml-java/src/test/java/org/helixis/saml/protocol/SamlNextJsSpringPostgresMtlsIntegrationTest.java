@@ -11,8 +11,6 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
-import java.security.SecureRandom;
-import java.security.cert.X509Certificate;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.PreparedStatement;
@@ -36,7 +34,6 @@ import org.helixis.saml.registry.SamlAuthenticationTransaction;
 import org.helixis.saml.registry.SamlProtocolStateStore;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
-import org.springframework.boot.SpringApplication;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.context.annotation.Bean;
@@ -46,9 +43,6 @@ import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.boot.web.context.WebServerApplicationContext;
 
 import javax.crypto.Cipher;
-import javax.crypto.spec.OAEPParameterSpec;
-import javax.crypto.spec.PSource;
-import java.security.spec.MGF1ParameterSpec;
 
 /**
  * Cross-component assurance: the real TypeScript Next.js protocol client calls
@@ -152,9 +146,9 @@ class SamlNextJsSpringPostgresMtlsIntegrationTest {
                     "the Response and Assertion IDs must both be recorded");
             assertEquals(0, database.count("helixis_saml_identity_handoffs"),
                     "the valid handoff must be deleted by its one-time consume");
-            assertEquals(2, database.countReplayType("RESPONSE", 1) ? 1 : 0,
+            assertTrue(database.countReplayType("RESPONSE", 1),
                     "exactly one Response replay digest must be recorded");
-            assertEquals(2, database.countReplayType("ASSERTION", 1) ? 1 : 0,
+            assertTrue(database.countReplayType("ASSERTION", 1),
                     "exactly one Assertion replay digest must be recorded");
         } finally {
             if (context != null) {
@@ -217,9 +211,7 @@ class SamlNextJsSpringPostgresMtlsIntegrationTest {
                 public byte[] wrap(String keyId, byte[] plaintextDataKey) {
                     try {
                         Cipher cipher = Cipher.getInstance("RSA/ECB/OAEPWithSHA-256AndMGF1Padding");
-                        cipher.init(Cipher.ENCRYPT_MODE, fixtures.certificate().getPublicKey(),
-                                new OAEPParameterSpec("SHA-256", "MGF1",
-                                        MGF1ParameterSpec.SHA256, PSource.PSpecified.DEFAULT));
+                        cipher.init(Cipher.ENCRYPT_MODE, fixtures.certificate().getPublicKey());
                         return cipher.doFinal(plaintextDataKey);
                     } catch (Exception failure) {
                         throw new IllegalStateException("Synthetic test key wrapping failed", failure);
@@ -230,9 +222,7 @@ class SamlNextJsSpringPostgresMtlsIntegrationTest {
                 public byte[] unwrap(String keyId, byte[] wrappedDataKey) {
                     try {
                         Cipher cipher = Cipher.getInstance("RSA/ECB/OAEPWithSHA-256AndMGF1Padding");
-                        cipher.init(Cipher.DECRYPT_MODE, fixtures.privateKey(),
-                                new OAEPParameterSpec("SHA-256", "MGF1",
-                                        MGF1ParameterSpec.SHA256, PSource.PSpecified.DEFAULT));
+                        cipher.init(Cipher.DECRYPT_MODE, fixtures.privateKey());
                         return cipher.doFinal(wrappedDataKey);
                     } catch (Exception failure) {
                         throw new IllegalStateException("Synthetic test key unwrapping failed", failure);
@@ -697,8 +687,7 @@ class SamlNextJsSpringPostgresMtlsIntegrationTest {
         }
 
         private Connection ownerConnection() throws Exception {
-            return DriverManager.getConnection(adminJdbcUrl.replaceFirst("/[^/?]+(?=\\?.*$|$)",
-                    "/" + databaseName), adminUsername, adminPassword);
+            return DriverManager.getConnection(jdbcUrl, adminUsername, adminPassword);
         }
 
         @Override
@@ -718,8 +707,6 @@ class SamlNextJsSpringPostgresMtlsIntegrationTest {
         String suffix = query < 0 ? "" : adminUrl.substring(query);
         return base.substring(0, base.lastIndexOf('/') + 1) + databaseName + suffix;
     }
-
-    private static void runSqlRoleCreation() {}
 
     private static String quoteIdentifier(String value) {
         return "\"" + value.replace("\"", "\"\"") + "\"";
