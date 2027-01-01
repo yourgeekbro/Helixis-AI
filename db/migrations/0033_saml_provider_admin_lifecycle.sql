@@ -68,11 +68,11 @@ BEGIN
 
     configuration_changed :=
       ROW(NEW.display_name,NEW.idp_entity_id,NEW.idp_sso_url,NEW.idp_sso_binding,
-          NEW.sp_entity_id,NEW.acs_url,NEW.want_assertions_signed,NEW.want_response_signed,
+          NEW.sp_entity_id,NEW.acs_url,NEW.allow_assertion_signature,NEW.allow_response_signature,
           NEW.authn_requests_signed,NEW.allowed_name_id_formats,NEW.max_authentication_age_seconds)
       IS DISTINCT FROM
       ROW(OLD.display_name,OLD.idp_entity_id,OLD.idp_sso_url,OLD.idp_sso_binding,
-          OLD.sp_entity_id,OLD.acs_url,OLD.want_assertions_signed,OLD.want_response_signed,
+          OLD.sp_entity_id,OLD.acs_url,OLD.allow_assertion_signature,OLD.allow_response_signature,
           OLD.authn_requests_signed,OLD.allowed_name_id_formats,OLD.max_authentication_age_seconds);
 
     IF configuration_changed THEN
