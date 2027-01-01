@@ -295,6 +295,15 @@
         "0009_tenant_authorization.sql",
         "0031_oidc_provider_admin_lifecycle.sql"
       ]
+    },
+    {
+      "id": "0034_saml_protocol_state.sql",
+      "filename": "0034_saml_protocol_state.sql",
+      "sequence": 36,
+      "dependsOn": [
+        "0032_saml_provider_registry.sql",
+        "0033_saml_provider_admin_lifecycle.sql"
+      ]
     }
   ]
 }
