@@ -1,0 +1,125 @@
+package org.helixis.saml.registry;
+
+import java.net.URI;
+import java.util.Set;
+
+/**
+ * Control-plane port for tenant-authorized SAML provider administration.
+ *
+ * Every mutation is optimistic-versioned and must execute in one database
+ * transaction. The persistence implementation binds the verified actor fields
+ * to transaction-local helixis.saml_provider_admin_* settings before writing.
+ * Database triggers remain the final enforcement point for permission, recent
+ * MFA, lifecycle transitions, dual-identity approval and append-only audit.
+ */
+public interface SamlProviderAdministration {
+
+    SamlProviderConfiguration register(
+            SamlProviderAdminActor actor,
+            RegistrationDraft draft);
+
+    SamlProviderConfiguration updateConfiguration(
+            SamlProviderAdminActor actor,
+            String providerId,
+            long expectedVersion,
+            RegistrationDraft draft);
+
+    SamlProviderConfiguration requestEnable(
+            SamlProviderAdminActor actor,
+            String providerId,
+            long expectedVersion);
+
+    SamlProviderConfiguration approveEnable(
+            SamlProviderAdminActor actor,
+            String providerId,
+            long expectedVersion);
+
+    SamlProviderConfiguration disable(
+            SamlProviderAdminActor actor,
+            String providerId,
+            long expectedVersion);
+
+    void addSigningCertificate(
+            SamlProviderAdminActor actor,
+            String providerId,
+            CertificateMaterial certificate);
+
+    void retireSigningCertificate(
+            SamlProviderAdminActor actor,
+            String providerId,
+            String certificateId);
+
+    void revokeSigningCertificate(
+            SamlProviderAdminActor actor,
+            String providerId,
+            String certificateId);
+
+    record RegistrationDraft(
+            String displayName,
+            String idpEntityId,
+            URI idpSsoUrl,
+            SamlProviderConfiguration.Binding idpSsoBinding,
+            String spEntityId,
+            URI assertionConsumerServiceUrl,
+            boolean authnRequestsSigned,
+            Set<String> allowedNameIdFormats,
+            int maxAuthenticationAgeSeconds) {
+        public RegistrationDraft {
+            if (displayName == null || displayName.isBlank() || displayName.length() > 120) {
+                throw new IllegalArgumentException("displayName is required and bounded");
+            }
+            if (idpEntityId == null || idpEntityId.isBlank() || idpEntityId.length() > 2048) {
+                throw new IllegalArgumentException("idpEntityId is required and bounded");
+            }
+            if (spEntityId == null || spEntityId.isBlank() || spEntityId.length() > 2048) {
+                throw new IllegalArgumentException("spEntityId is required and bounded");
+            }
+            if (idpSsoUrl == null || !"https".equalsIgnoreCase(idpSsoUrl.getScheme())
+                    || idpSsoUrl.getHost() == null || idpSsoUrl.getUserInfo() != null
+                    || idpSsoUrl.getFragment() != null) {
+                throw new IllegalArgumentException("idpSsoUrl must be an absolute HTTPS URI");
+            }
+            if (assertionConsumerServiceUrl == null
+                    || !"https".equalsIgnoreCase(assertionConsumerServiceUrl.getScheme())
+                    || assertionConsumerServiceUrl.getHost() == null
+                    || assertionConsumerServiceUrl.getUserInfo() != null
+                    || assertionConsumerServiceUrl.getFragment() != null) {
+                throw new IllegalArgumentException("assertionConsumerServiceUrl must be an absolute HTTPS URI");
+            }
+            if (idpSsoBinding == null) {
+                throw new IllegalArgumentException("idpSsoBinding is required");
+            }
+            allowedNameIdFormats = Set.copyOf(allowedNameIdFormats);
+            if (allowedNameIdFormats.isEmpty() || allowedNameIdFormats.size() > 8
+                    || allowedNameIdFormats.stream().anyMatch(v -> v == null || v.isBlank() || v.length() > 512)) {
+                throw new IllegalArgumentException("allowedNameIdFormats is invalid");
+            }
+            if (maxAuthenticationAgeSeconds < 60 || maxAuthenticationAgeSeconds > 3600) {
+                throw new IllegalArgumentException("maxAuthenticationAgeSeconds must be 60..3600");
+            }
+        }
+    }
+
+    /**
+     * PEM and fingerprint are supplied by the trusted admin adapter, then
+     * parsed and recomputed by the persistence layer; caller values are not
+     * accepted as proof of certificate identity.
+     */
+    record CertificateMaterial(
+            String certificateId,
+            String certificatePem,
+            String expectedSha256Fingerprint) {
+        public CertificateMaterial {
+            if (certificateId == null || certificateId.isBlank() || certificateId.length() > 128) {
+                throw new IllegalArgumentException("certificateId is required and bounded");
+            }
+            if (certificatePem == null || certificatePem.length() < 100 || certificatePem.length() > 32768) {
+                throw new IllegalArgumentException("certificatePem is required and bounded");
+            }
+            if (expectedSha256Fingerprint == null
+                    || !expectedSha256Fingerprint.matches("[a-f0-9]{64}")) {
+                throw new IllegalArgumentException("expectedSha256Fingerprint must be lowercase SHA-256 hex");
+            }
+        }
+    }
+}
