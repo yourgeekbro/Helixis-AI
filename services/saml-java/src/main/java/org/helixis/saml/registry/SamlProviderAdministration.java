@@ -107,8 +107,8 @@ public interface SamlProviderAdministration {
             if (!allowAssertionSignature && !allowResponseSignature) {
                 throw new IllegalArgumentException("At least one signed Assertion or signed Response mode must be allowed");
             }
-            if (idpSsoBinding == null) {
-                throw new IllegalArgumentException("idpSsoBinding is required");
+            if (idpSsoBinding != SamlProviderConfiguration.Binding.HTTP_REDIRECT) {
+                throw new IllegalArgumentException("P88 supports only HTTP-Redirect for outbound AuthnRequest");
             }
             allowedNameIdFormats = Set.copyOf(allowedNameIdFormats);
             if (allowedNameIdFormats.isEmpty() || allowedNameIdFormats.size() > 2
