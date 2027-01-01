@@ -265,6 +265,7 @@ class SamlNextJsSpringPostgresMtlsIntegrationTest {
         }
         ProcessBuilder builder = new ProcessBuilder(node, script.toString(), mode).redirectErrorStream(true);
         Map<String, String> environment = builder.environment();
+        environment.put("NODE_NO_WARNINGS", "1");
         environment.put("HELIXIS_SAML_PROTOCOL_SERVICE_URL", serviceUrl);
         environment.put("HELIXIS_SAML_PROTOCOL_CLIENT_CERT_PEM", clientCertificate);
         environment.put("HELIXIS_SAML_PROTOCOL_CLIENT_KEY_PEM", clientKey);
@@ -293,7 +294,13 @@ class SamlNextJsSpringPostgresMtlsIntegrationTest {
         if (process.exitValue() != 0) {
             throw new IllegalStateException("Node SAML protocol client bridge failed: " + text);
         }
-        return JSON.readTree(text);
+        // Runtime diagnostics can be written to the merged stream by Node or
+        // dependencies. The bridge emits exactly one JSON result as its last line.
+        String jsonLine = java.util.Arrays.stream(text.split("\\R"))
+                .filter(line -> !line.isBlank())
+                .reduce((first, last) -> last)
+                .orElseThrow(() -> new IllegalStateException("Node SAML protocol client returned no JSON result"));
+        return JSON.readTree(jsonLine);
     }
 
     private static String queryParameter(URI uri, String name) {
