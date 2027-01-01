@@ -22,7 +22,8 @@ The implementation branch contains:
 - OpenSAML SP-initiated HTTP-Redirect AuthnRequest generation.
 - Bounded HTTP-POST decoding, hardened XML parsing, XMLDSig verification and strict semantic validation.
 - Deterministic NameID identity mapping and versioned encrypted handoff envelope.
-- Opt-in internal mTLS endpoints for start, response validation and handoff consumption.
+- Opt-in internal mTLS endpoints for provider context, start, response validation and handoff consumption.
+- Next.js start and ACS facade routes, a strict mTLS Java-service client, signed initiation-context cookie and integration with the existing opaque web-session repository.
 
 **All SAML, mTLS and handoff-crypto switches are disabled by default.** No test, build, migration execution or production security validation is claimed. Per owner direction, consolidated testing is deferred until implementation is complete; independent testing/review remains mandatory before launch.
 
@@ -93,10 +94,21 @@ The signing key is resolved by exact tenant/provider/configuration version throu
 
 No concrete KMS/HSM adapter is included. Handoff crypto is inactive until an institution KMS adapter is supplied and explicitly enabled. KMS keys and private material must not be stored in PostgreSQL or source control.
 
+## Next.js start and ACS integration
+
+- `GET /api/auth/saml/start/{tenantId}/{providerId}` requires a same-origin top-level navigation, obtains trusted provider context over mTLS, checks that the registered ACS URL is the canonical app callback, asks Java to create the AuthnRequest and redirects only to the registered IdP SSO origin/path.
+- The start route sets two short-lived `__Host-` cookies: a random 256-bit browser-correlation value and a separate HMAC-signed initiation context containing provider version, AuthnRequest ID, IdP/SP identifiers and ACS binding. Both are HttpOnly, Secure, SameSite=None, Path=/ and expire after five minutes.
+- `POST /api/auth/saml/acs/{tenantId}/{providerId}` reads the original form body without parsing it, enforces the 256 KiB limit and forwards it over mTLS. It immediately consumes the returned one-time handoff and checks the envelope schema, tenant/provider/version, AuthnRequest ID, SP entity, ACS URL, exact IdP issuer and canonical NameID subject.
+- Only after those checks does Next.js call the existing `PostgresAuthRepository.createSession`. Session expiry is capped by the SAML identity expiry. The route creates no tenant membership, facility grant, role, capability or clinical authorization.
+- The mTLS client requires `HELIXIS_SAML_SERVICE_URL`, `HELIXIS_SAML_CLIENT_CERT_PEM`, `HELIXIS_SAML_CLIENT_KEY_PEM` and `HELIXIS_SAML_SERVICE_CA_PEM`. The signed context cookie requires a separate 256-bit `HELIXIS_SAML_CONTEXT_COOKIE_KEY`. The client certificate URI SAN must exactly match Java's `HELIXIS_SAML_EXPECTED_WORKLOAD_URI`.
+
+The routes are present but cannot complete a production login until the Java KMS/HSM wrapper, SP signing-key provider, database grants, deployment certificates and operator switches are configured.
+
 ## Private mTLS API
 
 The internal endpoints are registered only when all three switches are true: `helixis.saml.enabled`, `helixis.saml.mtls.enabled` and `helixis.saml.crypto.enabled`.
 
+- `GET /internal/v1/saml/providers/{tenantId}/{providerId}/start-context`: returns non-secret trusted provider context.
 - `POST /internal/v1/saml/requests`: resolves the enabled provider from the tenant-scoped registry, checks the caller's expected version and ACS URL, creates the durable transaction and returns the IdP redirect URI.
 - `POST /internal/v1/saml/responses/validate/{tenantId}/{providerId}`: accepts only the original `application/x-www-form-urlencoded` body, enforces the raw body limit and returns only the opaque handoff code.
 - `POST /internal/v1/saml/handoffs/consume`: atomically consumes the one-time code and returns the versioned identity envelope as JSON.
@@ -109,8 +121,9 @@ The private body-limit filter runs only after workload authentication and bounds
 
 - Concrete institution KMS/HSM key wrapper and deployment secret integration.
 - Concrete SP signing-key provider, including key rotation and certificate/public-metadata alignment.
-- Next.js start and ACS facade routes, browser correlation cookie lifecycle, private mTLS client and strict handoff envelope validation.
-- Integration with the existing Helixis identity/session pipeline while preserving tenant membership, facility scope, roles and clinical authorization boundaries.
+- Provider registration/administration UI and API integration for authorized tenant administrators.
+- Production database role provisioning, expiry cleanup and deployment certificates.
+- Independent build, migration, functional and security validation before launch.
 - Operational deployment, DB-role provisioning, expiry cleanup and observability without sensitive payload logging.
 
 ## Validation and build
