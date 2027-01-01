@@ -224,7 +224,7 @@ test("SAML protocol state is tenant-isolated, least-privileged, atomic under rep
       rolbypassrls: false,
     }]);
 
-    const privilegeState = await admin.query(
+    const privilegeState = await app.query(
       "SELECT " +
       "has_column_privilege($1,'public.helixis_saml_provider_registrations','tenant_id','SELECT') AS provider_tenant, " +
       "has_column_privilege($1,'public.helixis_saml_provider_registrations','provider_id','SELECT') AS provider_id, " +
