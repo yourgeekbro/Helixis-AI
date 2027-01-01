@@ -10,8 +10,10 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * Dedicated write channel for SAML protocol state only. It is not the provider
- * administration datasource and receives no provider or application-session grants.
+ * Dedicated write channel for SAML protocol state. Its role writes only protocol
+ * state and receives a column-scoped, FORCE-RLS-protected read of provider lifecycle
+ * metadata (tenant_id, provider_id, version, status) for atomic enabled/version gates.
+ * It receives no provider configuration, certificate, administration or session grants.
  */
 @Configuration
 public class SamlProtocolStateDataSourceConfiguration {
