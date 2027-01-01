@@ -234,13 +234,13 @@ public final class SamlResponseSemanticValidator {
     private static void validateAuthnContext(Assertion assertion) {
         AuthnStatement statement = assertion.getAuthnStatements().getFirst();
         AuthnContext context = statement.getAuthnContext();
-        if (context == null || context.getAuthnContextClassRefs().size() != 1
-                || context.getAuthnContextDecl() != null
+        if (context == null || context.getAuthnContextClassRef() == null
+                || context.getAuthContextDecl() != null
                 || context.getAuthnContextDeclRef() != null) {
             throw invalid("AuthnContext must contain exactly one AuthnContextClassRef");
         }
-        requireSafeValue(context.getAuthnContextClassRefs().getFirst().getURI(),
-                "AuthnContextClassRef", 512);
+        AuthnContextClassRef classRef = context.getAuthnContextClassRef();
+        requireSafeValue(classRef.getURI(), "AuthnContextClassRef", 512);
         // Assurance is omitted until an institution-approved class-ref mapping exists.
     }
 
