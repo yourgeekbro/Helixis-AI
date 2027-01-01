@@ -1,12 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireWebSession } from "./session-security";
-import { getOidcRuntime, getPostgresAuthRepository } from "./postgres-auth-runtime";
+import { getPostgresAuthRepository } from "./postgres-auth-runtime";
+import { loadOidcInfrastructureConfiguration } from "./oidc-runtime-config";
 import { getPostgresOrganizationAccessRepository } from "./postgres-authorization-runtime";
 import { resolveOrganizationAccess, type OrganizationAccessContext } from "./organization-access";
 import type { VerifiedIdentity } from "./contracts";
 
 export type OrganizationApiContext = {
-  runtime: ReturnType<typeof getOidcRuntime>;
+  runtime: ReturnType<typeof loadOidcInfrastructureConfiguration>;
   principal: VerifiedIdentity;
   access: OrganizationAccessContext;
   repository: ReturnType<typeof getPostgresOrganizationAccessRepository>;
@@ -24,7 +25,7 @@ function jsonError(error: string, status: number): NextResponse {
 
 
 export type AuthenticatedApiContext = {
-  runtime: ReturnType<typeof getOidcRuntime>;
+  runtime: ReturnType<typeof loadOidcInfrastructureConfiguration>;
   principal: VerifiedIdentity;
   repository: ReturnType<typeof getPostgresOrganizationAccessRepository>;
 };
@@ -37,9 +38,9 @@ export async function resolveAuthenticatedApiContext(
   request: NextRequest,
   mutation = false,
 ): Promise<AuthenticatedApiContextResult> {
-  let runtime: ReturnType<typeof getOidcRuntime>;
+  let runtime: ReturnType<typeof loadOidcInfrastructureConfiguration>;
   try {
-    runtime = getOidcRuntime();
+    runtime = loadOidcInfrastructureConfiguration();
   } catch {
     return { ok: false, response: jsonError("AUTH_CONFIGURATION_UNAVAILABLE", 503) };
   }
@@ -71,9 +72,9 @@ export async function resolveOrganizationApiContext(
   tenantId: string,
   mutation = false,
 ): Promise<OrganizationApiContextResult> {
-  let runtime: ReturnType<typeof getOidcRuntime>;
+  let runtime: ReturnType<typeof loadOidcInfrastructureConfiguration>;
   try {
-    runtime = getOidcRuntime();
+    runtime = loadOidcInfrastructureConfiguration();
   } catch {
     return { ok: false, response: jsonError("AUTH_CONFIGURATION_UNAVAILABLE", 503) };
   }
