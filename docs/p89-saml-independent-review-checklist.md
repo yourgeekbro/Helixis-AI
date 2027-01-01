@@ -188,3 +188,15 @@ No CI result, repository owner authorization, completed markdown template or PR 
 - [ ] Confirm the response payload remains byte-for-byte compatible with the Next.js consumer and no handoff/API/session/authorization semantics change.
 - [ ] Review Jackson/JVM/transport buffer handling separately; do not claim complete zeroization or assume application clearing erases framework/runtime copies.
 - [ ] Review the receiving Next.js process's response parsing and plaintext-buffer lifecycle independently.
+
+
+## P94.6 — Next.js plaintext handoff buffer review
+
+- [ ] Verify the Node protocol client owns copies of incoming HTTP response chunks and clears them on response success, invalid content type, malformed JSON, stream abort/close and size-limit failure.
+- [ ] Verify the assembled response-body Buffer is cleared after parsing on both success and failure.
+- [ ] Verify the strict handoff parser clears the Base64-decoded plaintext-envelope Buffer after UTF-8/JSON parsing and after every subsequent schema/binding rejection.
+- [ ] Verify ACS clears each bounded raw SAML POST stream chunk and the assembled request Buffer after forwarding, including request size and transport failures.
+- [ ] Verify the mutable outer consume-response object's encoded envelope string reference is blanked immediately after strict parsing on both accepted and rejected envelopes.
+- [ ] Verify the response schema, tenant/provider/version/ACS binding, identity-only claims, one-time consume and existing Helixis session behavior are byte/behavior compatible.
+- [ ] Review immutable JavaScript strings, TextDecoder/JSON/V8 allocations, TLS/HTTP buffers, diagnostics, garbage collection and downstream session persistence as runtime residual-copy limitations; do not claim full Node.js zeroization.
+- [ ] Verify no SAML-derived groups, roles, memberships, facilities, permissions or clinical grants enter the VerifiedIdentity/session contract.
