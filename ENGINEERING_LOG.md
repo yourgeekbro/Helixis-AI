@@ -2644,3 +2644,8 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 ## Facility-scoped integration console
 
 PR #149 passed post-merge CI. Replaced the integration placeholder with a server-rendered list of authorized single-facility synthetic registrations, latest receipt state and restricted history. Added versioned sandbox suspension and resumption using existing domain transitions and lifecycle events. A dedicated staging connection separates console privileges from the clinical runtime. See [setup and access boundaries](docs/sandbox-console.md).
+
+
+## Sandbox console staging role
+
+Added a one-time isolated staging role script. The PostgreSQL console fixture uses its exact grants separately from organization lookups and checks restrictions on clinical reads and lifecycle mutations. See [staging setup](docs/sandbox-console.md).
