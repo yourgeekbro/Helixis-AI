@@ -14,7 +14,7 @@ The OpenSAML BOM is explicitly pinned to 5.3.0. This is a deliberate compatibili
 
 ## Current implementation slice
 
-This commit establishes the separately deployable module and conservative runtime defaults only. It does not yet implement SAML request creation, response validation, durable transaction/replay storage, the private identity handoff, or mTLS workload authentication. SAML is disabled by default. No endpoint in this module may issue a Helixis identity or session until those components are implemented.
+The module foundation and first provider-registry slices are in progress. SAML request creation, response validation, durable transaction/replay storage, the private identity handoff, and mTLS workload authentication are not implemented yet. SAML is disabled by default. No endpoint in this module may issue a Helixis identity or session until those components are implemented.
 
 ## Required topology
 
@@ -28,7 +28,7 @@ This commit establishes the separately deployable module and conservative runtim
 
 The service binds to loopback by default and exposes only the health actuator endpoint. Production deployment must provide private network isolation and mutual TLS/workload identity. Do not expose the service directly to the public Internet.
 
-No IdP metadata URL, signing certificate, private key, tenant ID, or provider trust policy is accepted from browser input. Provider registration is institution-controlled and must be implemented separately from the existing OIDC registry.
+No IdP metadata URL, signing certificate, private key, tenant ID, or provider trust policy is accepted from browser input. Provider registration is institution-controlled and implemented separately from the existing OIDC registry.
 
 ## Build
 
@@ -54,3 +54,25 @@ All three tables use forced row-level security with the existing transaction-loc
 The Java `SamlProviderRegistry` port and immutable `SamlProviderConfiguration` model establish the service boundary. A persistence adapter must set tenant RLS only from authenticated internal request context. It must validate certificate bytes, X.509 validity and computed fingerprints before constructing trusted configuration. Browser input must never supply or override provider trust configuration.
 
 This slice is schema and domain-contract work only. It does not yet implement registry administration, persistence wiring, lifecycle authorization, certificate parsing, metadata ingestion, SAML protocol endpoints or production database grants. Consolidated testing remains deferred until implementation completion.
+
+
+## Provider lifecycle administration foundation
+
+Migration `0033_saml_provider_admin_lifecycle.sql` adds controlled provider administration on top of migration 0032:
+
+- Reuses the existing `organization.identity_providers.manage` tenant permission and requires an active tenant, membership and role.
+- Requires recent MFA (TOTP, WebAuthn or passkey) for non-privileged application administration.
+- Requires a separate identity to approve an enable request; the requester cannot approve their own provider.
+- Enforces provider version increments and lifecycle transitions in database triggers.
+- Requires provider disablement before configuration or signing-certificate changes. Certificate material and identity are immutable; rollover adds a new certificate, while retirement and revocation are explicit transitions.
+- Blocks provider and certificate deletion and appends actor-attributed lifecycle evidence to the immutable event ledger.
+
+The Java `SamlProviderAdminActor` and `SamlProviderAdministration` types define the control-plane contract. They are not yet backed by a production administration adapter or HTTP control-plane endpoints.
+
+## Authentication-time registry lookup
+
+`JdbcSamlProviderRegistry` is a read-only PostgreSQL adapter. It establishes `helixis.tenant_id` transaction-locally on the same connection used for provider and certificate lookup, returns only enabled registrations, and verifies each selected certificate's X.509 validity and computed SHA-256 fingerprint before constructing trusted configuration.
+
+The deployment must provide a PostgreSQL JDBC URL and a least-privilege database identity through deployment configuration. No credentials are committed in this repository. The database role used by this adapter must be non-owner, NOSUPERUSER and NOBYPASSRLS, with SELECT-only grants to the provider and certificate tables.
+
+The lifecycle migration and adapter have not been run or tested yet. Per owner direction, consolidated build, migration and security testing remain deferred until implementation is complete; independent review is required before launch.
