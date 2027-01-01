@@ -219,10 +219,14 @@ export class SamlJavaServiceClient {
     browserCorrelation: string;
   }): Promise<SamlStartResult> {
     const body = Buffer.from(JSON.stringify(input), "utf8");
-    const bytes = await requestBytes(
-      this.tls, "POST", "/internal/v1/saml/requests", body, "application/json",
-    );
-    body.fill(0);
+    let bytes: Buffer;
+    try {
+      bytes = await requestBytes(
+        this.tls, "POST", "/internal/v1/saml/requests", body, "application/json",
+      );
+    } finally {
+      body.fill(0);
+    }
     return parseJson<SamlStartResult>(bytes);
   }
 
@@ -247,12 +251,14 @@ export class SamlJavaServiceClient {
 
   async consumeHandoff(input: SamlHandoffConsumeRequest): Promise<Buffer> {
     const body = Buffer.from(JSON.stringify(input), "utf8");
-    const bytes = await requestBytes(
-      this.tls, "POST", "/internal/v1/saml/handoffs/consume",
-      body, "application/json", {}, 16384,
-    );
-    body.fill(0);
-    return bytes;
+    try {
+      return await requestBytes(
+        this.tls, "POST", "/internal/v1/saml/handoffs/consume",
+        body, "application/json", {}, 16384,
+      );
+    } finally {
+      body.fill(0);
+    }
   }
 }
 
