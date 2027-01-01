@@ -63,11 +63,15 @@ public final class OpenSamlAuthenticationRequestFactory {
         }
 
         try {
+            URI destination = provider.idpSsoUrl();
+            // Reject ambiguous binding parameters before invoking the signing backend.
+            rejectReservedQueryParameters(destination);
+
             AuthnRequest request = new AuthnRequestBuilder().buildObject();
             request.setID(transaction.requestId());
             request.setVersion(SAMLVersion.VERSION_20);
             request.setIssueInstant(transaction.createdAt());
-            request.setDestination(provider.idpSsoUrl().toString());
+            request.setDestination(destination.toString());
             request.setAssertionConsumerServiceURL(provider.assertionConsumerServiceUrl().toString());
             request.setProtocolBinding(HTTP_POST_BINDING);
             request.setForceAuthn(Boolean.FALSE);
@@ -113,8 +117,6 @@ public final class OpenSamlAuthenticationRequestFactory {
                 query = signingInput + "&Signature=" + urlEncode(signature);
             }
 
-            URI destination = provider.idpSsoUrl();
-            rejectReservedQueryParameters(destination);
             String separator = destination.getRawQuery() == null ? "?" : "&";
             URI redirect = URI.create(destination.toASCIIString() + separator + query);
             if (redirect.toASCIIString().length() > MAX_REDIRECT_URI_CHARS) {
@@ -189,6 +191,7 @@ public final class OpenSamlAuthenticationRequestFactory {
         if (!provider.tenantId().equals(transaction.tenantId())
                 || !provider.providerId().equals(transaction.providerId())
                 || provider.version() != transaction.providerVersion()
+                || provider.idpSsoBinding() != transaction.idpSsoBinding()
                 || !provider.spEntityId().equals(transaction.spEntityId())
                 || !provider.assertionConsumerServiceUrl().equals(transaction.assertionConsumerServiceUrl())
                 || !provider.idpSsoUrl().equals(transaction.idpSsoUrl())) {
