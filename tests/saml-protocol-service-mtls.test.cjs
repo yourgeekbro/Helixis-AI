@@ -185,20 +185,44 @@ test("Next.js SAML protocol client enforces mutual TLS and strict bounded JSON t
     process.env.HELIXIS_SAML_PROTOCOL_CLIENT_KEY_PEM = certificates.clientKey;
     process.env.HELIXIS_SAML_PROTOCOL_CA_PEM = certificates.ca;
 
-    const started = await protocol.startSamlAuthentication({
-      tenantId: "tenant-a",
-      providerId: "hospital-a",
-      browserCorrelationValue: "C".repeat(43),
-    });
+    const capturedJsonRequestBuffers = [];
+    const originalRequestBufferFrom = Buffer.from;
+    Buffer.from = function (...args) {
+      const value = originalRequestBufferFrom.apply(Buffer, args);
+      if (typeof args[0] === "string" && args[1] === "utf8"
+          && args[0].includes('"browserCorrelationValue"')) {
+        capturedJsonRequestBuffers.push(value);
+      }
+      return value;
+    };
+    let started;
+    try {
+      started = await protocol.startSamlAuthentication({
+        tenantId: "tenant-a",
+        providerId: "hospital-a",
+        browserCorrelationValue: "C".repeat(43),
+      });
+    } finally {
+      Buffer.from = originalRequestBufferFrom;
+    }
     assert.equal(started.providerVersion, 7);
     assert.equal(started.requestId, "_" + "R".repeat(43));
+    assert.equal(capturedJsonRequestBuffers.length, 1,
+      "JSON request serialization should create one client-owned request Buffer");
+    assert.deepEqual(capturedJsonRequestBuffers[0],
+      Buffer.alloc(capturedJsonRequestBuffers[0].length),
+      "the client-owned JSON request Buffer must be cleared after transmission");
 
+    const rawFormBody = Buffer.from("SAMLResponse=synthetic&RelayState=opaque", "utf8");
     const validated = await protocol.validateSamlResponse({
       tenantId: "tenant-a",
       providerId: "hospital-a",
       browserCorrelationValue: "C".repeat(43),
-      rawFormBody: Buffer.from("SAMLResponse=synthetic&RelayState=opaque", "utf8"),
+      rawFormBody,
     });
+    assert.equal(rawFormBody.toString("utf8"), "SAMLResponse=synthetic&RelayState=opaque",
+      "the client must not mutate a caller-owned request Buffer");
+
     assert.equal(validated.handoffCode, "H".repeat(43));
 
     const originalConcat = Buffer.concat;
