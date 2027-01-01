@@ -163,6 +163,13 @@ public final class SamlResponseSignatureVerifier {
                 || !is(signatureChildren.get(1), DSIG_NS, "SignatureValue")) {
             throw new IllegalArgumentException("XML Signature has an unsupported structure");
         }
+        requireOnlyAttributes(signature, java.util.Set.of());
+        requireOnlyAttributes(signatureChildren.get(0), java.util.Set.of());
+        requireOnlyAttributes(signatureChildren.get(1), java.util.Set.of());
+        requireNoElementChildren(signatureChildren.get(1));
+        if (signatureChildren.get(1).getTextContent().isBlank()) {
+            throw new IllegalArgumentException("XML SignatureValue is empty");
+        }
         if (signatureChildren.size() == 3) {
             validateKeyInfo(signatureChildren.get(2));
         }
@@ -178,6 +185,8 @@ public final class SamlResponseSignatureVerifier {
         Element canonicalization = signedInfoChildren.get(0);
         Element signatureMethod = signedInfoChildren.get(1);
         Element reference = signedInfoChildren.get(2);
+        requireOnlyAttributes(signedInfo, java.util.Set.of());
+        requireOnlyAttributes(reference, java.util.Set.of("URI"));
         requireAlgorithm(canonicalization, EXCLUSIVE_C14N);
         requireAlgorithm(signatureMethod, RSA_SHA256);
         requireNoElementChildren(canonicalization);
@@ -196,12 +205,17 @@ public final class SamlResponseSignatureVerifier {
             throw new IllegalArgumentException("XML Signature Reference structure is not approved");
         }
 
+        requireOnlyAttributes(referenceChildren.get(0), java.util.Set.of());
+        requireOnlyAttributes(referenceChildren.get(1), java.util.Set.of("Algorithm"));
+        requireOnlyAttributes(referenceChildren.get(2), java.util.Set.of());
         List<Element> transforms = elementChildren(referenceChildren.get(0));
         if (transforms.size() != 2
                 || !is(transforms.get(0), DSIG_NS, "Transform")
                 || !is(transforms.get(1), DSIG_NS, "Transform")) {
             throw new IllegalArgumentException("XML Signature must use exactly two approved transforms");
         }
+        requireOnlyAttributes(transforms.get(0), java.util.Set.of("Algorithm"));
+        requireOnlyAttributes(transforms.get(1), java.util.Set.of("Algorithm"));
         requireAlgorithm(transforms.get(0), ENVELOPED_SIGNATURE);
         requireAlgorithm(transforms.get(1), EXCLUSIVE_C14N);
         requireNoElementChildren(transforms.get(0));
@@ -218,6 +232,7 @@ public final class SamlResponseSignatureVerifier {
         if (!is(keyInfo, DSIG_NS, "KeyInfo")) {
             throw new IllegalArgumentException("Unexpected XML Signature child");
         }
+        requireOnlyAttributes(keyInfo, java.util.Set.of());
         List<Element> dataBlocks = elementChildren(keyInfo);
         if (dataBlocks.isEmpty()) {
             throw new IllegalArgumentException("Empty XML Signature KeyInfo is not accepted");
@@ -226,7 +241,13 @@ public final class SamlResponseSignatureVerifier {
             if (!is(data, DSIG_NS, "X509Data")) {
                 throw new IllegalArgumentException("Only embedded X509Data is permitted in KeyInfo");
             }
-            for (Element item : elementChildren(data)) {
+            requireOnlyAttributes(data, java.util.Set.of());
+            List<Element> items = elementChildren(data);
+            if (items.isEmpty()) {
+                throw new IllegalArgumentException("Empty X509Data is not accepted");
+            }
+            for (Element item : items) {
+                requireOnlyAttributes(item, java.util.Set.of());
                 if (!is(item, DSIG_NS, "X509Certificate")
                         && !is(item, DSIG_NS, "X509SubjectName")
                         && !is(item, DSIG_NS, "X509IssuerSerial")) {
@@ -268,6 +289,21 @@ public final class SamlResponseSignatureVerifier {
 
     private static boolean is(Element element, String namespace, String localName) {
         return namespace.equals(element.getNamespaceURI()) && localName.equals(element.getLocalName());
+    }
+
+    private static void requireOnlyAttributes(Element element, java.util.Set<String> allowed) {
+        org.w3c.dom.NamedNodeMap attributes = element.getAttributes();
+        for (int index = 0; index < attributes.getLength(); index++) {
+            org.w3c.dom.Node attribute = attributes.item(index);
+            if ("http://www.w3.org/2000/xmlns/".equals(attribute.getNamespaceURI())) {
+                continue;
+            }
+            String name = attribute.getLocalName() == null
+                    ? attribute.getNodeName() : attribute.getLocalName();
+            if (!allowed.contains(name)) {
+                throw new IllegalArgumentException("XML Signature contains an unapproved attribute");
+            }
+        }
     }
 
     private static void requireAlgorithm(Element element, String expected) {
