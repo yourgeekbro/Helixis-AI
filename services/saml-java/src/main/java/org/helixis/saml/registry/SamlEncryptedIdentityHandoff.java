@@ -13,6 +13,7 @@ public record SamlEncryptedIdentityHandoff(
         long providerVersion,
         String browserCorrelationDigest,
         String encryptionKeyId,
+        byte[] wrappedDataKey,
         byte[] encryptionNonce,
         byte[] authenticationTag,
         byte[] encryptedIdentity,
@@ -28,10 +29,12 @@ public record SamlEncryptedIdentityHandoff(
         }
         SamlAuthenticationTransaction.requireDigest(browserCorrelationDigest, "browserCorrelationDigest");
         encryptionKeyId = SamlAuthenticationTransaction.requireText(encryptionKeyId, "encryptionKeyId", 128);
+        wrappedDataKey = Objects.requireNonNull(wrappedDataKey, "wrappedDataKey").clone();
         encryptionNonce = Objects.requireNonNull(encryptionNonce, "encryptionNonce").clone();
         authenticationTag = Objects.requireNonNull(authenticationTag, "authenticationTag").clone();
         encryptedIdentity = Objects.requireNonNull(encryptedIdentity, "encryptedIdentity").clone();
-        if (encryptionNonce.length != 12 || authenticationTag.length != 16
+        if (wrappedDataKey.length < 32 || wrappedDataKey.length > 4096
+                || encryptionNonce.length != 12 || authenticationTag.length != 16
                 || encryptedIdentity.length < 32 || encryptedIdentity.length > 16384) {
             throw new IllegalArgumentException("Encrypted handoff envelope has invalid bounds");
         }
@@ -41,6 +44,11 @@ public record SamlEncryptedIdentityHandoff(
         if (lifetime.isNegative() || lifetime.isZero() || lifetime.compareTo(Duration.ofMinutes(2)) > 0) {
             throw new IllegalArgumentException("Handoff lifetime must be positive and at most 2 minutes");
         }
+    }
+
+    @Override
+    public byte[] wrappedDataKey() {
+        return wrappedDataKey.clone();
     }
 
     @Override
