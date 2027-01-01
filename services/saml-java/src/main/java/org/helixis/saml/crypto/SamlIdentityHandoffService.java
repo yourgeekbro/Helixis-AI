@@ -13,15 +13,11 @@ import java.util.Optional;
 import org.helixis.saml.registry.SamlEncryptedIdentityHandoff;
 import org.helixis.saml.config.SamlServiceProperties;
 import org.helixis.saml.registry.SamlProtocolStateStore;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
-import org.springframework.stereotype.Service;
 
 /**
  * Issues and consumes opaque, browser-bound, one-time SAML identity handoffs.
  * The raw code is returned only to the private caller and is never persisted.
  */
-@Service
-@ConditionalOnBean(SamlIdentityEnvelopeCipher.class)
 public final class SamlIdentityHandoffService {
 
     private static final int CODE_BYTES = 32;
