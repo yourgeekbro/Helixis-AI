@@ -143,3 +143,16 @@ A separate Spring Security 7.2.1 / OpenSAML 5.3.0 Java service-stack candidate i
 The Java proof harness currently has only local test sources and no production service source or HTTP integration. Its reported seven passing tests are preliminary fixture/provider evidence. The exact source archive, effective POM, full dependency tree, test reports and SHA-256 digests must be attached before an independent reviewer can reproduce the findings. The Java candidate must satisfy the complete P88 contract; the stock provider's default behavior is not presumed to enforce it.
 
 Until an independent human reviewer records a scoped decision for an immutable Java candidate artifact, no SAML runtime implementation, dependency pin, provider schema, route, migration, live IdP connection or production enablement is authorized. OIDC remains the supported implemented federation protocol and must remain unchanged.
+
+
+## P89.6 — provider-neutral, non-exportable SP signing and Java API compatibility — 2027-01-01
+
+The SP Redirect-signing port is deliberately an operation, not a key retrieval API. `SamlRequestSigningKeyProvider.signRedirectQuery(tenantId, providerId, providerVersion, signingInput)` returns signature bytes only. The Helixis SAML application never receives a `PrivateKey` object or private-key bytes and does not perform local RSA signing. When no approved signing provider exists, the fail-closed implementation rejects the request. No software, bundled, environment or static-key fallback is permitted.
+
+IdP verification keys remain provider-neutral and are resolved for the exact tenant/provider/configuration version. Key status, certificate validity, RSA strength, digital-signature key usage, validity metadata and SHA-256 fingerprint are checked before XML signature verification. Handoff data-key wrapping remains behind `SamlKmsKeyWrapper`. An absent, unreachable, invalid, expired, revoked or wrong-version backend rejects the relevant authentication or handoff operation.
+
+No AWS KMS SDK, IAM assumption/policy, ARN configuration, AWS deployment topology, GCP Cloud KMS SDK, Azure Key Vault SDK or other vendor-specific integration is selected. Defer that choice until a concrete deployment target or hospital security requirement exists. Keycloak and Microsoft Entra ID remain IdPs; Helixis remains the sole authority for tenant/facility/role/permission authorization. The earlier Firebase Auth suggestion is withdrawn as architectural drift; OIDC remains unchanged.
+
+Java compatibility must be checked against the pinned Spring Security/OpenSAML versions. The validator consumes only the exact signature-covered Assertion and uses the corresponding OpenSAML 5 AuthnContext API. A Java CI job now runs Maven verification separately from the existing Node and PostgreSQL jobs. Its result is not inferred from those other suites.
+
+SAML protocol tests using synthetic IdP metadata, Helixis authorization tests, and key-material negative tests remain distinct. The ephemeral protocol signing key is generated at test execution under Maven `target/` and is never committed. This ADR addendum does not claim test success, production readiness, deployment approval or independent security approval.
