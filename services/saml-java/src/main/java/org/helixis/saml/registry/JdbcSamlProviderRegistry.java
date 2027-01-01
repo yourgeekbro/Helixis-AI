@@ -139,14 +139,7 @@ public final class JdbcSamlProviderRegistry implements SamlProviderRegistry {
     private static void verifyCertificate(
             String pem, String expectedFingerprint, Instant notBefore, Instant notAfter) {
         try {
-            String encoded = pem
-                    .replace("-----BEGIN CERTIFICATE-----", "")
-                    .replace("-----END CERTIFICATE-----", "")
-                    .replaceAll("\\s", "");
-            byte[] der = Base64.getDecoder().decode(encoded);
-            X509Certificate certificate = (X509Certificate) CertificateFactory
-                    .getInstance("X.509")
-                    .generateCertificate(new ByteArrayInputStream(der));
+            X509Certificate certificate = SamlX509CertificateSupport.parseSinglePemCertificate(pem);
             Instant now = Instant.now();
             certificate.checkValidity(java.util.Date.from(now));
             if (!(certificate.getPublicKey() instanceof RSAPublicKey rsa)
