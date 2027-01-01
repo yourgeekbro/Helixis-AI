@@ -135,3 +135,22 @@ mvn -B -ntp clean package
 ```
 
 Do not interpret this command or the code scaffold as validation. No build, unit/integration test, migration execution, independent security review or production assurance is claimed for this implementation branch. Per owner direction, consolidated testing happens after implementation is complete; independent testing/review is required before launch.
+
+
+## Controlled provider administration
+
+Migration `0033_saml_provider_admin_lifecycle.sql` adds database-enforced provider lifecycle transitions and audit attribution:
+
+- New registrations must begin disabled at version 1. Every subsequent mutation advances the version exactly once.
+- Configuration changes are accepted only while disabled.
+- Enablement is a two-step request/approval flow. The approving tenant identity must differ from the requester, and an unexpired, currently valid trusted IdP signing certificate must exist.
+- Disablement is supported from enabled or pending-approval states.
+- Administration requires an active organization membership with `organization.identity_providers.manage`, a recorded rationale, and recent MFA context (TOTP, WebAuthn or passkey).
+- Certificate material and identity are immutable. Rollover adds a new certificate; trusted certificates may move to retiring or revoked. Certificate changes require the provider to be disabled.
+- Provider and certificate lifecycle events are appended by database triggers. Provider registrations and certificate rows cannot be deleted.
+
+The administration context is supplied through transaction-local PostgreSQL settings by a future trusted adapter. These settings are not a browser API. The production adapter must derive them from the authenticated Helixis session, set the tenant context within the same transaction, and never accept actor or MFA fields from browser request bodies.
+
+The protocol-verification runtime remains read-only and must not receive the administration grants. The administration runtime is a separate least-privilege database principal. Grant provisioning is deliberately left to institution DBA deployment configuration.
+
+Migration `0034_saml_protocol_state.sql` adds durable transaction correlation, replay identifiers and encrypted one-time identity handoffs. Raw SAML XML, raw browser correlation values and raw handoff codes are not persisted. Its schema is not yet wired to a Java persistence adapter.
