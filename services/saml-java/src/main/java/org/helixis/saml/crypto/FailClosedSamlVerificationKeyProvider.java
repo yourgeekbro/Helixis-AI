@@ -1,20 +1,19 @@
 package org.helixis.saml.crypto;
 
-import java.security.cert.X509Certificate;
 import java.util.List;
 
-/**
- * Explicit unavailable-backend implementation. Wire this when no institution-
- * approved verification-key backend is configured; it never supplies a
- * development certificate or trusts message-embedded key material.
- */
+import org.helixis.saml.registry.SamlProviderConfiguration;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
+import org.springframework.stereotype.Component;
+
+/** Default when no approved verification-key backend is configured. */
+@Component
+@ConditionalOnMissingBean(SamlVerificationKeyProvider.class)
 public final class FailClosedSamlVerificationKeyProvider implements SamlVerificationKeyProvider {
 
     @Override
-    public List<X509Certificate> resolveTrustedSigningCertificates(
-            String tenantId,
-            String providerId,
-            long providerVersion) {
+    public List<SamlProviderConfiguration.TrustedSigningCertificate> resolveTrustedSigningCertificates(
+            SamlProviderConfiguration provider) {
         throw new IllegalStateException("SAML_VERIFICATION_KEY_BACKEND_UNAVAILABLE");
     }
 }
