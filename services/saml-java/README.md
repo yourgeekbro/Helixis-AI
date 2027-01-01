@@ -92,7 +92,7 @@ The signing key is resolved by exact tenant/provider/configuration version throu
 - AES-256-GCM uses a fresh per-handoff data key, 96-bit nonce, 128-bit tag and length-prefixed associated data binding the same transaction metadata and browser-correlation digest. The data key is wrapped through `SamlKmsKeyWrapper`.
 - Handoff codes are 256-bit random values; only their SHA-256 digests are persisted. Consumption is serialized across instances, compares the browser-correlation digest in constant time, and atomically deletes the row once.
 
-No concrete KMS/HSM adapter is included. Handoff crypto is inactive until an institution KMS adapter is supplied and explicitly enabled. KMS keys and private material must not be stored in PostgreSQL or source control.
+An optional AWS KMS adapter is included for envelope data-key wrapping. It uses the AWS SDK v2, the default AWS credentials provider chain, a configured KMS alias ARN and an encryption context binding the tenant digest, provider, version and handoff digest. The stable alias ARN is persisted with the handoff; KMS decrypt resolves the original backing key, so alias rotation does not invalidate in-flight handoffs. The adapter remains disabled by default and requires an institution-managed symmetric KMS key plus narrowly scoped `kms:Encrypt`/`kms:Decrypt` permissions. No static AWS credentials, KMS key material or plaintext data keys are stored in PostgreSQL or source control. Other institution KMS/HSM implementations can supply the same interface.
 
 ## Next.js start and ACS integration
 
@@ -119,7 +119,7 @@ The private body-limit filter runs only after workload authentication and bounds
 
 ## Remaining implementation before validation
 
-- Concrete institution KMS/HSM key wrapper and deployment secret integration.
+- Provision the institution's AWS KMS alias/key policy or supply another approved KMS/HSM adapter; the AWS adapter is code-only and has not been configured against a live key.
 - Concrete SP signing-key provider, including key rotation and certificate/public-metadata alignment.
 - Provider registration/administration UI and API integration for authorized tenant administrators.
 - Production database role provisioning, expiry cleanup and deployment certificates.
