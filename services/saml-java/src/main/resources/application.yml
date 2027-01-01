@@ -3,16 +3,6 @@ spring:
     name: helixis-saml-service
   main:
     banner-mode: "off"
-  security:
-    saml2:
-      relyingparty:
-        registration:
-          # No static relying-party registration is configured here.
-          # Institution-controlled, versioned provider registrations are loaded
-          # through the dedicated SAML registry adapter in a later implementation slice.
-          placeholder:
-            assertingparty:
-              metadata-uri: "${HELIXIS_SAML_METADATA_URI:}"
 
 server:
   address: "${HELIXIS_SAML_BIND_ADDRESS:127.0.0.1}"
