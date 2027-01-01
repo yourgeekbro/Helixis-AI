@@ -168,3 +168,14 @@ The prior wrapper exposed an unscoped global current-key lookup. That shape coul
 Wrapping returns a `SamlWrappedDataKey`: an opaque immutable key-version reference and bounded wrapped data-key bytes. The existing `encryption_key_id` storage field contains that reference; no migration is needed. Unwrap receives the exact stored reference and the same context. A production adapter must reject unknown, revoked, unavailable, wrong-scope or wrong-version references and must never resolve a mutable alias or current-key fallback.
 
 The fail-closed implementation rejects wrap and unwrap. The conditional Spring configuration still requires explicit crypto enablement and an institution-provided adapter. Synthetic RSA wrappers are limited to tests and are not a production recommendation. No backend, key hierarchy, isolation unit, vendor, SDK, secret reference, IAM policy, ARN or cloud deployment assumption is selected.
+
+
+## 14. P94.2 institutional key-custody decision record
+
+Before any production cryptographic adapter is proposed, the institution must complete [P94.2 — Institutional SAML key-custody and lifecycle decision record](saml-institutional-key-custody-decision-record.md). That record assigns role slots for the institutional key custodian, security approver, infrastructure operator, Helixis service owner/runtime operator, incident responder and audit/records owner; requires separation of duties; and leaves institution-specific names and choices blank until supplied by the institution.
+
+The record treats SP signing, IdP verification certificates, handoff wrapping keys, transient handoff DEKs and workload mTLS credentials as separate asset classes. It captures candidate isolation scopes without selecting one, plus provisioning, activation, cryptoperiod/rotation, immutable key-reference handling, revocation, recovery, availability, audit, residency, contracts and exit requirements. All mandatory decisions and production gates are currently BLOCKED.
+
+A specific contract-fit issue is called out: P94.1 supplies tenant ID, provider ID, immutable provider configuration version and the fixed IDENTITY_HANDOFF purpose, but no institution ID or institution-specific lifecycle API. If an institution requires an institution-wide scope spanning tenants, an authoritative mapping must be reviewed or the contract must be changed in a narrow separate milestone. Do not infer the institution boundary, add speculative purpose values, or select a vendor to conceal the gap.
+
+P94.2 is a documentation/decision milestone only. It adds no production key backend, key provisioning, SDK, cloud/IAM/ARN/endpoint/secret configuration, migration, or SAML enablement. The fail-closed no-backend behavior remains mandatory.
