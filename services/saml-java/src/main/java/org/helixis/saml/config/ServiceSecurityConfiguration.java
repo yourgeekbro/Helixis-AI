@@ -1,6 +1,7 @@
 package org.helixis.saml.config;
 
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.Customizer;
@@ -60,4 +61,22 @@ public class ServiceSecurityConfiguration {
             SamlProtocolApiProperties properties) {
         return new SamlProtocolWorkloadAuthenticationFilter(properties.expectedClientUriSan());
     }
+    @Bean
+    @ConditionalOnProperty(prefix = "helixis.saml.admin-api", name = "enabled", havingValue = "true")
+    FilterRegistrationBean<SamlAdminWorkloadAuthenticationFilter> disableAdminFilterContainerRegistration(
+            SamlAdminWorkloadAuthenticationFilter filter) {
+        var registration = new FilterRegistrationBean<>(filter);
+        registration.setEnabled(false);
+        return registration;
+    }
+
+    @Bean
+    @ConditionalOnProperty(prefix = "helixis.saml.protocol-api", name = "enabled", havingValue = "true")
+    FilterRegistrationBean<SamlProtocolWorkloadAuthenticationFilter> disableProtocolFilterContainerRegistration(
+            SamlProtocolWorkloadAuthenticationFilter filter) {
+        var registration = new FilterRegistrationBean<>(filter);
+        registration.setEnabled(false);
+        return registration;
+    }
+
 }
