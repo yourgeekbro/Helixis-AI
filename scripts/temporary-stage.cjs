@@ -238,16 +238,26 @@ test("Isolated production build with PostgreSQL and Chrome",{timeout:150000},asy
     const consoleUrl=await login(consoleRole,"synthetic_console");
     await client.query("COMMIT");
     console.log("Synthetic import committed in disposable PostgreSQL cluster");
-    const app=spawn(process.execPath,["-e",`
-      const fs=require("node:fs");
-      const app=require("next")({dev:false,hostname:"127.0.0.1",port:39471});
-      app.prepare().then(()=>require("node:https").createServer({
-        key:fs.readFileSync(process.env.KEY_FILE),cert:fs.readFileSync(process.env.CERT_FILE)
-      },app.getRequestHandler()).listen(39471,"127.0.0.1"));
-    `],{stdio:"inherit",env:{PATH:process.env.PATH,HOME:process.env.HOME,NODE_ENV:"production",NEXT_TELEMETRY_DISABLED:"1",
-      KEY_FILE:key,CERT_FILE:cert,HELIXIS_APP_ORIGIN:origin,HELIXIS_DATABASE_URL:authUrl,
+    fs.cpSync(".next/static",".next/standalone/.next/static",{recursive:true});
+    if(fs.existsSync("public"))fs.cpSync("public",".next/standalone/public",{recursive:true});
+    const app=spawn(process.execPath,[".next/standalone/server.js"],{stdio:"inherit",env:{
+      PATH:process.env.PATH,HOME:process.env.HOME,NODE_ENV:"production",NEXT_TELEMETRY_DISABLED:"1",
+      HOSTNAME:"127.0.0.1",PORT:"39470",HELIXIS_APP_ORIGIN:origin,HELIXIS_DATABASE_URL:authUrl,
       HELIXIS_INTEGRATION_CONSOLE_DATABASE_URL:consoleUrl,HELIXIS_OIDC_TRANSACTION_ENCRYPTION_KEY:randomBytes(32).toString("hex")}});
-    cleanup.push(()=>{app.kill('SIGKILL')});
+    cleanup.push(()=>{app.kill('SIGTERM')});
+    await until(()=>fetch("http://127.0.0.1:39470/sign-in").then(r=>r.ok).catch(()=>false));
+    const proxy=require("node:https").createServer({key:fs.readFileSync(key),cert:fs.readFileSync(cert)},(req,res)=>{
+      const upstream=require("node:http").request({hostname:"127.0.0.1",port:39470,path:req.url,method:req.method,
+        headers:{...req.headers,"x-forwarded-proto":"https","x-forwarded-host":"127.0.0.1:39471","x-forwarded-port":"39471"}},response=>{
+          res.writeHead(response.statusCode,response.headers);
+          response.pipe(res);
+        });
+      upstream.on("error",()=>{res.writeHead(502);res.end()});
+      req.pipe(upstream);
+    });
+    await new Promise(resolve=>proxy.listen(39471,"127.0.0.1",resolve));
+    cleanup.push(()=>{proxy.close();proxy.closeAllConnections()});
+    console.log("Standalone server ready behind loopback TLS proxy");
     function start(bin,args) {
     const child=spawn(bin,args,{stdio:"inherit",detached:true,env:{...process.env,NODE_ENV:"development",NEXT_TELEMETRY_DISABLED:"1"}});
     cleanup.push(()=>{try{if(child.pid) process.kill(-child.pid,"SIGTERM");}catch{}});
@@ -294,7 +304,9 @@ test("Isolated production build with PostgreSQL and Chrome",{timeout:150000},asy
       console.log("Verified persisted registration",nextState);
     }
     await open(facility);
+    assert.match(await text(),/No supported medication sandbox registrations/i);
     assert.equal(await buttons(),0);
+    assert.ok(!(await text()).includes(imported.receiptId));
     await client.query("UPDATE helixis_web_sessions SET revoked_at=now() WHERE session_ref=$1",[sessionRef]);
     await open(otherFacility);
     assert.equal(await run("location.pathname"),"/sign-in");
