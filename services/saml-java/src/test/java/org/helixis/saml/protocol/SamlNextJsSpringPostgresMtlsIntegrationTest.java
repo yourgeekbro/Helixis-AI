@@ -80,7 +80,7 @@ class SamlNextJsSpringPostgresMtlsIntegrationTest {
             TlsFixtures tls = TlsFixtures.create(directory);
             context = startService(database, tls);
             int port = ((WebServerApplicationContext) context).getWebServer().getPort();
-            String serviceUrl = "https://localhost:" + port + "/";
+            String serviceUrl = "https://127.0.0.1:" + port + "/";
 
             JsonNode wrongWorkload = invokeNode(
                     "wrong-workload", serviceUrl, tls,
