@@ -6,7 +6,6 @@ import org.helixis.saml.crypto.SamlIdentityHandoffService;
 import org.helixis.saml.crypto.SamlKmsKeyWrapper;
 import org.helixis.saml.registry.SamlProtocolStateStore;
 import org.helixis.saml.protocol.SamlVerifiedIdentitySerializer;
-import org.helixis.saml.protocol.SamlVerifiedIdentitySerializer;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
