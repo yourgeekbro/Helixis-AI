@@ -62,7 +62,7 @@ Migration `0033_saml_provider_admin_lifecycle.sql` adds controlled provider admi
 
 - Reuses the existing `organization.identity_providers.manage` tenant permission and requires an active tenant, membership and role.
 - Requires recent MFA (TOTP, WebAuthn or passkey) for non-privileged application administration.
-- Requires a separate identity to approve an enable request; the requester cannot approve their own provider.
+- Requires a different authorized tenant membership to approve an enable request; the requester cannot approve their own provider.
 - Enforces provider version increments and lifecycle transitions in database triggers.
 - Requires provider disablement before configuration or signing-certificate changes. Certificate material and identity are immutable; rollover adds a new certificate, while retirement and revocation are explicit transitions.
 - Blocks provider and certificate deletion and appends actor-attributed lifecycle evidence to the immutable event ledger.
