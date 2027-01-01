@@ -106,6 +106,7 @@ export interface SamlStartResult {
 
 export interface SamlValidateResult {
   handoffCode: string;
+  providerVersion: number;
 }
 
 export interface SamlConsumeResult {
