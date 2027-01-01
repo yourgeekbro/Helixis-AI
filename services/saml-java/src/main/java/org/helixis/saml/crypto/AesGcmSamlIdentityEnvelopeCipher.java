@@ -15,6 +15,7 @@ import javax.crypto.spec.GCMParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
 
 import org.helixis.saml.registry.SamlEncryptedIdentityHandoff;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.stereotype.Component;
 
 /**
@@ -22,6 +23,7 @@ import org.springframework.stereotype.Component;
  * handoff and wrapped by the configured institution KMS/HSM adapter.
  */
 @Component
+@ConditionalOnBean(SamlKmsKeyWrapper.class)
 public final class AesGcmSamlIdentityEnvelopeCipher implements SamlIdentityEnvelopeCipher {
 
     private static final int AES_KEY_BITS = 256;
@@ -49,7 +51,7 @@ public final class AesGcmSamlIdentityEnvelopeCipher implements SamlIdentityEnvel
             Instant createdAt,
             Instant expiresAt) {
         Objects.requireNonNull(verifiedIdentityPayload, "verifiedIdentityPayload");
-        if (verifiedIdentityPayload.length == 0 || verifiedIdentityPayload.length > MAX_PLAINTEXT_BYTES) {
+        if (verifiedIdentityPayload.length < 32 || verifiedIdentityPayload.length > MAX_PLAINTEXT_BYTES) {
             throw new IllegalArgumentException("Verified identity payload is outside the allowed size");
         }
 
