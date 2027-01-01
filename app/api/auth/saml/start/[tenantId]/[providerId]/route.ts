@@ -1,13 +1,13 @@
 import { randomBytes } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
-import { loadOidcInfrastructureConfiguration } from "../../../../../../lib/server/auth/oidc-runtime-config";
-import { createSamlJavaServiceClient } from "../../../../../../lib/server/auth/saml-java-client";
+import { loadOidcInfrastructureConfiguration } from "../../../../../../../lib/server/auth/oidc-runtime-config";
+import { createSamlJavaServiceClient } from "../../../../../../../lib/server/auth/saml-java-client";
 import {
   SAML_CONTEXT_COOKIE,
   SAML_COOKIE_TTL_SECONDS,
   SAML_INIT_COOKIE,
   signSamlInitiationContext,
-} from "../../../../../../lib/server/auth/saml-context-cookie";
+} from "../../../../../../../lib/server/auth/saml-context-cookie";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
