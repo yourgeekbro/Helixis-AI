@@ -80,7 +80,7 @@ export async function POST(request: NextRequest, context: RouteContext) {
     }
 
     if (!rawFormBody) return failed(origin);
-    let validated;
+    let validated: Awaited<ReturnType<typeof validateSamlResponse>>;
     try {
       validated = await validateSamlResponse({
         tenantId, providerId, browserCorrelationValue, rawFormBody,
