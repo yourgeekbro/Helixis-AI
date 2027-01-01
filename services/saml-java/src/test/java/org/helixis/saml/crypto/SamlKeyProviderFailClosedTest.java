@@ -64,7 +64,7 @@ class SamlKeyProviderFailClosedTest {
     }
 
     @Test
-    void expiredCertificateIsRejected() {
+    void expiredCertificateIsRejected() throws Exception {
         var expiredProvider = provider(certificatePem, fingerprint(certificate),
                 Instant.parse("2020-01-01T00:00:00Z"), Instant.parse("2021-01-01T00:00:00Z"),
                 SamlProviderConfiguration.CertificateStatus.TRUSTED);
@@ -74,7 +74,7 @@ class SamlKeyProviderFailClosedTest {
     }
 
     @Test
-    void revokedCertificateIsRejected() {
+    void revokedCertificateIsRejected() throws Exception {
         var revokedProvider = provider(certificatePem, fingerprint(certificate),
                 certificate.getNotBefore().toInstant(), certificate.getNotAfter().toInstant(),
                 SamlProviderConfiguration.CertificateStatus.REVOKED);
@@ -84,7 +84,7 @@ class SamlKeyProviderFailClosedTest {
     }
 
     @Test
-    void fingerprintMismatchRejectsCertificate() {
+    void fingerprintMismatchRejectsCertificate() throws Exception {
         var badProvider = provider(certificatePem, "0".repeat(64),
                 certificate.getNotBefore().toInstant(), certificate.getNotAfter().toInstant(),
                 SamlProviderConfiguration.CertificateStatus.TRUSTED);
