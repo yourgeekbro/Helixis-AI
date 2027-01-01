@@ -154,24 +154,9 @@ public final class JdbcSamlProviderAdministration implements SamlProviderAdminis
                 material.expectedSha256Fingerprint().getBytes(java.nio.charset.StandardCharsets.US_ASCII))) {
             throw new IllegalArgumentException("Expected certificate fingerprint does not match certificate bytes");
         }
-        try {
-            certificate.checkValidity();
-        } catch (java.security.cert.CertificateException invalidity) {
-            throw new IllegalArgumentException("IdP signing certificate is not currently valid", invalidity);
-        }
-        Instant notBefore = certificate.getNotBefore().toInstant();
-        Instant notAfter = certificate.getNotAfter().toInstant();
-        if (!(certificate.getPublicKey() instanceof RSAPublicKey rsa)
-                || rsa.getModulus().bitLength() < 2048) {
-            throw new IllegalArgumentException("IdP signing certificate must contain an RSA key of at least 2048 bits");
-        }
-        boolean[] keyUsage = certificate.getKeyUsage();
-        if (keyUsage == null || keyUsage.length == 0 || !keyUsage[0]) {
-            throw new IllegalArgumentException("IdP signing certificate must explicitly permit digital signatures");
-        }
-        if (!notAfter.isAfter(Instant.now()) || !notAfter.isAfter(notBefore)) {
-            throw new IllegalArgumentException("Certificate validity interval is invalid");
-        }
+        CertificateValidity validity = validateCertificateForTrust(certificate, Instant.now());
+        Instant notBefore = validity.notBefore();
+        Instant notAfter = validity.notAfter();
         inTenant(actor, () -> {
             jdbc.update("""
                     INSERT INTO public.helixis_saml_provider_signing_certificates (
@@ -268,6 +253,39 @@ public final class JdbcSamlProviderAdministration implements SamlProviderAdminis
 
     private void setLocal(String key, String value) {
         jdbc.queryForObject("SELECT set_config(?, ?, true)", String.class, key, value);
+    }
+
+    static CertificateValidity validateCertificateForTrust(X509Certificate certificate, Instant now) {
+        Objects.requireNonNull(certificate, "certificate");
+        Objects.requireNonNull(now, "now");
+        Instant notBefore = certificate.getNotBefore().toInstant();
+        Instant notAfter = certificate.getNotAfter().toInstant();
+        if (!notAfter.isAfter(now) || !notAfter.isAfter(notBefore)) {
+            throw new IllegalArgumentException("Certificate validity interval is expired or invalid");
+        }
+        if (!(certificate.getPublicKey() instanceof RSAPublicKey rsa)
+                || rsa.getModulus().bitLength() < 2048) {
+            throw new IllegalArgumentException(
+                    "IdP signing certificate must contain an RSA key of at least 2048 bits");
+        }
+        boolean[] keyUsage = certificate.getKeyUsage();
+        if (keyUsage == null || keyUsage.length == 0 || !keyUsage[0]) {
+            throw new IllegalArgumentException(
+                    "IdP signing certificate must explicitly permit digital signatures");
+        }
+        // A not-yet-valid certificate may be staged before the rollover date.
+        // The authentication registry does not return it until notBefore.
+        return new CertificateValidity(notBefore, notAfter);
+    }
+
+    record CertificateValidity(Instant notBefore, Instant notAfter) {
+        CertificateValidity {
+            Objects.requireNonNull(notBefore, "notBefore");
+            Objects.requireNonNull(notAfter, "notAfter");
+            if (!notAfter.isAfter(notBefore)) {
+                throw new IllegalArgumentException("Certificate validity interval is invalid");
+            }
+        }
     }
 
     private static X509Certificate parseCertificate(String pem) {
