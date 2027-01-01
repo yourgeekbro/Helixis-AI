@@ -26,10 +26,10 @@ export default async function OrganizationPage({
   params: Promise<{ tenantId: string }>;
 }) {
   const [{ tenantId }, session] = await Promise.all([params, requireCurrentSession()]);
-  const repository = getPostgresOrganizationAccessRepository();
   let access: Awaited<ReturnType<typeof resolveOrganizationAccess>>;
-  let overview: Awaited<ReturnType<typeof repository.getOrganizationOverview>>;
+  let overview: Awaited<ReturnType<ReturnType<typeof getPostgresOrganizationAccessRepository>["getOrganizationOverview"]>>;
   try {
+    const repository = getPostgresOrganizationAccessRepository();
     access = await resolveOrganizationAccess(
       session.principal, tenantId, undefined, repository, repository,
     );

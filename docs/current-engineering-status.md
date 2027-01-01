@@ -1,0 +1,48 @@
+# Current engineering status
+
+**Updated:** 2027-01-01  
+**Purpose:** Current-state index complementing the historical [engineering log](../ENGINEERING_LOG.md). Historical milestone statements are not current implementation assertions.
+
+## Product scope and boundaries
+
+Helixis supports the development of a verification-first clinical intelligence and healthcare integration platform. The first intended workflow remains General Medicine encounter preparation and medication evidence reconciliation. All product demonstrations and development data remain synthetic. A successful build or authentication session is not clinical validation or authorization to access institutional patient data.
+
+## Current baseline
+
+- P94.6 SAML security work is merged; [P94.7 PR #139](https://github.com/yourgeekbro/Helixis-AI/pull/139) remains draft pending review of request-buffer lifetime and terminal transport release. The initial draft passed CI and candidate review; the updated transport release fix has six passing local targeted tests and requires new exact-head CI and candidate review. This is not independent human security review.
+- [PR #140](https://github.com/yourgeekbro/Helixis-AI/pull/140) merged at `090e073eb60b40f100ef8184ea6e7bb988716840`, restoring discovery and execution of all 17 PostgreSQL repository integration suites. Exact PR head `d128de968c729dd5838599877d5d241cfdce3463` passed [CI](https://github.com/yourgeekbro/Helixis-AI/actions/runs/53158857938) and [candidate review](https://github.com/yourgeekbro/Helixis-AI/actions/runs/53158857905). PostgreSQL reported 21 passed repository tests plus one passed migration test, no skips or TODOs.
+- [PR #141](https://github.com/yourgeekbro/Helixis-AI/pull/141) merged at `71e00e4b427fc8ed5e2d844517f3fb3a591c6cbc`: isolates the fixture-backed demonstration under `/demo/workspace`, preserving legacy redirects and the standalone `/demo`. Exact head `38299520b902745e25b7afb3b581cb4e4d4c13a8` passed [CI](https://github.com/yourgeekbro/Helixis-AI/actions/runs/53159226481) and [candidate review](https://github.com/yourgeekbro/Helixis-AI/actions/runs/53159226523). Browser rendering remains unverified.
+- [PR #142](https://github.com/yourgeekbro/Helixis-AI/pull/142) merged at `56bbbdc4c86c7a4c5cd1211584d2078aa63f9497`; [main CI](https://github.com/yourgeekbro/Helixis-AI/actions/runs/53159880405) passed. This dashboard selection slice removes the legacy global OIDC requirement from shared organization API/session logout paths. An authenticated person can select a known tenant identifier, resolve their active membership through existing RLS-scoped repositories, and view only assigned active facilities and eligible navigation. Cross-tenant self-discovery, onboarding and product endpoints remain outstanding.
+
+## Capability register
+
+| Area | Repository implementation | Remaining work |
+|---|---|---|
+| Identity | OIDC runtime, sessions, organization/facility authorization, administrative APIs and consoles | Cross-tenant self-discovery, onboarding, invitation acceptance and approved environment configuration |
+| SAML | Private Java protocol adapter, PostgreSQL replay/state, mTLS and handoff tests | P94.7 transport review; institutional key decisions and independent approval |
+| Clinical domain | Typed evidence, medication reconciliation, deterministic claim proof, narrative reconciliation, review services and persistence | Authoritative subject access; synthetic server-backed workflow; encounter composition and clinical validation |
+| Integration | Registry, certification, institutional authorization, preflight, attestations, receipts, readiness evaluator | Synthetic adapter, execution and synchronization runtime, identity mapping and operational UI |
+| Governance | Versioned registers, approval lifecycle, audit chains and platform governance | Approved key custody, operational archive/checkpoints, telemetry, response procedures |
+| Database | 37 ordered migrations, checksum ledger, verification and restricted roles | Approved staging/production provisioning and DBM-007 operational recovery rehearsal |
+| UI | Public portal and administration pages, isolated synthetic workspaces | Complete organization dashboard and permissions-based navigation; server-backed clinical/integration product UI |
+
+## Active work sequence
+
+1. Resolve the P94.7 transport-lifetime question without activating SAML.
+2. Maintain complete PostgreSQL CI; keep the current-state index and engineering log accurate.
+3. Separate synthetic demonstration routing and public/authenticated layouts.
+4. Connect the authenticated dashboard to authoritative organization and facility discovery, permissions and onboarding.
+5. Deliver server-backed synthetic clinical evidence, reconciliation, claim proofs and durable review.
+6. Develop one controlled synthetic integration data path, then expand encounter composition and evaluation.
+7. Complete approved institutional operational and clinical readiness gates before any live pilot.
+
+## External release gates
+
+- [P94.2 key custody G0–G6](saml-institutional-key-custody-decision-record.md): BLOCKED.
+- [Independent SAML review](p89-saml-independent-review-checklist.md): not completed.
+- [Institutional readiness register](institutional-readiness-register.md): BLOCKED.
+- [DBM-007 recovery rehearsal](database-migration-recovery-runbook.md): not performed.
+- Integration readiness never grants production activation ([P78](release-readiness-evaluator.md)).
+- Vercel deployment account/build-rate limit was observed at the audit baseline; successful CI does not establish successful deployment.
+
+Maintain vendor-neutral contracts, no production credentials in Git, and no live healthcare data exposure. Do not infer an institution, cloud, key backend, retention period or clinical approval.

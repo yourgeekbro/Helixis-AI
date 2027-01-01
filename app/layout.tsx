@@ -1,6 +1,4 @@
 import type { Metadata, Viewport } from "next";
-import { AppShell } from "@/components/app-shell";
-import { WorkspaceProvider } from "@/components/workspace-provider";
 import "./globals.css";
 import "./portal.css";
 
@@ -17,11 +15,9 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" className="bg-canvas">
+    <html lang="en">
       <body>
-        <WorkspaceProvider>
-          <AppShell>{children}</AppShell>
-        </WorkspaceProvider>
+        {children}
       </body>
     </html>
   );

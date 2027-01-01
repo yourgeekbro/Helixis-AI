@@ -1,8 +1,8 @@
-import type { Metadata } from "next";
-import { AuditLogView } from "@/components/audit-log-view";
+import { redirect } from "next/navigation";
+import { legacyDemoDestination } from "@/lib/demo-routing";
 
-export const metadata: Metadata = { title: "Audit log" };
-
-export default function AuditPage() {
-  return <AuditLogView />;
+export default async function LegacyDemoPage({ searchParams }: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  redirect(legacyDemoDestination("audit", await searchParams));
 }

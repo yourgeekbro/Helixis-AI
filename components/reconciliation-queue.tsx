@@ -27,7 +27,7 @@ export function ReconciliationQueue() {
               <b>{c.title}</b>
               <span className="queue-patient">{getPatient(c.patientId)?.name} · {c.type}</span>
               <p>{c.detail}</p>
-              <Link className="review-link" href={`/reconciliation?case=${c.id}`}>Review case <ArrowRight size={13} aria-hidden="true" /></Link>
+              <Link className="review-link" href={`/demo/workspace/reconciliation?case=${c.id}`}>Review case <ArrowRight size={13} aria-hidden="true" /></Link>
             </div>
           </div>
         ))}
@@ -35,7 +35,7 @@ export function ReconciliationQueue() {
       </div>
       <div className="panel-footer">
         <span>Human review required</span>
-        <Link href="/reconciliation">Open worklist <ArrowRight size={14} aria-hidden="true" /></Link>
+        <Link href="/demo/workspace/reconciliation">Open worklist <ArrowRight size={14} aria-hidden="true" /></Link>
       </div>
     </section>
   );

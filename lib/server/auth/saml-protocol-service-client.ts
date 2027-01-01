@@ -114,15 +114,38 @@ async function call<T>(
     }
 
     return await new Promise<T>((resolve, reject) => {
+      let req: ReturnType<typeof httpsRequest> | undefined;
       let settled = false;
-      const fail = () => {
-        clearOwnedPayload();
-        if (settled) return;
+      let writeReleased = false;
+      let writeSucceeded = false;
+      let submissionFinished = false;
+      let responseStarted = false;
+      let outcome: { ok: true; value: T } | { ok: false } | undefined;
+
+      // The caller may clear a borrowed buffer immediately after this promise
+      // settles. Do not settle until an outstanding write has released it.
+      const settleIfReady = () => {
+        if (settled || !outcome || !writeReleased || !submissionFinished) return;
         settled = true;
-        reject(new SamlProtocolServiceError());
+        if (outcome.ok && writeSucceeded) resolve(outcome.value);
+        else reject(new SamlProtocolServiceError());
+      };
+      const releaseWrite = (succeeded: boolean) => {
+        if (writeReleased) return;
+        writeReleased = true;
+        writeSucceeded = succeeded;
+        clearOwnedPayload();
+        settleIfReady();
+      };
+      const fail = () => {
+        if (settled) return;
+        outcome = { ok: false };
+        // A failure or early response does not release queued write bytes.
+        // Destroy the request and wait for the write callback or terminal close.
+        if (req && !req.destroyed) req.destroy();
+        settleIfReady();
       };
 
-      let req: ReturnType<typeof httpsRequest>;
       try {
         req = httpsRequest({
           protocol: "https:",
@@ -144,9 +167,11 @@ async function call<T>(
             ...headers,
           },
         }, (response) => {
-          // The peer has received the request before it can answer. This is a
-          // defensive second release path if the write callback did not run.
-          clearOwnedPayload();
+          responseStarted = true;
+          if (settled || outcome?.ok === false) {
+            response.destroy();
+            return;
+          }
           const status = response.statusCode ?? 500;
           if (status < 200 || status >= 300) {
             response.destroy();
@@ -154,27 +179,44 @@ async function call<T>(
             return;
           }
           void readResponse(response).then((value) => {
-            if (settled) return;
-            settled = true;
-            resolve(value as T);
+            if (settled || outcome?.ok === false) return;
+            outcome = { ok: true, value: value as T };
+            settleIfReady();
           }).catch(fail);
         });
       } catch {
-        fail();
+        // No request was created, so no transport can own this buffer.
+        submissionFinished = true;
+        outcome = { ok: false };
+        releaseWrite(false);
         return;
       }
 
-      req.on("timeout", () => {
-        clearOwnedPayload();
-        req.destroy(new Error("timeout"));
-      });
+      req.on("timeout", fail);
       req.on("error", fail);
+      req.on("close", () => {
+        // Terminal close releases an outstanding write, but is not evidence
+        // that its bytes were successfully written. Reject an incomplete write.
+        if (!writeReleased) {
+          outcome = { ok: false };
+          releaseWrite(false);
+        }
+        if (!responseStarted && !settled) fail();
+      });
       try {
-        // Node invokes the callback after it has finished with this chunk.
-        // The borrowed ACS Buffer is never mutated by this client.
-        req.write(payload, clearOwnedPayload);
+        req.write(payload, (error?: Error | null) => {
+          if (error) {
+            fail();
+            releaseWrite(false);
+            return;
+          }
+          releaseWrite(true);
+        });
         req.end();
+        submissionFinished = true;
+        settleIfReady();
       } catch {
+        submissionFinished = true;
         fail();
       }
     });

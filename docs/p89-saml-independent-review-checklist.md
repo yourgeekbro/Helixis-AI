@@ -209,6 +209,6 @@ No CI result, repository owner authorization, completed markdown template or PR 
 - [ ] Verify over-limit requests are rejected without retaining or mutating the overflowing source chunk; previously retained owned chunk copies are still cleared by finally.
 - [ ] Verify the assembled form Buffer is cleared after mTLS validation success and failure.
 - [ ] Verify the mTLS client leaves a caller-provided Buffer unchanged and documents that caller's ownership/cleanup responsibility.
-- [ ] Verify JSON request serialization creates a client-owned Buffer that is cleared after its write callback, and on error, timeout, request construction/submission failure, oversize rejection and response arrival.
+- [ ] Verify JSON request bytes remain intact until the write callback or terminal close (or pre-submission rejection), and both successful and failed calls settle only after transport release. Verify early response, timeout, write error and synchronous submission failure cannot release borrowed bytes prematurely.
 - [ ] Verify request bytes received by the synthetic mTLS server remain exact and request content types/headers and protocol paths are unchanged.
 - [ ] Review Node TLS/socket/kernel buffering and immutable JS request strings/objects as runtime residual copies; do not claim complete transport or V8 zeroization.

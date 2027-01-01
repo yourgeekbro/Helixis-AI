@@ -1,9 +1,8 @@
-import type { Metadata } from "next";
-import { ReconciliationWorklist } from "@/components/reconciliation-worklist";
+import { redirect } from "next/navigation";
+import { legacyDemoDestination } from "@/lib/demo-routing";
 
-export const metadata: Metadata = { title: "Reconciliation" };
-
-export default async function ReconciliationPage({ searchParams }: { searchParams: Promise<{ case?: string }> }) {
-  const { case: caseId } = await searchParams;
-  return <ReconciliationWorklist key={caseId ?? "default"} initialCaseId={caseId} />;
+export default async function LegacyDemoPage({ searchParams }: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  redirect(legacyDemoDestination("reconciliation", await searchParams));
 }

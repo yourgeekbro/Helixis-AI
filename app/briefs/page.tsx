@@ -1,9 +1,8 @@
-import type { Metadata } from "next";
-import { BriefsView } from "@/components/briefs-view";
+import { redirect } from "next/navigation";
+import { legacyDemoDestination } from "@/lib/demo-routing";
 
-export const metadata: Metadata = { title: "Clinical briefs" };
-
-export default async function BriefsPage({ searchParams }: { searchParams: Promise<{ patient?: string }> }) {
-  const { patient } = await searchParams;
-  return <BriefsView key={patient ?? "default"} initialPatientId={patient} />;
+export default async function LegacyDemoPage({ searchParams }: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  redirect(legacyDemoDestination("briefs", await searchParams));
 }

@@ -1,8 +1,8 @@
-import type { Metadata } from "next";
-import { SettingsView } from "@/components/settings-view";
+import { redirect } from "next/navigation";
+import { legacyDemoDestination } from "@/lib/demo-routing";
 
-export const metadata: Metadata = { title: "Settings" };
-
-export default function SettingsPage() {
-  return <SettingsView />;
+export default async function LegacyDemoPage({ searchParams }: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  redirect(legacyDemoDestination("settings", await searchParams));
 }

@@ -7,6 +7,10 @@ Helixis is being built around two capabilities:
 - **Clinical State Reconciliation (CSR):** reconstruct a time-aware, coverage-aware clinical state while preserving conflicting source assertions.
 - **Evidence-Bound Clinical Outputs (EBCO):** produce clinician-facing statements with claim-level, inspectable evidence and deterministic proof checks.
 
+## Current engineering status
+
+See the maintained [current engineering status and delivery sequence](docs/current-engineering-status.md) for the consolidated implementation baseline, validation evidence and remaining release gates. The description below records the original demonstration foundation.
+
 ## Current application
 
 The initial interface is a responsive synthetic-data clinical intelligence workspace with:
