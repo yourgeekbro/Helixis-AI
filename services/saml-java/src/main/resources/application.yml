@@ -17,6 +17,10 @@ server:
   port: "${HELIXIS_SAML_PORT:8081}"
   shutdown: graceful
   max-http-request-header-size: 16KB
+  error:
+    include-message: never
+    include-binding-errors: never
+    include-stacktrace: never
   ssl:
     enabled: "${HELIXIS_SAML_MTLS_ENABLED:false}"
     client-auth: want
