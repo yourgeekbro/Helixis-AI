@@ -110,6 +110,8 @@ REVOKE ALL ON FUNCTION public.helixis_reject_saml_protocol_state_update() FROM P
 
 -- The private Java protocol-state role must be non-owner, NOSUPERUSER and
 -- NOBYPASSRLS. Provision only:
+--   SELECT on helixis_saml_provider_registrations
+--     (RLS-scoped live ENABLED/version checks; no provider or certificate writes);
 --   SELECT, INSERT, DELETE on helixis_saml_authentication_transactions
 --     (DELETE .. RETURNING is the atomic one-time consume operation);
 --   INSERT on helixis_saml_replay_identifiers
