@@ -180,7 +180,7 @@ public final class AesGcmSamlIdentityEnvelopeCipher implements SamlIdentityEnvel
             String spEntityId,
             String acsUrl,
             String browserCorrelationDigest,
-            String keyId) {
+            String keyReference) {
         try {
             ByteArrayOutputStream bytes = new ByteArrayOutputStream();
             try (DataOutputStream output = new DataOutputStream(bytes)) {
@@ -192,7 +192,7 @@ public final class AesGcmSamlIdentityEnvelopeCipher implements SamlIdentityEnvel
                 writeField(output, spEntityId);
                 writeField(output, acsUrl);
                 writeField(output, browserCorrelationDigest);
-                writeField(output, keyId);
+                writeField(output, keyReference);
             }
             return bytes.toByteArray();
         } catch (java.io.IOException impossible) {
