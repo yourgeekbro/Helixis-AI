@@ -26,7 +26,7 @@ import org.springframework.transaction.support.TransactionTemplate;
  *
  * Each operation binds verified actor and tenant context transaction-locally.
  * Database triggers enforce current membership/permission, recent MFA,
- * optimistic version transitions, dual-identity enable approval and audit.
+ * optimistic version transitions, separate tenant membership approval and audit.
  */
 @Repository
 @ConditionalOnProperty(prefix = "helixis.saml.admin", name = "enabled", havingValue = "true")
