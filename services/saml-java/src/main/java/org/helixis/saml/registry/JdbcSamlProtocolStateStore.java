@@ -37,12 +37,18 @@ public final class JdbcSamlProtocolStateStore implements SamlProtocolStateStore 
                     INSERT INTO public.helixis_saml_authentication_transactions (
                       state_digest,tenant_id,provider_id,provider_version,request_id,
                       sp_entity_id,acs_url,browser_correlation_digest,created_at,expires_at
-                    ) VALUES (?,?,?,?,?,?,?,?,?,?)
+                    )
+                    SELECT ?,?,?,?,?,?,?,?,?,?
+                    WHERE EXISTS (
+                      SELECT 1 FROM public.helixis_saml_provider_registrations p
+                      WHERE p.tenant_id=? AND p.provider_id=? AND p.version=? AND p.status='ENABLED'
+                    )
                     """,
                     transaction.stateDigest(), transaction.tenantId(), transaction.providerId(),
                     transaction.providerVersion(), transaction.requestId(), transaction.spEntityId(),
                     transaction.acsUrl().toString(), transaction.browserCorrelationDigest(),
-                    Timestamp.from(transaction.createdAt()), Timestamp.from(transaction.expiresAt()));
+                    Timestamp.from(transaction.createdAt()), Timestamp.from(transaction.expiresAt()),
+                    transaction.tenantId(), transaction.providerId(), transaction.providerVersion());
         });
     }
 
@@ -70,6 +76,11 @@ public final class JdbcSamlProtocolStateStore implements SamlProtocolStateStore 
                     WHERE state_digest=? AND tenant_id=? AND provider_id=?
                       AND provider_version=? AND browser_correlation_digest=?
                       AND expires_at > clock_timestamp()
+                      AND EXISTS (
+                        SELECT 1 FROM public.helixis_saml_provider_registrations p
+                        WHERE p.tenant_id=? AND p.provider_id=? AND p.version=?
+                          AND p.status='ENABLED'
+                      )
                     """, (rs, rowNum) -> new SamlAuthenticationTransaction(
                             rs.getString("state_digest"),
                             rs.getString("tenant_id"),
@@ -81,7 +92,8 @@ public final class JdbcSamlProtocolStateStore implements SamlProtocolStateStore 
                             rs.getString("browser_correlation_digest"),
                             rs.getTimestamp("created_at").toInstant(),
                             rs.getTimestamp("expires_at").toInstant()),
-                    stateDigest, tenantId, providerId, providerVersion, browserCorrelationDigest);
+                    stateDigest, tenantId, providerId, providerVersion, browserCorrelationDigest,
+                    tenantId, providerId, providerVersion);
             return matches.isEmpty() ? null : matches.getFirst();
         }));
     }
@@ -147,13 +159,19 @@ public final class JdbcSamlProtocolStateStore implements SamlProtocolStateStore 
                       handoff_code_digest,tenant_id,provider_id,provider_version,
                       browser_correlation_digest,encryption_key_id,wrapped_data_key,encryption_nonce,
                       encryption_auth_tag,encrypted_identity,created_at,expires_at
-                    ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)
+                    )
+                    SELECT ?,?,?,?,?,?,?,?,?,?,?,?
+                    WHERE EXISTS (
+                      SELECT 1 FROM public.helixis_saml_provider_registrations p
+                      WHERE p.tenant_id=? AND p.provider_id=? AND p.version=? AND p.status='ENABLED'
+                    )
                     """,
                     handoff.handoffCodeDigest(), handoff.tenantId(), handoff.providerId(),
                     handoff.providerVersion(), handoff.browserCorrelationDigest(),
                     handoff.encryptionKeyId(), handoff.wrappedDataKey(), handoff.encryptionNonce(),
                     handoff.authenticationTag(), handoff.encryptedIdentity(),
-                    Timestamp.from(handoff.createdAt()), Timestamp.from(handoff.expiresAt()));
+                    Timestamp.from(handoff.createdAt()), Timestamp.from(handoff.expiresAt()),
+                    handoff.tenantId(), handoff.providerId(), handoff.providerVersion());
         });
     }
 
@@ -179,6 +197,11 @@ public final class JdbcSamlProtocolStateStore implements SamlProtocolStateStore 
                     WHERE handoff_code_digest=? AND tenant_id=? AND provider_id=?
                       AND provider_version=? AND browser_correlation_digest=?
                       AND expires_at > clock_timestamp()
+                      AND EXISTS (
+                        SELECT 1 FROM public.helixis_saml_provider_registrations p
+                        WHERE p.tenant_id=? AND p.provider_id=? AND p.version=?
+                          AND p.status='ENABLED'
+                      )
                     RETURNING handoff_code_digest,tenant_id,provider_id,provider_version,
                               browser_correlation_digest,encryption_key_id,wrapped_data_key,encryption_nonce,
                               encryption_auth_tag,encrypted_identity,created_at,expires_at
@@ -196,7 +219,8 @@ public final class JdbcSamlProtocolStateStore implements SamlProtocolStateStore 
                             rs.getTimestamp("created_at").toInstant(),
                             rs.getTimestamp("expires_at").toInstant()),
                     handoffCodeDigest, tenantId, providerId,
-                    providerVersion, browserCorrelationDigest);
+                    providerVersion, browserCorrelationDigest,
+                    tenantId, providerId, providerVersion);
             return consumed.isEmpty() ? null : consumed.getFirst();
         }));
     }
