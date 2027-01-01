@@ -8,7 +8,13 @@
     "skipLibCheck": true,
     "rootDir": ".",
     "outDir": ".test-dist",
-    "types": ["node"]
+    "types": [
+      "node"
+    ]
   },
-  "include": ["lib/**/*.ts"]
+  "include": [
+    "lib/**/*.ts",
+    "app/api/auth/saml/start/[tenantId]/[providerId]/route.ts",
+    "app/api/auth/saml/acs/[tenantId]/[providerId]/route.ts"
+  ]
 }
