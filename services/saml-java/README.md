@@ -165,3 +165,12 @@ The Java TLS trust store must validate the client certificate chain, and the pro
 
 This slice does not supply an institution KMS/HSM adapter or SP signing-key provider. Set `helixis.saml.crypto.enabled=true` only when a `SamlKmsKeyWrapper` implementation is supplied; the handoff AES-256-GCM service is then wired with a fresh wrapped data key per handoff. The SP signing-key port delegates the exact RSA-SHA256 Redirect signing input to a non-exportable institution KMS/HSM operation; it does not return private-key bytes to the application. Response validation and handoff consumption fail closed until the institution-approved KMS/HSM integration is configured. The SAML routes are not production-ready or security-approved merely because the HTTP boundary exists. Consolidated validation and independent review remain required before launch.
 
+
+
+## Identity-provider and key-management boundaries
+
+Keycloak and Microsoft Entra ID are the intended SAML federation IdPs. Helixis remains the sole authority for tenant membership, facility scope, roles, permissions and clinical access; IdP groups/attributes never grant those rights. An earlier Firebase Auth suggestion was drift and is withdrawn for this workstream. Do not conflate Firebase Authentication, Keycloak/Entra federation and Helixis authorization.
+
+Cryptographic integration is provider-neutral. No AWS KMS SDK, IAM assumption/policy, ARN, AWS deployment topology or vendor-specific key configuration is approved. Defer AWS KMS, GCP Cloud KMS, Azure Key Vault or HSM selection until a concrete deployment target or hospital security requirement exists. Missing, invalid, expired, wrong-version or unreachable approved key material must fail closed; no software/static-key fallback is allowed.
+
+Keep validation responsibilities separate: (1) synthetic/mocked IdP SAML signature/assertion/correlation/replay/handoff tests; (2) independent Helixis tenant/facility/role/permission authorization tests; and (3) missing/invalid/expired/wrong-version/unreachable key-material rejection tests. These suites have not been claimed as executed or passed.
