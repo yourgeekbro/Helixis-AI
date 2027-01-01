@@ -183,3 +183,10 @@ The protocol-state adapter checks the parent provider's current ENABLED status a
 This corrects an incomplete grant description: a state role provisioned with only the migration-0034 table grants cannot execute the provider-gating subqueries. The correction does not make the state role a provider-configuration reader or administrator. It receives no other provider registration columns, IdP certificate or administration-event access, provider writes, membership/session access, or clinical access. Authentication-time provider configuration and certificate reads remain on the separate read-only registry datasource.
 
 The PostgreSQL integration contract verifies this role boundary, tenant isolation, current-version/status gates, duplicate Response/Assertion rollback, concurrent one-time transaction consumption and browser-bound one-time handoff consumption. The role remains non-owner, NOSUPERUSER and NOBYPASSRLS. No migration 0034 checksum is changed; deployment provisioning must include the additional four-column grant. OIDC is unchanged, SAML remains disabled, and this test evidence is not independent human security approval.
+
+
+## P91.2 — PostgreSQL INSERT-only replay privilege compatibility — 2027-01-01
+
+The PostgreSQL-backed replay insert uses `ON CONFLICT DO NOTHING` without naming a conflict target. In PostgreSQL 16, naming an arbiter index/constraint target requires SELECT privileges on the referenced index columns, even for DO NOTHING. That would force the runtime role to read the Response/Assertion replay keys and would violate the intended INSERT-only design.
+
+The unqualified DO NOTHING form is valid because PostgreSQL allows omission of the conflict target for this action. Migration 0034 defines the replay table's sole unique constraint as its primary key on (identifier_type, identifier_digest); a duplicate replay tuple therefore still returns zero inserted rows and the Java adapter still fails the enclosing transaction. The database test verifies that the state role has INSERT but no table/column SELECT privilege on replay identifiers, while duplicate inserts remain detectable and roll back transaction consumption.
