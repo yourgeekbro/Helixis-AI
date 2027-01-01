@@ -24,6 +24,10 @@ Helixis supports the development of a verification-first clinical intelligence a
 
 - [PR #147](https://github.com/yourgeekbro/Helixis-AI/pull/147) merged at `c0d96b7f7be5595e8e2ed6dbdffc5599066c4e12`; [post-merge CI](https://github.com/yourgeekbro/Helixis-AI/actions/runs/53167865731) passed. This candidate introduces an offline, fixed synthetic source import with explicit sandbox scope, existing receipt/event persistence and an immutable clinical provenance link. No external runner or live connector is enabled.
 
+## Synthetic encounter preparation
+
+PR #148 passed [post-merge CI](https://github.com/yourgeekbro/Helixis-AI/actions/runs/53168920453). The clinical case now links to a read-only medication brief under /clinical/[tenantId]/encounter. The selected publication requires context, evidence and encounter preparation permissions with the live session and grant. Audit history retains its own access check. Missing encounter domains remain explicitly unavailable. No chart write-back or production activation.
+
 ## Capability register
 
 | Area | Repository implementation | Remaining work |
