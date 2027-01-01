@@ -98,6 +98,7 @@ export function SamlProviderAdminPanel({ tenantId }: { tenantId: string }) {
   const [loading, setLoading] = useState(true);
   const [draft, setDraft] = useState<Draft>(EMPTY);
   const [editingId, setEditingId] = useState("");
+  const [showEditor, setShowEditor] = useState(false);
   const [rationale, setRationale] = useState("");
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
@@ -124,6 +125,7 @@ export function SamlProviderAdminPanel({ tenantId }: { tenantId: string }) {
 
   function beginEdit(provider: Provider) {
     setEditingId(provider.providerId);
+    setShowEditor(true);
     setDraft({
       providerId: provider.providerId,
       displayName: provider.displayName,
@@ -192,7 +194,7 @@ export function SamlProviderAdminPanel({ tenantId }: { tenantId: string }) {
       setNotice(editingId
         ? "Configuration updated. The provider is disabled and requires a new enablement request and separate approval."
         : "Provider registered disabled. Add its trusted IdP signing certificate before requesting enablement.");
-      setDraft(EMPTY); setEditingId(""); setRationale("");
+      setDraft(EMPTY); setEditingId(""); setShowEditor(false); setRationale("");
       await load();
     } catch (cause) {
       setError(cause instanceof Error ? label(cause.message) : label("SAVE_FAILED"));
@@ -221,7 +223,7 @@ export function SamlProviderAdminPanel({ tenantId }: { tenantId: string }) {
     setDetailsId(provider.providerId);
     setCertificates([]); setEvents([]); setError("");
     try {
-      const result = await api<{ events: { data: Event[] }; certificates: { data: Certificate[] } }>(
+      const result = await api<{ events: Event[]; certificates: Certificate[] }>(
         await fetch(base + "/" + encodeURIComponent(provider.providerId), { cache: "no-store" }),
       );
       setEvents(Array.isArray(result.events.data) ? result.events.data : []);
@@ -311,10 +313,10 @@ export function SamlProviderAdminPanel({ tenantId }: { tenantId: string }) {
           </div>
         </article>)}</div> : <div className="org-empty-state">No SAML providers have been registered.</div>}
 
-    {(draft.providerId || !editingId) && <form className="org-facility-create-form" onSubmit={save}>
+    {showEditor && <form className="org-facility-create-form" onSubmit={save}>
       <div className="org-panel-heading"><div><span className="org-section-kicker">{editingId ? "EDIT PROVIDER" : "REGISTER PROVIDER"}</span>
         <h3>{editingId ? "Provider configuration" : "New SAML registration"}</h3></div>
-        <button type="button" className="org-secondary-button" onClick={() => { setDraft(EMPTY); setEditingId(""); }}>Close</button>
+        <button type="button" className="org-secondary-button" onClick={() => { setDraft(EMPTY); setEditingId(""); setShowEditor(false); }}>Close</button>
       </div>
       <label className="org-field"><span>Provider ID</span><input required disabled={!!editingId} maxLength={64} value={draft.providerId} onChange={(e) => setDraft({ ...draft, providerId: e.target.value })} placeholder="hospital-idp" /></label>
       <label className="org-field"><span>Display name</span><input required maxLength={120} value={draft.displayName} onChange={(e) => setDraft({ ...draft, displayName: e.target.value })} /></label>
