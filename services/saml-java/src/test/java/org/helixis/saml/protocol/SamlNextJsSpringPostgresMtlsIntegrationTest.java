@@ -60,6 +60,7 @@ class SamlNextJsSpringPostgresMtlsIntegrationTest {
     private static final String TENANT = SyntheticSamlFixtures.TENANT_ID;
     private static final String PROVIDER = SyntheticSamlFixtures.PROVIDER_ID;
     private static final String CORRELATION = "C".repeat(43);
+    private static final String APP_ORIGIN = "https://helixis.example.test";
     private static final String WRONG_CORRELATION = "D".repeat(43);
     private static final String CLIENT_URI_SAN = "spiffe://helixis.test/workloads/nextjs";
     private static final String WRONG_CLIENT_URI_SAN = "spiffe://helixis.test/workloads/unapproved";
@@ -86,29 +87,33 @@ class SamlNextJsSpringPostgresMtlsIntegrationTest {
             String serviceUrl = "https://127.0.0.1:" + port + "/";
 
             JsonNode wrongWorkload = invokeNode(
-                    "wrong-workload", serviceUrl, tls,
-                    tls.wrongClientCertificatePem(), tls.wrongClientKeyPem(), null);
+                    "wrong-workload", serviceUrl, tls, database,
+                    tls.wrongClientCertificatePem(), tls.wrongClientKeyPem(), null, CORRELATION, false);
             assertTrue(wrongWorkload.path("rejected").asBoolean(),
                     "a trusted certificate with the wrong workload URI SAN must be rejected");
             assertEquals(0, database.count("helixis_saml_authentication_transactions"),
                     "workload rejection must happen before transaction creation");
 
             JsonNode started = invokeNode(
-                    "start", serviceUrl, tls, tls.clientCertificatePem(), tls.clientKeyPem(), null);
-            assertEquals(7, started.path("providerVersion").asInt());
-            String requestId = started.path("requestId").asText();
-            assertTrue(requestId.matches("_[A-Za-z0-9_-]{43}"));
+                    "start-route", serviceUrl, tls, database,
+                    tls.clientCertificatePem(), tls.clientKeyPem(), null, null, false);
+            assertEquals(302, started.path("status").asInt());
+            assertTrue(started.path("correlationCookieSet").asBoolean(),
+                    "the real Next.js start route must set its browser correlation cookie");
+            String browserCorrelation = started.path("browserCorrelationValue").asText();
+            assertTrue(browserCorrelation.matches("[A-Za-z0-9_-]{43}"));
             URI redirect = URI.create(started.path("redirectUri").asText());
             String relayState = queryParameter(redirect, "RelayState");
             assertTrue(relayState.matches("[A-Za-z0-9_-]{43}"));
 
             SamlProtocolStateStore stateStore = context.getBean(SamlProtocolStateStore.class);
             String stateDigest = sha256(relayState);
-            String browserDigest = sha256(CORRELATION);
+            String browserDigest = sha256(browserCorrelation);
             SamlAuthenticationTransaction transaction = stateStore.findOutstandingTransaction(
                     TENANT, PROVIDER, 7, stateDigest, browserDigest).orElseThrow();
-            assertEquals(requestId, transaction.requestId());
+            assertTrue(transaction.requestId().matches("_[A-Za-z0-9_-]{43}"));
             assertEquals(1, database.count("helixis_saml_authentication_transactions"));
+            assertEquals(0, database.count("helixis_web_sessions"));
 
             byte[] responseXml = fixtures.responseXml(
                     transaction, Instant.now(), SyntheticSamlFixtures.SignatureMode.ASSERTION,
@@ -117,43 +122,59 @@ class SamlNextJsSpringPostgresMtlsIntegrationTest {
                     Base64.getEncoder().encodeToString(responseXml), StandardCharsets.UTF_8)
                     + "&RelayState=" + java.net.URLEncoder.encode(relayState, StandardCharsets.UTF_8);
 
+            JsonNode wrongBrowserAcs = invokeNode(
+                    "acs-route", serviceUrl, tls, database,
+                    tls.clientCertificatePem(), tls.clientKeyPem(), formBody, WRONG_CORRELATION, false);
+            assertEquals(303, wrongBrowserAcs.path("status").asInt());
+            assertFalse(wrongBrowserAcs.path("sessionCreated").asBoolean(),
+                    "a mismatched browser correlation must not create a Helixis session");
+            assertEquals(1, database.count("helixis_saml_authentication_transactions"),
+                    "a wrong browser correlation must not consume the outstanding transaction");
+            assertEquals(0, database.count("helixis_saml_replay_identifiers"));
+            assertEquals(0, database.count("helixis_web_sessions"));
+
             JsonNode completed = invokeNode(
-                    "complete", serviceUrl, tls, tls.clientCertificatePem(), tls.clientKeyPem(), formBody);
-            assertEquals(7, completed.path("validated").path("providerVersion").asInt());
-            assertTrue(completed.path("validated").path("handoffCode").asText()
-                    .matches("[A-Za-z0-9_-]{43}"));
-            assertTrue(completed.path("wrongBrowserConsumeRejected").asBoolean());
-            assertEquals(TENANT, completed.path("consumed").path("tenantId").asText());
-            assertEquals(PROVIDER, completed.path("consumed").path("providerId").asText());
-            assertEquals(7, completed.path("consumed").path("providerVersion").asInt());
+                    "acs-route", serviceUrl, tls, database,
+                    tls.clientCertificatePem(), tls.clientKeyPem(), formBody, browserCorrelation, true);
+            assertEquals(303, completed.path("status").asInt());
+            assertTrue(completed.path("sessionCreated").asBoolean(),
+                    "the actual Next.js ACS route must create the existing Helixis web session");
+            assertEquals(APP_ORIGIN + "/dashboard", completed.path("location").asText());
+            assertTrue(completed.path("sessionCookieSecure").asBoolean());
+            assertTrue(completed.path("sessionCookieHttpOnly").asBoolean());
+            assertTrue(completed.path("sessionCookieSameSiteLax").asBoolean());
+            assertTrue(completed.path("correlationCookieCleared").asBoolean());
 
-            JsonNode envelope = completed.path("identityEnvelope");
-            assertEquals(1, envelope.path("schemaVersion").asInt());
-            assertEquals(TENANT, envelope.path("tenantId").asText());
-            assertEquals(PROVIDER, envelope.path("providerId").asText());
-            assertEquals(7, envelope.path("providerVersion").asInt());
-            assertEquals(SyntheticSamlFixtures.SP_ENTITY, envelope.path("spEntityId").asText());
-            assertEquals(SyntheticSamlFixtures.ACS_URL, envelope.path("acsUrl").asText());
-            JsonNode identity = envelope.path("identity");
-            assertEquals(SyntheticSamlFixtures.IDP_ENTITY, identity.path("issuer").asText());
-            assertTrue(identity.path("subject").asText().startsWith("saml-nameid-v1:"));
-            assertEquals("Federated user", identity.path("displayName").asText());
-            assertFalse(identity.has("groups"));
-            assertFalse(identity.has("roles"));
-            assertFalse(identity.has("permissions"));
-            assertFalse(identity.has("membership"));
-            assertEquals(5, identity.size());
-
+            JsonNode session = completed.path("session");
+            assertEquals(SyntheticSamlFixtures.IDP_ENTITY, session.path("issuer").asText());
+            assertTrue(session.path("subject").asText().startsWith("saml-nameid-v1:"));
+            assertEquals("Federated user", session.path("displayName").asText());
+            assertFalse(session.path("authorizationClaimsPresent").asBoolean(),
+                    "authentication must not create membership, role, permission or facility grants");
             assertEquals(0, database.count("helixis_saml_authentication_transactions"),
                     "a valid signed response must atomically consume the transaction");
             assertEquals(2, database.count("helixis_saml_replay_identifiers"),
                     "the Response and Assertion IDs must both be recorded");
             assertEquals(0, database.count("helixis_saml_identity_handoffs"),
-                    "the valid handoff must be deleted by its one-time consume");
+                    "the ACS route must consume the encrypted one-time identity handoff");
+            assertEquals(1, database.count("helixis_web_sessions"),
+                    "the ACS route must persist exactly one platform web session");
             assertTrue(database.countReplayType("RESPONSE", 1),
                     "exactly one Response replay digest must be recorded");
             assertTrue(database.countReplayType("ASSERTION", 1),
                     "exactly one Assertion replay digest must be recorded");
+
+            JsonNode replayedAcs = invokeNode(
+                    "acs-route", serviceUrl, tls, database,
+                    tls.clientCertificatePem(), tls.clientKeyPem(), formBody, browserCorrelation, false);
+            assertEquals(303, replayedAcs.path("status").asInt());
+            assertFalse(replayedAcs.path("sessionCreated").asBoolean(),
+                    "replaying a consumed SAML response must not create another session");
+            assertEquals(1, database.count("helixis_web_sessions"),
+                    "a replayed SAML response must not add a second Helixis session");
+            assertEquals(2, database.count("helixis_saml_replay_identifiers"),
+                    "a replay must not change the accepted replay set");
+
         } finally {
             if (context != null) {
                 context.close();
@@ -256,9 +277,12 @@ class SamlNextJsSpringPostgresMtlsIntegrationTest {
             String mode,
             String serviceUrl,
             TlsFixtures tls,
+            DatabaseFixture database,
             String clientCertificate,
             String clientKey,
-            String formBody) throws Exception {
+            String formBody,
+            String browserCorrelation,
+            boolean expectAcsSuccess) throws Exception {
         String repositoryRoot = requiredEnvironment("HELIXIS_SAML_CROSS_COMPONENT_REPO_ROOT");
         String node = System.getenv().getOrDefault("HELIXIS_SAML_CROSS_COMPONENT_NODE_BIN", "node");
         Path script = Path.of(repositoryRoot, "tests", "saml-java-protocol-client.bridge.cjs");
@@ -274,7 +298,12 @@ class SamlNextJsSpringPostgresMtlsIntegrationTest {
         environment.put("HELIXIS_SAML_PROTOCOL_CA_PEM", tls.caCertificatePem());
         environment.put("HELIXIS_SAML_TEST_TENANT", TENANT);
         environment.put("HELIXIS_SAML_TEST_PROVIDER", PROVIDER);
-        environment.put("HELIXIS_SAML_TEST_CORRELATION", CORRELATION);
+        environment.put("HELIXIS_SAML_TEST_CORRELATION", browserCorrelation == null ? CORRELATION : browserCorrelation);
+        environment.put("HELIXIS_APP_ORIGIN", APP_ORIGIN);
+        environment.put("HELIXIS_DATABASE_URL", database.nodeAuthDatabaseUrl());
+        environment.put("HELIXIS_OIDC_TRANSACTION_ENCRYPTION_KEY", "a".repeat(64));
+        environment.put("HELIXIS_SESSION_TTL_SECONDS", "3600");
+        environment.put("HELIXIS_SAML_EXPECT_ACS_SUCCESS", Boolean.toString(expectAcsSuccess));
         if (formBody != null) {
             environment.put("HELIXIS_SAML_TEST_FORM_BODY_BASE64",
                     Base64.getEncoder().encodeToString(formBody.getBytes(StandardCharsets.UTF_8)));
@@ -450,12 +479,15 @@ class SamlNextJsSpringPostgresMtlsIntegrationTest {
         private final String registryPassword;
         private final String stateRole;
         private final String statePassword;
+        private final String authRole;
+        private final String authPassword;
 
         private DatabaseFixture(
                 String adminJdbcUrl, String adminUsername, String adminPassword,
                 String databaseName, String jdbcUrl,
                 String registryRole, String registryPassword,
-                String stateRole, String statePassword) {
+                String stateRole, String statePassword,
+                String authRole, String authPassword) {
             this.adminJdbcUrl = adminJdbcUrl;
             this.adminUsername = adminUsername;
             this.adminPassword = adminPassword;
@@ -465,6 +497,8 @@ class SamlNextJsSpringPostgresMtlsIntegrationTest {
             this.registryPassword = registryPassword;
             this.stateRole = stateRole;
             this.statePassword = statePassword;
+            this.authRole = authRole;
+            this.authPassword = authPassword;
         }
 
         static DatabaseFixture create(SyntheticSamlFixtures fixtures) throws Exception {
@@ -475,8 +509,10 @@ class SamlNextJsSpringPostgresMtlsIntegrationTest {
             String dbName = "helixis_saml_e2e_" + suffix.substring(0, 12);
             String registryRole = "helixis_saml_registry_" + suffix.substring(12, 22);
             String stateRole = "helixis_saml_state_" + suffix.substring(22, 32);
+            String authRole = "helixis_saml_auth_" + suffix.substring(10, 20);
             String registryPassword = UUID.randomUUID().toString().replace("-", "");
             String statePassword = UUID.randomUUID().toString().replace("-", "");
+            String authPassword = UUID.randomUUID().toString().replace("-", "");
             String jdbcUrl = jdbcUrlForDatabase(adminUrl, dbName);
 
             try (Connection admin = DriverManager.getConnection(adminUrl, adminUser, adminPass);
@@ -484,10 +520,12 @@ class SamlNextJsSpringPostgresMtlsIntegrationTest {
                 statement.execute("CREATE DATABASE " + quoteIdentifier(dbName));
                 createRole(statement, registryRole, registryPassword, dbName);
                 createRole(statement, stateRole, statePassword, dbName);
+                createRole(statement, authRole, authPassword, dbName);
             }
             DatabaseFixture fixture = new DatabaseFixture(
                     adminUrl, adminUser, adminPass, dbName, jdbcUrl,
-                    registryRole, registryPassword, stateRole, statePassword);
+                    registryRole, registryPassword, stateRole, statePassword,
+                    authRole, authPassword);
             try (Connection owner = DriverManager.getConnection(jdbcUrl, adminUser, adminPass)) {
                 fixture.createSchema(owner, fixtures);
             } catch (Exception failure) {
@@ -583,6 +621,29 @@ class SamlNextJsSpringPostgresMtlsIntegrationTest {
                 )
                 """,
                 """
+                CREATE TABLE public.helixis_web_sessions (
+                  session_ref UUID PRIMARY KEY,
+                  session_token_digest TEXT NOT NULL UNIQUE CHECK (session_token_digest ~ '^[a-f0-9]{64}$'),
+                  issuer TEXT NOT NULL CHECK (length(trim(issuer)) BETWEEN 1 AND 512),
+                  subject TEXT NOT NULL CHECK (length(trim(subject)) BETWEEN 1 AND 512),
+                  display_name TEXT NOT NULL CHECK (length(trim(display_name)) BETWEEN 1 AND 160),
+                  email TEXT CHECK (email IS NULL OR length(email) <= 254),
+                  email_verified BOOLEAN NOT NULL DEFAULT FALSE,
+                  authenticated_at TIMESTAMPTZ NOT NULL,
+                  token_expires_at TIMESTAMPTZ NOT NULL,
+                  issued_at TIMESTAMPTZ NOT NULL,
+                  expires_at TIMESTAMPTZ NOT NULL CHECK (expires_at > issued_at),
+                  last_authenticated_at TIMESTAMPTZ NOT NULL,
+                  assurance_level TEXT CHECK (assurance_level IS NULL OR length(assurance_level) <= 256),
+                  mfa_authenticated_at TIMESTAMPTZ,
+                  mfa_method TEXT CHECK (mfa_method IS NULL OR mfa_method IN ('TOTP','WEBAUTHN','PASSKEY')),
+                  revoked_at TIMESTAMPTZ,
+                  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+                  CHECK ((mfa_authenticated_at IS NULL) = (mfa_method IS NULL)),
+                  CHECK (expires_at <= token_expires_at)
+                )
+                """,
+                """
                 CREATE TABLE public.helixis_saml_identity_handoffs (
                   handoff_code_digest TEXT PRIMARY KEY CHECK (handoff_code_digest ~ '^[a-f0-9]{64}$'),
                   tenant_id TEXT NOT NULL CHECK (length(trim(tenant_id)) BETWEEN 1 AND 128),
@@ -629,7 +690,7 @@ class SamlNextJsSpringPostgresMtlsIntegrationTest {
                             + " USING (tenant_id = current_setting('helixis.tenant_id', true))"
                             + " WITH CHECK (tenant_id = current_setting('helixis.tenant_id', true))");
                 }
-                statement.execute("GRANT USAGE ON SCHEMA public TO " + registry + "," + state);
+                statement.execute("GRANT USAGE ON SCHEMA public TO " + registry + "," + state + "," + quoteIdentifier(authRole));
                 statement.execute("GRANT SELECT ON public.helixis_saml_provider_registrations,"
                         + "public.helixis_saml_provider_signing_certificates TO " + registry);
                 statement.execute("GRANT SELECT (tenant_id,provider_id,version,status) "
@@ -639,6 +700,8 @@ class SamlNextJsSpringPostgresMtlsIntegrationTest {
                 statement.execute("GRANT INSERT ON public.helixis_saml_replay_identifiers TO " + state);
                 statement.execute("GRANT SELECT,INSERT,DELETE "
                         + "ON public.helixis_saml_identity_handoffs TO " + state);
+                statement.execute("GRANT SELECT,INSERT ON public.helixis_web_sessions TO "
+                        + quoteIdentifier(authRole));
                 var provider = fixtures.provider();
                 var certificate = provider.signingCertificates().getFirst();
                 try (PreparedStatement insert = owner.prepareStatement("""
@@ -688,7 +751,8 @@ class SamlNextJsSpringPostgresMtlsIntegrationTest {
         long count(String table) throws Exception {
             if (!List.of("helixis_saml_authentication_transactions",
                     "helixis_saml_replay_identifiers",
-                    "helixis_saml_identity_handoffs").contains(table)) {
+                    "helixis_saml_identity_handoffs",
+                    "helixis_web_sessions").contains(table)) {
                 throw new IllegalArgumentException("Unexpected SAML table");
             }
             try (Connection connection = ownerConnection();
@@ -713,6 +777,13 @@ class SamlNextJsSpringPostgresMtlsIntegrationTest {
             }
         }
 
+        String nodeAuthDatabaseUrl() {
+            String url = jdbcUrl.substring("jdbc:".length());
+            int authority = url.indexOf("://") + 3;
+            return url.substring(0, authority) + authRole + ":" + authPassword + "@"
+                    + url.substring(authority);
+        }
+
         private Connection ownerConnection() throws Exception {
             return DriverManager.getConnection(jdbcUrl, adminUsername, adminPassword);
         }
@@ -724,6 +795,7 @@ class SamlNextJsSpringPostgresMtlsIntegrationTest {
                 statement.execute("DROP DATABASE IF EXISTS " + quoteIdentifier(databaseName) + " WITH (FORCE)");
                 statement.execute("DROP ROLE IF EXISTS " + quoteIdentifier(registryRole));
                 statement.execute("DROP ROLE IF EXISTS " + quoteIdentifier(stateRole));
+                statement.execute("DROP ROLE IF EXISTS " + quoteIdentifier(authRole));
             }
         }
     }
