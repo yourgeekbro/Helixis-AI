@@ -20,6 +20,7 @@ public final class SamlVerifiedIdentitySerializer {
                 + "\"tenantId\":" + quote(transaction.tenantId()) + ","
                 + "\"providerId\":" + quote(transaction.providerId()) + ","
                 + "\"providerVersion\":" + transaction.providerVersion() + ","
+                + "\"authnRequestId\":" + quote(transaction.requestId()) + ","
                 + "\"spEntityId\":" + quote(transaction.spEntityId()) + ","
                 + "\"acsUrl\":" + quote(transaction.acsUrl().toString()) + ","
                 + "\"identity\":{"
