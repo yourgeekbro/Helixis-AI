@@ -154,6 +154,11 @@ public final class JdbcSamlProviderAdministration implements SamlProviderAdminis
                 material.expectedSha256Fingerprint().getBytes(java.nio.charset.StandardCharsets.US_ASCII))) {
             throw new IllegalArgumentException("Expected certificate fingerprint does not match certificate bytes");
         }
+        try {
+            certificate.checkValidity();
+        } catch (java.security.cert.CertificateException invalidity) {
+            throw new IllegalArgumentException("IdP signing certificate is not currently valid", invalidity);
+        }
         Instant notBefore = certificate.getNotBefore().toInstant();
         Instant notAfter = certificate.getNotAfter().toInstant();
         if (!(certificate.getPublicKey() instanceof RSAPublicKey rsa)
@@ -267,13 +272,24 @@ public final class JdbcSamlProviderAdministration implements SamlProviderAdminis
 
     private static X509Certificate parseCertificate(String pem) {
         try {
-            String encoded = pem.replace("-----BEGIN CERTIFICATE-----", "")
-                    .replace("-----END CERTIFICATE-----", "").replaceAll("\\s", "");
+            String begin = "-----BEGIN CERTIFICATE-----";
+            String end = "-----END CERTIFICATE-----";
+            if (pem.indexOf(begin) != pem.lastIndexOf(begin)
+                    || pem.indexOf(end) != pem.lastIndexOf(end)
+                    || !pem.trim().startsWith(begin)
+                    || !pem.trim().endsWith(end)) {
+                throw new IllegalArgumentException("Exactly one PEM X.509 certificate is required");
+            }
+            String encoded = pem.replace(begin, "").replace(end, "").replaceAll("\\s", "");
             byte[] der = Base64.getDecoder().decode(encoded);
-            return (X509Certificate) CertificateFactory.getInstance("X.509")
-                    .generateCertificate(new ByteArrayInputStream(der));
+            var parsed = CertificateFactory.getInstance("X.509")
+                    .generateCertificates(new ByteArrayInputStream(der));
+            if (parsed.size() != 1 || !(parsed.iterator().next() instanceof X509Certificate certificate)) {
+                throw new IllegalArgumentException("Exactly one X.509 certificate is required");
+            }
+            return certificate;
         } catch (Exception invalid) {
-            throw new IllegalArgumentException("SAML signing certificate is not valid PEM X.509", invalid);
+            throw new IllegalArgumentException("SAML signing certificate is not valid single-certificate PEM X.509", invalid);
         }
     }
 

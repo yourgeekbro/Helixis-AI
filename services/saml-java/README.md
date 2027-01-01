@@ -127,3 +127,21 @@ Provider policy permits either signed Assertion or signed Response (or both). If
 
 
 The encrypted handoff envelope includes schema version, tenant ID, provider ID/version, SP entity ID, ACS URL and the validated identity. The durable handoff row separately binds the originating AuthnRequest ID, SP entity ID, ACS URL, provider version and browser-correlation digest; these fields are also included in AES-GCM associated data. The private consume operation returns the same binding metadata with the decrypted envelope so Next.js can compare it to its original transaction before creating a Helixis session.
+
+
+## Private provider administration API
+
+A private administration API is now defined under `/internal/v1/saml/admin`. It exposes tenant-scoped provider inventory and event/certificate history, registration and configuration updates, two-person enablement, disablement, and certificate add/retire/revoke operations.
+
+The API is disabled by default. It is only activated when both the separate administration database channel and the admin API are enabled. The server requires TLS client authentication when `HELIXIS_SAML_MTLS_ENABLED=true`; the private API filter additionally requires the exact configured SPIFFE URI SAN, a currently valid leaf certificate, digitalSignature key usage and the TLS client-auth extended key usage. The TLS trust store must validate the client certificate chain. The API has no browser-facing listener or cookie/session handling.
+
+The Next.js organization control plane authenticates the existing Helixis web session, resolves the active tenant membership and `organization.identity_providers.manage` permission, requires recent MFA, and then calls the Java API using a separately provisioned mTLS client certificate. Actor identity and MFA context are derived server-side from the verified Helixis session; browser request bodies cannot supply those fields. Mutating Next.js routes also require a same-origin request.
+
+Required deployment settings (all remain off/empty by default):
+
+- Java: `HELIXIS_SAML_ADMIN_DB_URL`, `HELIXIS_SAML_ADMIN_DB_USERNAME`, `HELIXIS_SAML_ADMIN_DB_PASSWORD`.
+- Java mTLS server: `HELIXIS_SAML_MTLS_ENABLED=true`, `HELIXIS_SAML_SERVER_KEYSTORE`, `HELIXIS_SAML_SERVER_KEYSTORE_PASSWORD`, `HELIXIS_SAML_CLIENT_TRUSTSTORE`, `HELIXIS_SAML_CLIENT_TRUSTSTORE_PASSWORD`.
+- Java API: `helixis.saml.admin.enabled=true`, `helixis.saml.admin-api.enabled=true`, and `HELIXIS_SAML_ADMIN_CLIENT_URI_SAN` set to the one authorized Next.js workload URI SAN.
+- Next.js: `HELIXIS_SAML_ADMIN_SERVICE_URL`, `HELIXIS_SAML_ADMIN_CLIENT_CERT_PEM`, `HELIXIS_SAML_ADMIN_CLIENT_KEY_PEM`, and `HELIXIS_SAML_ADMIN_CA_PEM`.
+
+These are configuration names, not production-ready credentials or a deployment recommendation. Institution DBA provisioning must create separate non-owner, NOSUPERUSER, NOBYPASSRLS roles with the minimum grants for protocol lookup/state and administration. The API and UI are not production-enabled until the workload certificates, database roles, network policy and deployment settings are provisioned and independently reviewed.
