@@ -67,6 +67,9 @@ public final class WorkloadIdentityCertificateFilter extends OncePerRequestFilte
     private boolean isApprovedWorkloadCertificate(X509Certificate certificate) {
         try {
             certificate.checkValidity();
+            if (certificate.getBasicConstraints() != -1) {
+                return false;
+            }
             boolean[] keyUsage = certificate.getKeyUsage();
             if (keyUsage == null || keyUsage.length == 0 || !keyUsage[0]) {
                 return false;
