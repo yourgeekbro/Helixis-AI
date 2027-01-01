@@ -156,7 +156,11 @@ export function createBoundedOidcFetch(
   };
 }
 
-const boundedOidcFetch = createBoundedOidcFetch();
+// Isolated runner fixture only. Never merge this resolver.
+const boundedOidcFetch = createBoundedOidcFetch({resolveHost:async host=>{
+  if(host!=="idp.test") throw new Error("FIXTURE_ISSUER_ONLY");
+  return [{address:"127.0.0.1",family:4}];
+}});
 
 export interface OidcProviderMetadataValidation {
   ok: boolean;
