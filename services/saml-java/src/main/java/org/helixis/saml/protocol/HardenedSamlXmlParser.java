@@ -139,9 +139,9 @@ public final class HardenedSamlXmlParser {
                 }
             }
             for (Node child = node.getLastChild(); child != null; child = child.getPreviousSibling()) {
-                if (child.getNodeType() == Node.ELEMENT_NODE) {
-                    pending.push(new NodeDepth(child, current.depth() + 1));
-                }
+                int childDepth = current.depth()
+                        + (child.getNodeType() == Node.ELEMENT_NODE ? 1 : 0);
+                pending.push(new NodeDepth(child, childDepth));
             }
         }
     }
@@ -149,12 +149,17 @@ public final class HardenedSamlXmlParser {
     private static void validateSingleDirectAssertion(Element root) {
         int assertionCount = 0;
         int directAssertionCount = 0;
+        int encryptedAssertionCount = 0;
         for (Node child = root.getFirstChild(); child != null; child = child.getNextSibling()) {
             if (child.getNodeType() == Node.ELEMENT_NODE) {
                 Element element = (Element) child;
                 if (SAML_ASSERTION_NS.equals(element.getNamespaceURI())
                         && "Assertion".equals(element.getLocalName())) {
                     directAssertionCount++;
+                }
+                if (SAML_ASSERTION_NS.equals(element.getNamespaceURI())
+                        && "EncryptedAssertion".equals(element.getLocalName())) {
+                    encryptedAssertionCount++;
                 }
             }
         }
@@ -168,6 +173,10 @@ public final class HardenedSamlXmlParser {
                         && "Assertion".equals(element.getLocalName())) {
                     assertionCount++;
                 }
+                if (SAML_ASSERTION_NS.equals(element.getNamespaceURI())
+                        && "EncryptedAssertion".equals(element.getLocalName())) {
+                    encryptedAssertionCount++;
+                }
             }
             for (Node child = node.getFirstChild(); child != null; child = child.getNextSibling()) {
                 if (child.getNodeType() == Node.ELEMENT_NODE) {
@@ -175,8 +184,8 @@ public final class HardenedSamlXmlParser {
                 }
             }
         }
-        if (assertionCount != 1 || directAssertionCount != 1) {
-            throw new IllegalArgumentException("SAML Response must contain exactly one direct Assertion and no nested Assertions");
+        if (assertionCount != 1 || directAssertionCount != 1 || encryptedAssertionCount != 0) {
+            throw new IllegalArgumentException("SAML Response must contain exactly one direct plaintext Assertion and no nested or encrypted Assertions");
         }
     }
 
