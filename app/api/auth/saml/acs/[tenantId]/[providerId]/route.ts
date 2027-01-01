@@ -59,7 +59,7 @@ export async function POST(request: NextRequest, context: RouteContext) {
     if (Number.isFinite(declaredLength) && declaredLength > MAX_FORM_BYTES) return failed(origin);
     if (!request.body) return failed(origin);
     const reader = request.body.getReader();
-    const chunks: Uint8Array[] = [];
+    const chunks: Buffer[] = [];
     let totalBytes = 0;
     let rawFormBody: Buffer | undefined;
     try {
@@ -68,11 +68,11 @@ export async function POST(request: NextRequest, context: RouteContext) {
         if (part.done) break;
         totalBytes += part.value.byteLength;
         if (totalBytes > MAX_FORM_BYTES) {
-          part.value.fill(0);
           await reader.cancel();
           return failed(origin);
         }
-        chunks.push(part.value);
+        // Copy stream-owned bytes before retaining or clearing a chunk.
+        chunks.push(Buffer.from(part.value));
       }
       if (totalBytes === 0) return failed(origin);
       rawFormBody = Buffer.concat(chunks, totalBytes);

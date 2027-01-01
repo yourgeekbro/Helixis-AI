@@ -6,7 +6,7 @@
 - **Product statement:** An intelligence layer to help clinicians eliminate consultant blindness.
 - **Repository:** https://github.com/yourgeekbro/Helixis-AI
 - **Log started:** 2026-12-29
-- **Current phase:** P93 end-to-end SAML protocol, mTLS, PostgreSQL replay/handoff and existing-session assurance is implemented and merged; P94.1–P94.6 strengthen vendor-neutral key-wrap contracts and Java/Next.js plaintext-buffer handling. SAML remains disabled. Institutional key-custody decisions and independent human security review remain pre-launch gates.
+- **Current phase:** P93 end-to-end SAML protocol, mTLS, PostgreSQL replay/handoff and existing-session assurance is implemented and merged; P94.1–P94.7 strengthen vendor-neutral key-wrap contracts and Java/Next.js plaintext-buffer handling. SAML remains disabled. Institutional key-custody decisions and independent human security review remain pre-launch gates.
 - **Current baseline:** Initial workspace PR #1 merged into `main`; governance milestones P31–P35 subsequently merged externally. See the milestone entries below for exact PRs and CI evidence.
 
 ---
@@ -2580,3 +2580,13 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - Added empty private SAML protocol environment placeholders to the example; these do not configure or enable SAML.
 - Added tests for selected-tenant access, facility filtering, permission/navigation projection, denial before overview access, directory failure, provider-neutral API/session composition and logout, including cross-origin rejection. Full CI pending exact-head validation; no claim of local execution or browser QA.
 - This is an explicit-selection slice, not global organization discovery. No migration or RLS change, no live clinical or integration endpoint, external credential, production deployment or institutional activation. Cross-tenant self-discovery requires a separate narrowly scoped authorization design and tests; do not enumerate tenants or use browser-provided identities. P94.7 transport-review question and P94.2 institutional gates remain unresolved.
+
+## P94.7 — SAML request-side buffer ownership — 2027-01-01
+
+- The ACS route now treats Fetch ReadableStream chunks as borrowed input. Accepted chunks are copied into application-owned Buffers and only those copies are cleared after bounded body assembly; the source chunks are not mutated. An over-limit source chunk is rejected without being retained or cleared by the route.
+- The existing assembled raw form Buffer remains ACS-owned and is cleared after the mTLS validation call succeeds or fails.
+- The mTLS protocol client distinguishes borrowed caller Buffers from JSON-serialization Buffers it owns. Client-owned serialized JSON bytes are cleared only after the request-write callback or terminal request close (or before submission for construction/oversize rejection). Both successful and failed calls wait for transport release before settling, so caller-owned bytes remain valid until the caller can safely clear them. Early responses do not prove that outbound writing has finished; timeout/error destroys the request but does not itself prove release.
+- Added synthetic mTLS coverage asserting serialized JSON payload-buffer cleanup, caller-provided raw POST Buffer preservation, and unchanged request bytes. Added ACS route coverage proving a source ReadableStream chunk is not mutated while the owned copies are cleared.
+- Node TLS/socket/kernel internals may retain outbound copies; JS strings and object values are immutable and runtime-managed. This reduces application-owned byte-buffer lifetime only and does not claim complete Node/V8/transport/hardware zeroization.
+- No API/schema/session/database/key-provider/backend/vendor/SDK/KMS/HSM/cloud/IAM/ARN/secret configuration, new key purpose, production key or SAML activation. OIDC unchanged; strict SAML validation, mTLS, one-time handoff, existing Helixis session and Helixis-owned authorization semantics remain unchanged. Exact-head CI is required.
+- Follow-up regression coverage verifies early success and rejection, timeout/write failure, premature close and synchronous end failure. Five targeted tests and the synthetic mTLS test passed locally on Node 24; repository exact-head CI and candidate review remain required. Independent human security approval is not claimed.

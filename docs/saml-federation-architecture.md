@@ -279,3 +279,12 @@ The ACS route clears the bounded inbound SAML POST chunk buffers after assemblin
 These controls shorten the lifetime of application-owned binary buffers and encoded response references. JavaScript strings and parsed identity fields are immutable values; JSON parsing, TextDecoder, the TLS/HTTP stack, V8, garbage collection, diagnostics and database/session serialization may create copies outside explicit application zeroization. The final VerifiedIdentity fields remain live as required for the existing session-creation call. This is not a claim of complete Node.js, V8, transport, database or hardware zeroization.
 
 No response/API/session/schema/database/key-provider behavior changes. Strict tenant/provider/version/ACS/schema checks, identity-only claims, one-time handoff, existing Helixis session creation and Helixis-owned authorization remain unchanged. OIDC remains unchanged and SAML remains disabled by default.
+
+
+## P94.7 — SAML request-side buffer ownership
+
+The ACS route treats Fetch ReadableStream chunks as borrowed input: it copies each accepted chunk into a Node Buffer it owns, never mutates the chunk returned by the stream reader, and clears only those owned copies after assembling the bounded POST body. The assembled raw-form Buffer remains the ACS route's owned buffer and is cleared after the mTLS validation call completes or fails.
+
+The mTLS protocol client treats caller-supplied Buffers as borrowed and never clears them. Client-owned serialized JSON bytes are cleared only after the request-write callback or terminal request close (or before submission for construction/oversize rejection). Both successful and failed calls wait for transport release before settling, so caller-owned bytes remain valid until the caller can safely clear them. Early responses do not prove that outbound writing has finished; timeout/error destroys the request but does not itself prove release.
+
+These operations reduce avoidable application-owned byte-buffer lifetimes without mutating Fetch or caller-owned memory. Node's TLS/socket internals may retain or copy outbound bytes, and JavaScript request values/strings remain immutable and subject to runtime garbage collection. No transport-wide, V8-wide, or hardware zeroization is claimed. Protocol payloads, mTLS, handoff, authorization and session semantics are unchanged.

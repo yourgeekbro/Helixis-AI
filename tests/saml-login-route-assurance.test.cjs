@@ -78,6 +78,27 @@ function makeAcsRequest(options = {}) {
   );
 }
 
+function makeAcsRequestFromStreamChunk(chunk) {
+  const body = new ReadableStream({
+    start(controller) {
+      controller.enqueue(chunk);
+      controller.close();
+    },
+  });
+  return new NextRequest(
+    ORIGIN + "/api/auth/saml/acs/" + TENANT + "/" + PROVIDER,
+    {
+      method: "POST",
+      headers: {
+        "content-type": "application/x-www-form-urlencoded",
+        cookie: CORRELATION_COOKIE + "=" + CORRELATION,
+      },
+      body,
+      duplex: "half",
+    },
+  );
+}
+
 function context(tenantId = TENANT, providerId = PROVIDER) {
   return { params: Promise.resolve({ tenantId, providerId }) };
 }
@@ -361,5 +382,27 @@ test("ACS fails closed when one-time handoff consumption or existing session cre
     assert.doesNotMatch(response.headers.get("set-cookie") || "", /__Host-helixis_session=/);
   } finally {
     sessionFailure.restore();
+  }
+});
+
+test("ACS copies Fetch stream chunks before clearing its own request buffers", async () => {
+  const sourceChunk = Buffer.from("SAMLResponse=synthetic", "utf8");
+  const originalSourceChunk = Buffer.from(sourceChunk);
+  const harness = installAcsStubs();
+  try {
+    const response = await acsRoute.POST(
+      makeAcsRequestFromStreamChunk(sourceChunk),
+      context(),
+    );
+    assert.equal(response.status, 303);
+    assert.deepEqual(sourceChunk, originalSourceChunk,
+      "ACS must not mutate the Fetch stream producer's chunk");
+    assert.deepEqual(harness.calls[0].rawFormBodyAtInvocation, originalSourceChunk,
+      "the protocol client must receive the exact stream bytes");
+    assert.deepEqual(harness.calls[0].input.rawFormBody,
+      Buffer.alloc(originalSourceChunk.length),
+      "ACS must clear its own assembled request Buffer after forwarding");
+  } finally {
+    harness.restore();
   }
 });

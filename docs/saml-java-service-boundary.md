@@ -211,3 +211,12 @@ The response DTO must remain readable until Spring/Jackson serializes it. This i
 The Next.js SAML protocol client takes ownership of copies of the Java service's HTTP response chunks, clears those chunk copies and the assembled response-body Buffer after JSON parsing, and clears owned chunks on oversized, aborted, malformed or failed responses. The strict handoff parser clears its Base64-decoded plaintext-envelope Buffer in a finally block. The controller copies the record's payload into the response DTO and clears the record-owned snapshot in its own finally block. The ACS route clears its bounded incoming form chunks and assembled raw SAML POST Buffer after forwarding, and blanks the encoded handoff envelope property after parsing on both success and failure.
 
 Only application-owned byte buffers and the mutable response object's encoded-envelope reference are explicitly cleared. JavaScript strings and parsed identity fields cannot be overwritten in place; runtime, TLS/HTTP, JSON/TextDecoder, V8, garbage-collection, diagnostics and downstream session persistence may create separate copies. No complete runtime zeroization is claimed. The final VerifiedIdentity remains live only for the existing session-creation call.
+
+
+## P94.7 — request-side byte-buffer ownership
+
+The Next.js ACS route does not mutate Fetch ReadableStream chunks supplied by the request runtime. It copies accepted chunks into application-owned Buffers, clears only those copies after assembling the bounded form body, and clears the assembled body after the mTLS validation call. The over-limit chunk is rejected without retaining or mutating the source chunk.
+
+The mTLS protocol client treats caller-supplied Buffers as borrowed and never clears them. Client-owned serialized JSON bytes are cleared only after the request-write callback or terminal request close (or before submission for construction/oversize rejection). Both successful and failed calls wait for transport release before settling, so caller-owned bytes remain valid until the caller can safely clear them. Early responses do not prove that outbound writing has finished; timeout/error destroys the request but does not itself prove release.
+
+This does not erase Node TLS/socket copies, JS strings/object values, runtime buffers or kernel/network memory. The controls reduce avoidable application-owned copies only; do not claim complete Node.js, transport or hardware zeroization.
