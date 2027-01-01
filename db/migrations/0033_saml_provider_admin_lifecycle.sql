@@ -126,7 +126,7 @@ BEGIN
        OR rationale IS NULL OR length(trim(rationale)) < 10 OR length(rationale) > 2000 THEN
       RAISE EXCEPTION 'SAML provider administration actor context is required';
     END IF;
-    IF actor_mfa_at IS NULL OR actor_mfa_method NOT IN ('TOTP','WEBAUTHN','PASSKEY')
+    IF actor_mfa_at IS NULL OR actor_mfa_method IS NULL OR actor_mfa_method NOT IN ('TOTP','WEBAUTHN','PASSKEY')
        OR actor_mfa_at::timestamptz > clock_timestamp()
        OR actor_mfa_at::timestamptz < clock_timestamp() - INTERVAL '10 minutes' THEN
       RAISE EXCEPTION 'SAML provider administration requires recent MFA';
@@ -242,7 +242,7 @@ BEGIN
     IF current_setting('helixis.tenant_id',true) IS DISTINCT FROM NEW.tenant_id
        OR actor_membership_id IS NULL OR actor_issuer IS NULL OR actor_subject IS NULL
        OR rationale IS NULL OR length(trim(rationale)) < 10 OR length(rationale)>2000
-       OR actor_mfa_at IS NULL OR actor_mfa_method NOT IN ('TOTP','WEBAUTHN','PASSKEY')
+       OR actor_mfa_at IS NULL OR actor_mfa_method IS NULL OR actor_mfa_method NOT IN ('TOTP','WEBAUTHN','PASSKEY')
        OR actor_mfa_at::timestamptz > clock_timestamp()
        OR actor_mfa_at::timestamptz < clock_timestamp()-INTERVAL '10 minutes' THEN
       RAISE EXCEPTION 'SAML certificate administration requires tenant actor context and recent MFA';
@@ -262,7 +262,11 @@ BEGIN
     END IF;
   END IF;
 
-  IF TG_OP='INSERT' THEN event_type:='CERTIFICATE_ADDED';
+  IF TG_OP='INSERT' THEN
+    IF NEW.status <> 'TRUSTED' THEN
+      RAISE EXCEPTION 'New SAML signing certificates must start TRUSTED';
+    END IF;
+    event_type:='CERTIFICATE_ADDED';
   ELSIF NEW.status='RETIRING' THEN event_type:='CERTIFICATE_RETIRING';
   ELSE event_type:='CERTIFICATE_REVOKED';
   END IF;
