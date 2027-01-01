@@ -50,7 +50,7 @@ function createEphemeralSigningCertificate(directory, label) {
   return readCertificate(fs.readFileSync(certificatePath, "utf8"));
 }
 
-test("SAML provider lifecycle supports versioned zero-downtime certificate rollover and fails closed after last-key revocation", {
+test("SAML provider lifecycle supports versioned enabled-provider certificate overlap and fails closed after last-key revocation", {
   skip: !databaseUrl,
   timeout: 180000,
 }, async () => {
@@ -147,9 +147,38 @@ test("SAML provider lifecycle supports versioned zero-downtime certificate rollo
     await updateProviderStatus("ENABLED");
     assert.deepEqual(await providerState(), { version: "4", status: "ENABLED" });
 
-    // Install a new IdP certificate while the provider remains ENABLED. This is
-    // the overlap phase: the new key is accepted while the old key remains TRUSTED.
-    await insertCertificate("idp-key-rollover-b", secondCertificate);
+    // A repeatable-read consumer sees one consistent provider/key-set snapshot
+    // even if a certificate is added by a concurrent writer after its first read.
+    const snapshot = new Client({ connectionString: connectionUrl(databaseName) });
+    await snapshot.connect();
+    try {
+      await snapshot.query("BEGIN ISOLATION LEVEL REPEATABLE READ");
+      const snapshotProvider = await snapshot.query(
+        "SELECT version FROM public.helixis_saml_provider_registrations " +
+        "WHERE tenant_id=$1 AND provider_id='keycloak'",
+        [tenantId],
+      );
+      assert.equal(snapshotProvider.rows[0].version, "4");
+
+      // Install a new IdP certificate while the provider remains ENABLED. This is
+      // the overlap phase: the new key is accepted while the old key remains TRUSTED.
+      await insertCertificate("idp-key-rollover-b", secondCertificate);
+      const snapshotCertificates = await snapshot.query(
+        "SELECT certificate_id FROM public.helixis_saml_provider_signing_certificates " +
+        "WHERE tenant_id=$1 AND provider_id='keycloak' " +
+        "AND status IN ('TRUSTED','RETIRING') " +
+        "AND not_before<=clock_timestamp() AND not_after>clock_timestamp() " +
+        "ORDER BY certificate_id",
+        [tenantId],
+      );
+      assert.deepEqual(snapshotCertificates.rows, [{certificate_id:"idp-key-2027-a"}]);
+      await snapshot.query("COMMIT");
+    } catch (error) {
+      await snapshot.query("ROLLBACK").catch(() => {});
+      throw error;
+    } finally {
+      await snapshot.end();
+    }
     assert.deepEqual(await providerState(), { version: "5", status: "ENABLED" });
 
     let accepted = await app.query(
