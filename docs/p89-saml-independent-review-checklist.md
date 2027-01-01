@@ -153,3 +153,16 @@ Use the signed, versioned [P94.2 institutional key-custody decision record](saml
 - [ ] G6 the institution separately authorizes the exact deployment/configuration and SAML activation.
 
 No CI result, repository owner authorization, completed markdown template or PR merge can satisfy an institutional approval gate. Missing ownership, evidence or approval leaves the candidate BLOCKED. No vendor, KMS/HSM, cloud topology or SDK is to be inferred from the implementation.
+
+
+## P94.3 — key-provider consumer and adapter conformance
+
+- [ ] Run `SamlDataKeyWrappingProviderConformanceTest` and tie the result to the exact immutable candidate commit.
+- [ ] Verify the actual cipher sends tenant, provider, immutable provider version and `IDENTITY_HANDOFF` on both wrap and unwrap.
+- [ ] Verify ciphertext decryption uses the exact stored immutable reference after rotation; no mutable alias/current-key lookup is accepted.
+- [ ] Verify revoked and unknown references fail even when a newer active version exists.
+- [ ] Verify wrong tenant/provider/provider version/reference cannot release plaintext, including when testing the AES-GCM associated-data boundary separately from adapter authorization.
+- [ ] Verify no-backend wrap and unwrap fail at the cipher boundary and no local/software/environment-key/alternate-provider fallback exists.
+- [ ] Verify a provider returning a malformed/non-AES-256 DEK cannot release identity plaintext.
+- [ ] Do not treat the in-memory test fixtures as an implementation or cryptographic provider. Obtain separate implementation-specific evidence for the actual institution-approved adapter, exact access policy, outage/timeout/throttle, concurrency, rotation/revocation propagation, recovery, audit and least privilege.
+- [ ] Confirm the institution's signed P94.2 isolation and lifecycle decisions are compatible with the P94.1 context or that a narrow separately reviewed contract amendment exists.
