@@ -41,7 +41,7 @@ export async function resolveDashboardOrganization(
         .filter(f => f.status === "ACTIVE" && access.context.facilityIds.has(f.facilityId))
         .map(f => ({ facilityId: f.facilityId, name: f.name })),
       administration: hasAny(["organization.members.manage", "organization.roles.manage", "organization.facilities.manage", "organization.identity_providers.manage", "organization.audit.read", "organization.profile.manage"]),
-      integration: hasAny(["integration.registry.read", "integration.registry.manage", "integration.connection.authorize", "integration.credentials.rotate", "integration.sync.read", "integration.audit.read", "integration.metadata.read", "developer.sandbox.manage"]),
+      integration: permissions.has("integration.registry.read"),
       clinical: permissions.has("clinical.patient_context.read"),
     };
   } catch {

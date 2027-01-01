@@ -1,0 +1,13 @@
+.console{max-width:940px;margin:auto;overflow-wrap:anywhere}
+.console nav,.console header{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:1rem}
+.console nav{margin-bottom:2rem}
+.console article{background:white;border:1px solid #dce7e8;border-radius:16px;margin-top:24px;padding:clamp(16px,4vw,36px)}
+.console header h2{font-size:1.35rem;margin:0}
+.console header strong{color:#185d59;background:#e4f5f2;border-radius:6px;padding:6px 10px;font-size:.8rem}
+.console section{border-top:1px solid #dce7e8;padding:18px 0;margin:18px 0}
+.console section h3{margin:0}
+.console summary,.console button{cursor:pointer}
+.console summary,.console a{color:#116761;font-weight:600}
+.console li{margin:12px 0;line-height:1.6}
+.console code{font-size:.8rem}
+.console p:empty{display:none}

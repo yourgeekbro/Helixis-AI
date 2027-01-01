@@ -61,11 +61,11 @@ export default async function DashboardPage({ searchParams }: {
       <p>Active membership verified. Access is checked again at each destination.</p>
       <div className="workspace-links">
         {selected.administration && <Link href={"/organizations/" + encodeURIComponent(selected.tenantId)}>Organization administration</Link>}
-        {selected.integration && <Link href={"/integrations/" + encodeURIComponent(selected.tenantId)}>Integration console (setup)</Link>}
       </div>
       <h3>Assigned active facilities</h3>
       {selected.facilities.length === 0 ? <p>No active facility assignments.</p> :
         <ul>{selected.facilities.map(facility => <li key={facility.facilityId}>{facility.name}
+          {selected.integration && <Link href={"/integrations/" + encodeURIComponent(selected.tenantId) + "?facilityId=" + encodeURIComponent(facility.facilityId)}>Integration console</Link>}
           {selected.clinical && <Link href={"/clinical/" + encodeURIComponent(selected.tenantId) + "?facilityId=" + encodeURIComponent(facility.facilityId)}>Synthetic clinical workspace</Link>}
         </li>)}</ul>}
       <div className="auth-blocked"><strong>Live data access remains disabled</strong><span>No live patient or integration data is exposed. Synthetic clinical cases require their own facility and case grants.</span></div>

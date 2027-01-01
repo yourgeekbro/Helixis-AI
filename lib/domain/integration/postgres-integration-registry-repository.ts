@@ -69,7 +69,7 @@ function sameIdentity(left: IntegrationRegistration, right: IntegrationRegistrat
     left.environment === right.environment &&
     left.createdAt === right.createdAt;
 }
-function eventFingerprint(event: IntegrationLifecycleEvent): string {
+export function eventFingerprint(event: IntegrationLifecycleEvent): string {
   return fingerprint({
     tenantId: event.tenantId,
     registrationId: event.registrationId,
