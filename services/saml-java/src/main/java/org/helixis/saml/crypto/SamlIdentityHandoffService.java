@@ -6,6 +6,7 @@ import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Arrays;
 import java.util.Base64;
 import java.util.Objects;
 import java.util.Optional;
@@ -101,17 +102,29 @@ public final class SamlIdentityHandoffService {
         requireCorrelation(browserCorrelationValue);
         String handoffDigest = sha256(rawHandoffCode);
         String correlationDigest = sha256(browserCorrelationValue);
-        return stateStore.consumeHandoff(
-                        tenantId, providerId, providerVersion,
-                        handoffDigest, correlationDigest)
-                .map(handoff -> new ConsumedHandoff(
-                        handoff.tenantId(),
-                        handoff.providerId(),
-                        handoff.providerVersion(),
-                        handoff.authnRequestId(),
-                        handoff.spEntityId(),
-                        handoff.acsUrl().toString(),
-                        envelopeCipher.decrypt(handoff)));
+        Optional<SamlEncryptedIdentityHandoff> consumed = stateStore.consumeHandoff(
+                tenantId, providerId, providerVersion, handoffDigest, correlationDigest);
+        if (consumed.isEmpty()) {
+            return Optional.empty();
+        }
+
+        SamlEncryptedIdentityHandoff handoff = consumed.get();
+        byte[] decryptedEnvelope = envelopeCipher.decrypt(handoff);
+        if (decryptedEnvelope == null) {
+            throw new IllegalStateException("SAML identity envelope decryption returned no payload");
+        }
+        try {
+            return Optional.of(new ConsumedHandoff(
+                    handoff.tenantId(),
+                    handoff.providerId(),
+                    handoff.providerVersion(),
+                    handoff.authnRequestId(),
+                    handoff.spEntityId(),
+                    handoff.acsUrl().toString(),
+                    decryptedEnvelope));
+        } finally {
+            Arrays.fill(decryptedEnvelope, (byte) 0);
+        }
     }
 
     private static String sha256(String value) {
@@ -139,12 +152,21 @@ public final class SamlIdentityHandoffService {
             String acsUrl,
             byte[] identityEnvelopeJson) {
         public ConsumedHandoff {
-            identityEnvelopeJson = identityEnvelopeJson.clone();
+            identityEnvelopeJson = Objects.requireNonNull(
+                    identityEnvelopeJson, "identityEnvelopeJson").clone();
         }
 
         @Override
         public byte[] identityEnvelopeJson() {
             return identityEnvelopeJson.clone();
+        }
+
+        /**
+         * Clear this service-owned snapshot after the private controller has
+         * transferred one defensive copy to its response DTO. Idempotent.
+         */
+        public void clearIdentityEnvelopeJson() {
+            Arrays.fill(identityEnvelopeJson, (byte) 0);
         }
     }
 }
