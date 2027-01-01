@@ -101,7 +101,7 @@ const DELETE_HANDOFF_SQL =
   "WHERE handoff_code_digest=$1 AND tenant_id=$2 AND provider_id=$3 " +
   "AND provider_version=$4 AND expires_at>clock_timestamp() " +
   "AND EXISTS (SELECT 1 FROM public.helixis_saml_provider_registrations p " +
-  "WHERE p.tenant_id=$5 AND p.provider_id=$6 AND p.version=$7)";
+  "WHERE p.tenant_id=$5 AND p.provider_id=$6 AND p.version=$7 AND p.status='ENABLED')";
 
 test("SAML protocol state is tenant-isolated, least-privileged, atomic under replay and concurrent consume, and one-time for handoffs", {
   skip: !databaseUrl,
