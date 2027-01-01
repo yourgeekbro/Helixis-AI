@@ -68,6 +68,7 @@ export async function POST(request: NextRequest, context: RouteContext) {
         if (part.done) break;
         totalBytes += part.value.byteLength;
         if (totalBytes > MAX_FORM_BYTES) {
+          part.value.fill(0);
           await reader.cancel();
           return failed(origin);
         }
