@@ -13,6 +13,10 @@ The [main CI run after #155](https://github.com/yourgeekbro/Helixis-AI/actions/r
 
 The [temporary clinician run](https://github.com/yourgeekbro/Helixis-AI/actions/runs/53191854743) combined real application sessions, database roles and Chrome with fabricated identities. P95 retains that journey as a [repeatable check](clinical-journey.md). It exercises a single medication case, including independent hospital approval, invitation, explicit case grant, source disagreement, reviewer permission, synthetic MFA and revocation. These results do not demonstrate a deployed service, clinical efficiency, clinician adjudication, live SSO or patient-data readiness.
 
+## P97 synthetic catalogue candidate
+
+The versioned 30-case catalogue and snapshot contract are merged in PRs #160 and #161. P97.3 introduces an isolated, explicit operator provisioning/assignment/revocation path, tenant-RLS publication and proof links, and authorized read-only multi-claim display. See [catalogue provisioning](synthetic-catalogue-provisioning.md). V2 clinician review is not enabled. CI, approved isolated provisioning and the separate clinical and security gates remain required.
+
 ## Historical milestones
 
 - P94.7 [PR #139](https://github.com/yourgeekbro/Helixis-AI/pull/139) merged at `d01e376aa72aa727f46db96cf674c68cea034d48`; exact-head [CI](https://github.com/yourgeekbro/Helixis-AI/actions/runs/53163215618) and [candidate review](https://github.com/yourgeekbro/Helixis-AI/actions/runs/53163215435) passed. Independent human security review and institutional key decisions remain outstanding.
@@ -47,7 +51,7 @@ Use the dashboard facility link with integration.registry.read. The [console set
 | Clinical domain | Typed evidence, medication reconciliation, deterministic claim proof, narrative reconciliation, review services and persistence | Additional case scenarios, longitudinal review, real subject mapping and clinical evaluation |
 | Integration | Registry, certification, institutional authorization, preflight, attestations, receipts, readiness evaluator | Operator tooling, external connector execution, synchronization runtime and identity mapping |
 | Governance | Versioned registers, approval lifecycle, audit chains and platform governance | Approved key custody, operational archive/checkpoints, telemetry, response procedures |
-| Database | 42 ordered migrations, checksum ledger, verification and restricted roles | Approved staging/production provisioning and DBM-007 operational recovery rehearsal |
+| Database | 43 ordered migrations, checksum ledger, verification and restricted roles | Approved staging/production provisioning and DBM-007 operational recovery rehearsal |
 | UI | Public portal and administration pages, isolated synthetic workspaces | Evaluate search, navigation and assessment usability across a larger case catalogue |
 
 ## Active work sequence

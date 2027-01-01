@@ -15,7 +15,8 @@
     "migrate:plan": "node scripts/migrate.cjs plan",
     "migrate:apply": "node scripts/migrate.cjs apply",
     "test:migrations": "node scripts/test-postgres.cjs --migrations-only",
-    "migrate:verify": "node scripts/migrate.cjs verify"
+    "migrate:verify": "node scripts/migrate.cjs verify",
+    "synthetic:catalogue": "tsc --project tsconfig.test.json && node scripts/synthetic-catalogue.cjs"
   },
   "dependencies": {
     "next": "^15.3.0",

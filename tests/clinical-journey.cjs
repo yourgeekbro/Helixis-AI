@@ -56,7 +56,7 @@ test("Synthetic OIDC through clinician review and grant revocation",{timeout:420
     await client.query("GRANT SELECT ON helixis_oidc_provider_registrations TO stageauth");
     const scoped=redirect+"/stage-institution/demo";
     await client.query("GRANT EXECUTE ON FUNCTION public.helixis_list_session_organizations(uuid,text) TO stageauth");
-    await client.query("GRANT SELECT ON helixis_synthetic_clinical_subjects,helixis_synthetic_clinical_subject_grants,helixis_synthetic_evidence_publications,helixis_synthetic_import_publications TO stageauth");
+    await client.query("GRANT SELECT ON helixis_synthetic_clinical_subjects,helixis_synthetic_clinical_subject_grants,helixis_synthetic_evidence_publications,helixis_synthetic_import_publications,helixis_synthetic_catalogue_publications TO stageauth");
     await client.query("GRANT SELECT,INSERT ON helixis_synthetic_review_events TO stageauth");
     await client.query("GRANT DELETE ON helixis_membership_roles TO stageauth");
     const authUrl="postgres://stageauth:"+password+"@127.0.0.1:39473/postgres?sslmode=verify-full&sslrootcert="+encodeURIComponent(cert);
@@ -326,8 +326,9 @@ test("Synthetic OIDC through clinician review and grant revocation",{timeout:420
   console.log("Assigned facility, grant isolation and unpublished case verified");
   await client.query("CREATE ROLE stagepublisher NOLOGIN NOSUPERUSER NOBYPASSRLS");
   await client.query("GRANT USAGE ON SCHEMA public TO stagepublisher");
-  await client.query("GRANT SELECT,UPDATE ON helixis_synthetic_clinical_subjects TO stagepublisher");
-  await client.query("GRANT SELECT,INSERT ON helixis_evidence_sources,helixis_medication_assertions,helixis_evidence_coverage,helixis_claim_proofs,helixis_claim_proof_assertions,helixis_synthetic_evidence_publications TO stagepublisher");
+  await client.query("GRANT SELECT,INSERT,UPDATE ON helixis_synthetic_clinical_subjects,helixis_synthetic_clinical_subject_grants TO stagepublisher");
+  await client.query("GRANT SELECT ON helixis_organizations,helixis_organization_facilities,helixis_organization_memberships,helixis_membership_roles,helixis_organization_roles,helixis_membership_facilities TO stagepublisher");
+  await client.query("GRANT SELECT,INSERT ON helixis_evidence_sources,helixis_medication_assertions,helixis_evidence_coverage,helixis_claim_proofs,helixis_claim_proof_assertions,helixis_synthetic_evidence_publications,helixis_synthetic_catalogue_publications,helixis_synthetic_catalogue_proof_links,helixis_synthetic_catalogue_grant_events TO stagepublisher");
   const db={transaction:async work=>{
     await client.query("BEGIN");
     try{
@@ -409,7 +410,25 @@ test("Synthetic OIDC through clinician review and grant revocation",{timeout:420
   await see(/Encounter brief unavailable/i);
   await post(reviewPath,cmd,403);
   assert.deepEqual(await events(),saved);
+  // Published V2 evidence requires its own explicit grant independently of V1.
+  const {provisionSyntheticCatalogueCase,assignSyntheticCatalogueCase,revokeSyntheticCatalogueCase}=require("../.test-dist/lib/server/clinical/postgres-synthetic-catalogue-provisioner.js");
+  const v2Ref="synthetic-"+randomUUID(),v2Case=list+"&subjectRef="+v2Ref;
+  const v2Brief="/clinical/"+tenant+"/encounter?facilityId="+ward+"&subjectRef="+v2Ref;
+  const catalogueScope={tenantId:tenant,facilityId:ward,subjectRef:v2Ref,caseCode:"MEDICATION_CATALOGUE_V2:CAT-28",
+    operatorRef:"synthetic-stage-operator",confirmation:"ISOLATED_SYNTHETIC_DATABASE"};
+  assert.equal(await provisionSyntheticCatalogueCase(db,catalogueScope),"PUBLISHED");
+  await open(v2Case);await see(/Clinical access not established/i);
+  assert.equal(await assignSyntheticCatalogueCase(db,{...catalogueScope,membershipId:mid,expiresAt:new Date(Date.now()+3600000).toISOString()}),"ASSIGNED");
+  await open(list);await see(/CAT-28/);await follow(v2Case);
+  await see(/Stored claim proof: CONFLICTED/i);await see(/Stored claim proof: PROVEN/i);
+  await see(/Catalogue evidence is read-only/i);
+  assert.equal(await run("document.querySelector('form.synthetic-evidence-group')===null"),true);
+  assert.equal((await post(reviewPath,{...cmd,subjectRef:v2Ref},403)).result,"DENIED");
+  await follow(v2Brief);await see(/Encounter evidence brief/i);await see(/Claim proof · CONFLICTED/i);await see(/Claim proof · PROVEN/i);
+  assert.equal(await revokeSyntheticCatalogueCase(db,{...catalogueScope,membershipId:mid}),"REVOKED");
+  await open(v2Case);await see(/Clinical access not established/i);
+  await open(v2Brief);await see(/Encounter brief unavailable/i);
   await logout();
-  console.log("Grant revocation blocked the case, encounter and submission. One review remains.");
+  console.log("V1 and V2 grant revocation blocked the case and encounter. The V2 evidence remained read-only.");
   }finally{await client.end()}
 });

@@ -6,7 +6,7 @@ import {ArrowRight, Search, ClipboardList} from "lucide-react";
 import type {CaseProgress} from "../../lib/server/clinical/synthetic-subject-access";
 import styles from "./clinical.module.css";
 
-type Entry = {subjectRef:string; progress?:CaseProgress};
+type Entry = {subjectRef:string; caseCode?:string; progress?:CaseProgress};
 export function CaseDirectory({cases,base,truncated}:{cases:Entry[];base:string;truncated:boolean}) {
   const [term,setTerm]=useState("");
   const [filter,setFilter]=useState("All cases");
@@ -14,7 +14,7 @@ export function CaseDirectory({cases,base,truncated}:{cases:Entry[];base:string;
   const states=["All cases",...new Set(cases.map(state))];
   const selected=states.includes(filter)?filter:"All cases";
   const visible=cases.filter(item=>(selected==="All cases" || state(item)===selected)
-    && item.subjectRef.toLowerCase().includes(term.trim().toLowerCase()));
+    && (item.subjectRef.toLowerCase().includes(term.trim().toLowerCase()) || item.caseCode?.toLowerCase().includes(term.trim().toLowerCase())));
   return <>
     <div className={styles.kicker}>Clinical workspace · Synthetic data</div>
     <h1>Assigned synthetic cases</h1>
@@ -24,7 +24,7 @@ export function CaseDirectory({cases,base,truncated}:{cases:Entry[];base:string;
       <p>Check the facility on your dashboard or ask your administrator for a case assignment.</p>
     </section> : <section className={styles.panel} aria-label="Case worklist">
       <div className={styles.tools}>
-        <label><Search size={17}/><input type="search" aria-label="Search assigned cases" placeholder="Search by case reference"
+        <label><Search size={17}/><input type="search" aria-label="Search assigned cases" placeholder="Search by case reference or code"
           maxLength={64} value={term} onChange={e=>setTerm(e.target.value)}/></label>
         <select value={selected} aria-label="Filter by progress" onChange={e=>setFilter(e.target.value)}>
           {states.map(value=><option key={value}>{value}</option>)}
@@ -36,7 +36,7 @@ export function CaseDirectory({cases,base,truncated}:{cases:Entry[];base:string;
       <ul className={styles.rows}>
         {visible.map(entry=><li key={entry.subjectRef}>
           <Link prefetch={false} href={base+"&subjectRef="+encodeURIComponent(entry.subjectRef)}>
-            <span><strong>Medication reconciliation</strong><code>{entry.subjectRef}</code></span>
+            <span><strong>Medication reconciliation{entry.caseCode && entry.caseCode!=="MEDICATION_RECONCILIATION_V1" ? " · "+entry.caseCode.split(":")[1] : ""}</strong><code>{entry.subjectRef}</code></span>
             <span className={styles.badge} data-state={state(entry)}>{state(entry)}</span>
             <ArrowRight size={18} aria-hidden/>
           </Link>

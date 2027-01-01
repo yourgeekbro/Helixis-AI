@@ -44,11 +44,11 @@ test("synthetic subject grants are exact to tenant, facility, identity and live 
   await client.connect();
   try {
     await client.query("BEGIN");
-    for(const file of ["0001_review_decisions.sql","0002_clinical_evidence.sql","0003_claim_proofs.sql","0008_oidc_sessions.sql","0009_tenant_authorization.sql","0037_synthetic_clinical_subject_access.sql","0038_synthetic_evidence_publications.sql","0039_synthetic_review_events.sql","0024_durable_integration_onboarding_registry.sql","0025_institutional_connection_authorization_persistence.sql","0026_durable_source_receipts_import_events.sql","0029_enforce_source_receipt_authorization_binding.sql","0040_synthetic_import_publications.sql"])
+    for(const file of ["0001_review_decisions.sql","0002_clinical_evidence.sql","0003_claim_proofs.sql","0008_oidc_sessions.sql","0009_tenant_authorization.sql","0037_synthetic_clinical_subject_access.sql","0038_synthetic_evidence_publications.sql","0039_synthetic_review_events.sql","0024_durable_integration_onboarding_registry.sql","0025_institutional_connection_authorization_persistence.sql","0026_durable_source_receipts_import_events.sql","0029_enforce_source_receipt_authorization_binding.sql","0040_synthetic_import_publications.sql","0041_synthetic_catalogue_provisioning.sql"])
       await client.query(fs.readFileSync("db/migrations/"+file,"utf8"));
     await client.query("CREATE ROLE "+role+" NOLOGIN NOSUPERUSER NOCREATEROLE NOCREATEDB NOINHERIT NOREPLICATION NOBYPASSRLS");
     await client.query("GRANT USAGE ON SCHEMA public TO "+role);
-    await client.query("GRANT SELECT ON helixis_web_sessions,helixis_organizations,helixis_organization_facilities,helixis_organization_memberships,helixis_organization_roles,helixis_membership_roles,helixis_membership_facilities,helixis_synthetic_clinical_subjects,helixis_synthetic_clinical_subject_grants,helixis_synthetic_evidence_publications,helixis_synthetic_import_publications TO "+role);
+    await client.query("GRANT SELECT ON helixis_web_sessions,helixis_organizations,helixis_organization_facilities,helixis_organization_memberships,helixis_organization_roles,helixis_membership_roles,helixis_membership_facilities,helixis_synthetic_clinical_subjects,helixis_synthetic_clinical_subject_grants,helixis_synthetic_evidence_publications,helixis_synthetic_import_publications,helixis_synthetic_catalogue_publications TO "+role);
     await client.query("GRANT SELECT, INSERT ON helixis_synthetic_review_events TO "+role);
     for(const t of [tenant,otherTenant]){
       await client.query("INSERT INTO helixis_organizations(tenant_id,name,organization_type,status,owner_issuer,owner_subject,created_at,updated_at) VALUES($1,'Synthetic','HOSPITAL','ACTIVE',$2,$3,$4,$4)",[t,issuer,subject,now]);
@@ -111,6 +111,86 @@ test("synthetic subject grants are exact to tenant, facility, identity and live 
     assert.equal(actual.evidenceState,"PUBLISHED");assert.equal(actual.proof.status,"CONFLICTED");
     assert.equal((await subjects.readAuthorizedCases({...query,subjectRef:unrelated,includeEvidence:true})).length,0);
     assert.equal((await subjects.readAuthorizedCases({...query,subjectRef:active,includeEvidence:false}))[0].publication,undefined);
+    // V2: isolated operator publishes all 30 cases, then explicitly assigns
+    // them in a separate facility. No web access to raw records or writes.
+    await setAdmin();
+    const catalogueFacility="catalogue-facility", catalogueOperator=role+"_catalogue";
+    await client.query("INSERT INTO helixis_organization_facilities(tenant_id,facility_id,name,status,time_zone,created_at,updated_at) VALUES($1,$2,'Catalogue','ACTIVE','UTC',$3,$3)",[tenant,catalogueFacility,now]);
+    await client.query("INSERT INTO helixis_membership_facilities VALUES($1,$2,$3)",[tenant,membership,catalogueFacility]);
+    await client.query("CREATE ROLE "+catalogueOperator+" NOLOGIN NOSUPERUSER NOBYPASSRLS");
+    await client.query("GRANT USAGE ON SCHEMA public TO "+catalogueOperator);
+    await client.query("GRANT SELECT ON helixis_organizations,helixis_organization_facilities,helixis_organization_memberships,helixis_membership_roles,helixis_organization_roles,helixis_membership_facilities TO "+catalogueOperator);
+    await client.query("GRANT SELECT,INSERT,UPDATE ON helixis_synthetic_clinical_subjects,helixis_synthetic_clinical_subject_grants TO "+catalogueOperator);
+    await client.query("GRANT SELECT,INSERT ON helixis_evidence_sources,helixis_medication_assertions,helixis_evidence_coverage,helixis_claim_proofs,helixis_claim_proof_assertions,helixis_synthetic_catalogue_publications,helixis_synthetic_catalogue_proof_links,helixis_synthetic_catalogue_grant_events TO "+catalogueOperator);
+    const catalogueDb={query:tx.query,transaction:async work=>{
+      await client.query("SAVEPOINT catalogue_atomic");
+      try{
+        await client.query("SET LOCAL ROLE "+catalogueOperator);
+        const value=await work(tx);
+        await client.query("RESET ROLE");
+        await client.query("RELEASE SAVEPOINT catalogue_atomic");
+        return value;
+      }catch(e){
+        await client.query("ROLLBACK TO SAVEPOINT catalogue_atomic");
+        await client.query("RESET ROLE");
+        await client.query("RELEASE SAVEPOINT catalogue_atomic");
+        throw e;
+      }
+    }};
+    const {provisionSyntheticCatalogueCase,assignSyntheticCatalogueCase,revokeSyntheticCatalogueCase}=require("../.test-dist/lib/server/clinical/postgres-synthetic-catalogue-provisioner.js");
+    const {createSyntheticCaseCatalogue,syntheticCatalogueVersion}=require("../.test-dist/lib/domain/clinical/fixtures/synthetic-case-catalogue.js");
+    const fixtures=createSyntheticCaseCatalogue();
+    const scopes=fixtures.map(c=>({tenantId:tenant,facilityId:catalogueFacility,subjectRef:ref(),
+      caseCode:syntheticCatalogueVersion+":"+c.id,operatorRef:"synthetic-operator",confirmation:"ISOLATED_SYNTHETIC_DATABASE"}));
+    for(const scope of scopes) assert.equal(await provisionSyntheticCatalogueCase(catalogueDb,scope),"PUBLISHED");
+    assert.equal(await provisionSyntheticCatalogueCase(catalogueDb,scopes[27]),"ALREADY_PUBLISHED");
+    await assert.rejects(()=>provisionSyntheticCatalogueCase(catalogueDb,{...scopes[0],caseCode:scopes[1].caseCode}),/exact synthetic catalogue case/);
+    const rollbackScope={...scopes[0],subjectRef:ref()};
+    const failure={...catalogueDb,transaction:work=>catalogueDb.transaction(t=>work({query:(sql,params)=>{
+      if(sql.startsWith("INSERT INTO public.helixis_synthetic_catalogue_proof_links"))throw Error("injected catalogue failure");
+      return t.query(sql,params);
+    }}))};
+    await assert.rejects(()=>provisionSyntheticCatalogueCase(failure,rollbackScope),/injected catalogue failure/);
+    assert.equal((await client.query("SELECT count(*)::int AS n FROM helixis_synthetic_clinical_subjects WHERE subject_ref=$1",[rollbackScope.subjectRef])).rows[0].n,0);
+    assert.equal((await client.query("SELECT count(*)::int AS n FROM helixis_claim_proofs WHERE subject_ref=$1",[rollbackScope.subjectRef])).rows[0].n,0);
+    assert.equal((await client.query("SELECT count(*)::int AS n FROM helixis_synthetic_catalogue_publications")).rows[0].n,30);
+    await client.query("SAVEPOINT catalogue_case_binding");
+    await assert.rejects(()=>client.query("UPDATE helixis_synthetic_clinical_subjects SET case_code=$1 WHERE tenant_id=$2 AND subject_ref=$3",
+      [scopes[1].caseCode,tenant,scopes[0].subjectRef]),e=>e.code==="23503");
+    await client.query("ROLLBACK TO SAVEPOINT catalogue_case_binding");
+    assert.equal((await client.query("SELECT count(*)::int AS n FROM helixis_synthetic_catalogue_proof_links")).rows[0].n,fixtures.reduce((n,c)=>n+c.expectations.length,0));
+    await setRuntime();
+    assert.deepEqual(await subjects.readAuthorizedCases({...query,facilityId:catalogueFacility}),[]);
+    await setAdmin();
+    await assert.rejects(()=>assignSyntheticCatalogueCase(catalogueDb,{...scopes[0],membershipId:otherMember,expiresAt:later.toISOString()}),/Assignment denied/);
+    await assert.rejects(()=>assignSyntheticCatalogueCase(catalogueDb,{...scopes[0],membershipId:membership,expiresAt:past.toISOString()}),/Assignment denied/);
+    for(const scope of scopes) assert.equal(await assignSyntheticCatalogueCase(catalogueDb,{...scope,membershipId:membership,expiresAt:later.toISOString()}),"ASSIGNED");
+    await assert.rejects(()=>assignSyntheticCatalogueCase(catalogueDb,{...scopes[0],membershipId:membership,expiresAt:later.toISOString()}),/already exists/);
+    await client.query("SET LOCAL ROLE "+role);
+    await client.query("SELECT set_config('helixis.tenant_id',$1,true)",[otherTenant]);
+    assert.equal((await client.query("SELECT * FROM helixis_synthetic_catalogue_publications")).rowCount,0);
+    const catalogueList=await subjects.readAuthorizedCases({...query,facilityId:catalogueFacility,listEvidence:true});
+    assert.equal(catalogueList.length,30);
+    assert(catalogueList.every(item=>item.progress==="Published" && !item.cataloguePublication && !item.publication));
+    const selectedV2=await resolveSyntheticClinicalWorkspace(session,cookie,{tenantId:tenant,facilityId:catalogueFacility,subjectRef:scopes[27].subjectRef},{memberships:repo,roles:repo,subjects});
+    assert.equal(selectedV2.ok,true);assert.equal(selectedV2.evidenceState,"PUBLISHED");
+    assert.deepEqual(selectedV2.proofs.map(item=>item.proof.status),["CONFLICTED","PROVEN"]);
+    assert.equal(selectedV2.reviewAllowed,false);assert.equal(selectedV2.cases[0].cataloguePublication,undefined);
+    assert.deepEqual(await subjects.readAuthorizedCases({...query,facilityId:facility,subjectRef:scopes[27].subjectRef,includeEvidence:true}),[]);
+    assert.equal((await subjects.readAuthorizedCases({...query,facilityId:catalogueFacility,subjectRef:scopes[27].subjectRef}))[0].cataloguePublication,undefined);
+    for(const table of ["helixis_synthetic_catalogue_grant_events","helixis_synthetic_catalogue_proof_links"])
+      assert.equal((await client.query("SELECT has_table_privilege($1,$2,'SELECT') AS allowed",[role,table])).rows[0].allowed,false);
+    for(const privilege of ["INSERT","UPDATE","DELETE","TRUNCATE"])
+      assert.equal((await client.query("SELECT has_table_privilege($1,'helixis_synthetic_catalogue_publications',$2) AS allowed",[role,privilege])).rows[0].allowed,false);
+    await setAdmin();
+    assert.equal(await revokeSyntheticCatalogueCase(catalogueDb,{...scopes[27],membershipId:membership}),"REVOKED");
+    assert.equal((await client.query("SELECT count(*)::int AS n FROM helixis_synthetic_catalogue_grant_events")).rows[0].n,31);
+    await client.query("SAVEPOINT catalogue_immutable");
+    await assert.rejects(()=>client.query("DELETE FROM helixis_synthetic_catalogue_grant_events WHERE tenant_id=$1",[tenant]),/append-only/);
+    await client.query("ROLLBACK TO SAVEPOINT catalogue_immutable");
+    await setRuntime();
+    assert.deepEqual(await subjects.readAuthorizedCases({...query,facilityId:catalogueFacility,subjectRef:scopes[27].subjectRef,includeEvidence:true}),[]);
+    await setAdmin();
     // Import through the real P73/P74/P77 tables into the separately granted other-facility case.
     await setAdmin();
     const registrationId="synthetic-local-registration",authorizationId="synthetic-local-authorization";

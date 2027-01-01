@@ -11,7 +11,7 @@ const eligiblePublication = `${syntheticCaseAuthorizationSql}, reviewable AS (
   JOIN public.helixis_synthetic_evidence_publications p
     ON p.tenant_id=e.tenant_id AND p.subject_ref=e.subject_ref
   WHERE $8::text IS NOT NULL AND e.can_read_evidence AND e.can_review AND e.recent_mfa
-    AND p.snapshot=$9::jsonb
+    AND e.case_code='MEDICATION_RECONCILIATION_V1' AND p.case_code=e.case_code AND p.snapshot=$9::jsonb
 )`;
 
 export class PostgresSyntheticReviewRepository implements SyntheticReviewRepository {

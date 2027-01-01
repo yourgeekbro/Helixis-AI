@@ -7,7 +7,7 @@ export const metadata = { referrer: "no-referrer" as const };
 
 export default async function EncounterPage(props:ClinicalPageProps) {
   const {result,shell}=await loadClinicalPage(props,true);
-  if (!result.ok || !result.encounter || !result.proof || !shell.caseHref) return <ClinicalShell {...shell} current="Brief">
+  if (!result.ok || !result.encounter || !result.proofs.length || !shell.caseHref) return <ClinicalShell {...shell} current="Brief">
     <section className={styles.empty}>
       <h1>Encounter brief unavailable</h1>
       <p role="status">{!result.ok && result.reason==="UNAVAILABLE" ? "The evidence could not be verified. Try again later." :
@@ -34,7 +34,8 @@ export default async function EncounterPage(props:ClinicalPageProps) {
       </article>)}
       <p><a href="#coverage">{brief.missingCoverage} of {brief.coverage.length} required sources lack complete coverage</a></p>
       {brief.stale && <p>The evidence was stale at evaluation time.</p>}
-      <p>Proposed status <strong>{brief.expectedStatus}</strong> · {brief.claimSupported ? "Supported by the stored proof" : "Unproven"} · <a href="#proof">{result.proof.status}</a></p>
+      {result.proof && <p>Proposed status <strong>{brief.expectedStatus}</strong> · {brief.claimSupported ? "Supported by the stored proof" : "Unproven"} · <a href="#proof">{result.proof.status}</a></p>}
+      {!result.proof && <p>Inspect each medication’s <a href="#proof">separate claim proof</a>. An unresolved report is not a treatment recommendation.</p>}
       </section>
     <section className={styles.split}>
       <article id="timeline" className={styles.panel}>
@@ -55,9 +56,12 @@ export default async function EncounterPage(props:ClinicalPageProps) {
         </div>)}
       </article>
       <article id="proof" className={styles.panel}>
-        <h2>Claim proof · {result.proof.status}</h2>
-        <p>{result.proofId} · Evaluated {result.proof.evaluatedAt}</p>
-        <ul>{result.proof.reasons.map(reason => <li key={reason}>{reason}</li>)}</ul>
+        {result.proofs.map(({proofId,proof})=><div key={proofId}>
+          <h2>Claim proof · {proof.status}</h2>
+          {!result.proof && <p>{proof.statement}</p>}
+          <p>{proofId} · Evaluated {proof.evaluatedAt}</p>
+          <ul>{proof.reasons.map(reason => <li key={reason}>{reason}</li>)}</ul>
+        </div>)}
         {result.importProvenance ? <details><summary>Offline synthetic import</summary>
           <p>Receipt <code>{result.importProvenance.receiptId}</code></p>
           <p>Import <code>{result.importProvenance.importId}</code></p>
