@@ -137,14 +137,14 @@ public final class SamlIdentityHandoffService {
             String authnRequestId,
             String spEntityId,
             String acsUrl,
-            byte[] encryptedIdentityEnvelopeJson) {
+            byte[] identityEnvelopeJson) {
         public ConsumedHandoff {
-            encryptedIdentityEnvelopeJson = encryptedIdentityEnvelopeJson.clone();
+            identityEnvelopeJson = identityEnvelopeJson.clone();
         }
 
         @Override
-        public byte[] encryptedIdentityEnvelopeJson() {
-            return encryptedIdentityEnvelopeJson.clone();
+        public byte[] identityEnvelopeJson() {
+            return identityEnvelopeJson.clone();
         }
     }
 }
