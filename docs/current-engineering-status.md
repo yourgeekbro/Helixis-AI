@@ -28,6 +28,10 @@ Helixis supports the development of a verification-first clinical intelligence a
 
 PR #148 passed [post-merge CI](https://github.com/yourgeekbro/Helixis-AI/actions/runs/53168920453). The clinical case now links to a read-only medication brief under /clinical/[tenantId]/encounter. The selected publication requires context, evidence and encounter preparation permissions with the live session and grant. Audit history retains its own access check. Missing encounter domains remain explicitly unavailable. No chart write-back or production activation.
 
+## Facility sandbox console
+
+Use the dashboard facility link with integration.registry.read. The [console setup](sandbox-console.md) describes the dedicated role and synthetic-only lifecycle controls. [PR #149 post-merge CI](https://github.com/yourgeekbro/Helixis-AI/actions/runs/53180461486) passed.
+
 ## Capability register
 
 | Area | Repository implementation | Remaining work |

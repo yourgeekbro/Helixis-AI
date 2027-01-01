@@ -35,7 +35,22 @@ export function getOidcRuntime() {
 export function getPostgresAuthDatabase(
   runtime: OidcInfrastructureConfiguration = loadOidcInfrastructureConfiguration(),
 ): AuthTransactionalDatabase {
-  const poolInstance = getPool(runtime.databaseUrl);
+  return databaseForPool(getPool(runtime.databaseUrl));
+}
+
+let consolePool: Pool | undefined;
+export function getIntegrationConsoleDatabase(): AuthTransactionalDatabase {
+  const url = process.env.HELIXIS_INTEGRATION_CONSOLE_DATABASE_URL;
+  if (!url || url === loadOidcInfrastructureConfiguration().databaseUrl) throw Error("CONSOLE_DATABASE_REQUIRED");
+  if (!consolePool) {
+    const local = ["localhost","127.0.0.1","[::1]"].includes(new URL(url).hostname);
+    consolePool = new Pool({connectionString:url,max:4,connectionTimeoutMillis:5000,idleTimeoutMillis:30000,
+      ssl:local && process.env.NODE_ENV!=="production" ? false : {rejectUnauthorized:true}});
+  }
+  return databaseForPool(consolePool);
+}
+
+function databaseForPool(poolInstance:Pool): AuthTransactionalDatabase {
   return {
     async query<Row = Record<string, unknown>>(sql: string, parameters: unknown[] = []) {
       const result = await poolInstance.query(sql, parameters as never[]);

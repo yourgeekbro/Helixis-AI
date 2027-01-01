@@ -2640,3 +2640,7 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 
 - Group unresolved medication evidence, ordered source records, exact coverage requirements, stored proof and permitted reviewer history in one read-only view.
 - Recheck clinical.encounter.prepare in the application and in the same database statement as the case grant. Preserve discrepancies after assessment. No additional grants, migrations, patient data or external calls.
+
+## Facility-scoped integration console
+
+PR #149 passed post-merge CI. Replaced the integration placeholder with a server-rendered list of authorized single-facility synthetic registrations, latest receipt state and restricted history. Added versioned sandbox suspension and resumption using existing domain transitions and lifecycle events. A dedicated staging connection separates console privileges from the clinical runtime. See [setup and access boundaries](docs/sandbox-console.md).
