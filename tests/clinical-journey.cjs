@@ -50,6 +50,8 @@ test("Synthetic OIDC through clinician review and grant revocation",{timeout:420
     await client.query("GRANT USAGE ON SCHEMA public TO stageauth");
     await client.query("GRANT SELECT,INSERT,DELETE ON helixis_oidc_authorization_transactions TO stageauth");
     await client.query("GRANT SELECT,INSERT,UPDATE ON helixis_web_sessions TO stageauth");
+    await client.query("GRANT SELECT,INSERT,UPDATE ON helixis_beta_mutation_limits TO stageauth");
+    await client.query("GRANT SELECT,INSERT ON helixis_beta_onboarding_keys TO stageauth");
     await client.query("GRANT SELECT,INSERT ON helixis_organizations,helixis_organization_memberships,helixis_organization_roles,helixis_membership_roles,helixis_organization_access_events TO stageauth");
     await client.query("GRANT SELECT ON helixis_membership_facilities,helixis_organization_facilities TO stageauth");
     await client.query("GRANT INSERT ON helixis_platform_organization_review_queue TO stageauth");

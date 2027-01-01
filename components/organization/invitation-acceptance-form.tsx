@@ -6,6 +6,7 @@ import { useRef, useState, type FormEvent } from "react";
 const failures: Record<string, string> = {
   SESSION_REQUIRED: "Your session has expired. Sign in again before accepting the invitation.",
   VERIFIED_EMAIL_REQUIRED: "Your identity provider must verify your email before you can accept an invitation.",
+  RATE_LIMITED: "Too many attempts. Wait before retrying or contact your administrator.",
   EMAIL_MISMATCH: "This invitation does not match your signed-in account.",
   NOT_FOUND: "This invitation could not be accepted. Check the organization identifier and token.",
   EXPIRED: "This invitation has expired. Ask the administrator for a new invitation.",

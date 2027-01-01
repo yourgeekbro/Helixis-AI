@@ -1,3 +1,4 @@
+import { normalizedOrganizationName } from "./beta-identity-key";
 import { randomUUID } from "node:crypto";
 import { createOrganization, OrganizationLifecycleError, type OrganizationCreationRepository } from "../../domain/identity/organization-lifecycle";
 import type { OrganizationRecord, OrganizationType } from "../../domain/identity/identity-model";
@@ -31,11 +32,12 @@ export async function submitOrganizationRequest(
   }
   const tenantId = randomUUID();
   const record = await createOrganization(
-    { name: input.name, type: input.type as OrganizationType, tenantId, ownerRoleId: "organization-owner" },
+    { name: input.name, type: input.type as OrganizationType, tenantId, ownerRoleId: "organization-owner", replayExactOwner:true },
     { ...principal, email: principal.email, emailVerified: true },
     repository, now,
   );
-  if (record.tenantId !== tenantId || record.status !== "PENDING_REVIEW" ||
+  if (!isOrganizationId(record.tenantId) || !["PENDING_REVIEW","ACTIVE","SUSPENDED","CLOSED"].includes(record.status) ||
+      normalizedOrganizationName(record.name)!==normalizedOrganizationName(input.name)||record.type!==input.type||
       record.owner.issuer !== principal.issuer || record.owner.subject !== principal.subject) {
     throw new Error("ORGANIZATION_CREATION_SCOPE_MISMATCH");
   }

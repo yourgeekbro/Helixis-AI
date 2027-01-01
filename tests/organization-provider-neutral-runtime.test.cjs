@@ -33,7 +33,10 @@ test("organization session paths do not require a legacy global OIDC issuer", as
     }
     runtime.getPostgresAuthDatabase = config => {
       assert.equal(config.appOrigin, values.HELIXIS_APP_ORIGIN); databaseCalls++;
-      return { async query() { throw new Error("No actual database calls permitted"); }, async transaction() { throw new Error("No actual database calls permitted"); } };
+      return { async query() { throw new Error("No actual database calls permitted"); }, async transaction(work) { return work({async query(sql){
+        if(sql.includes("set_config('helixis.beta_identity_digest'"))return {rows:[]};
+        assert.match(sql,/helixis_beta_mutation_limits/);return {rows:[{hits:1}]};
+      }}); } };
     };
     assert.ok(originalOrganization());
     assert.equal(databaseCalls,1);

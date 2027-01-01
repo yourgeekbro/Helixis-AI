@@ -341,6 +341,8 @@ async function verifyDatabaseSchema(client, migrations) {
     "helixis_synthetic_catalogue_proof_links",
     "helixis_synthetic_catalogue_grant_events",
     "helixis_synthetic_catalogue_review_events",
+    "helixis_beta_mutation_limits",
+    "helixis_beta_onboarding_keys",
   ];
   const relationResult = await client.query(
     "SELECT expected.name, to_regclass('public.' || quote_ident(expected.name))::text AS relation " +
@@ -441,6 +443,7 @@ async function verifyDatabaseSchema(client, migrations) {
     ["helixis_synthetic_catalogue_proof_links", "helixis_synthetic_catalogue_immutable"],
     ["helixis_synthetic_catalogue_grant_events", "helixis_synthetic_catalogue_immutable"],
     ["helixis_synthetic_catalogue_review_events", "helixis_synthetic_catalogue_review_immutable"],
+    ["helixis_beta_onboarding_keys","helixis_beta_onboarding_key_immutable"],
   ];
   const triggerResult = await client.query(
     "SELECT c.relname AS table_name, t.tgname AS trigger_name, t.tgenabled " +
@@ -569,6 +572,14 @@ async function verifyDatabaseSchema(client, migrations) {
     fail("MIGRATION_SCHEMA_CHECK_FAILED", "Synthetic subject and grant tables must enforce tenant RLS.");
   }
 
+  const betaRls=await client.query(
+    "SELECT c.relname,c.relrowsecurity,c.relforcerowsecurity,EXISTS(SELECT 1 FROM pg_policy p WHERE p.polrelid=c.oid AND p.polname=CASE "+
+    "WHEN c.relname='helixis_beta_mutation_limits' THEN 'helixis_beta_mutation_identity' ELSE 'helixis_beta_onboarding_identity' END) AS identity_policy "+
+    "FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND c.relname=ANY($1::text[])",
+    [["helixis_beta_mutation_limits","helixis_beta_onboarding_keys"]]);
+  if(betaRls.rows.length!==2||betaRls.rows.some(row=>!row.relrowsecurity||!row.relforcerowsecurity||!row.identity_policy))
+    fail("MIGRATION_SCHEMA_CHECK_FAILED","Beta mutation and onboarding counters must enforce identity-specific RLS.");
+
   const oidcConstraint = await client.query(
     "SELECT 1 FROM pg_constraint " +
     "WHERE conrelid='public.helixis_oidc_authorization_transactions'::regclass " +
@@ -590,6 +601,7 @@ async function verifyDatabaseSchema(client, migrations) {
       oidcStorageFormatConstraint: true,
       sessionOrganizationDirectory: true,
       syntheticSubjectRls: true,
+      betaMutationRls: true,
       oidcProviderRegistryRls: true,
       oidcProviderAdminAudit: true,
       sourceReceiptAuthorizationBinding: true,

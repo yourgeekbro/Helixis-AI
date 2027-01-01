@@ -36,6 +36,7 @@ export function CatalogueReviewForm({tenantId,facilityId,subjectRef,proofId,proo
       if(response.ok&&["CREATED","REPLAYED"].includes(result.result)){
         setDone(true);setMessage("Synthetic catalogue assessment recorded.");router.refresh();
       }else if(response.status===409){setDone(true);setMessage("Assessment changed. Refresh to review the latest version.");router.refresh();}
+      else if(response.status===429)setMessage("Too many review requests. Wait before retrying the same request.");
       else if(result.result==="STEP_UP_REQUIRED")setMessage("Recent MFA is required. Reauthenticate before recording an assessment.");
       else setMessage("Assessment not recorded. Check authorization and the selected evidence.");
     }catch{setMessage("Assessment outcome unavailable. Retry the same request to avoid duplicates.");}

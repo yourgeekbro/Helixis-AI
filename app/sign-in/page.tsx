@@ -9,8 +9,8 @@ export const dynamic = "force-dynamic";
 interface SignInPageProps {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
-const validTenantId = (value: string) => /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(value);
-const validProviderId = (value: string) => /^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$/.test(value);
+const validTenantId = (value: string) => value.trim()===value && /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(value);
+const validProviderId = (value: string) => value.trim()===value && /^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$/.test(value);
 
 export default async function SignInPage({ searchParams }: SignInPageProps) {
   const params = await searchParams;
@@ -40,5 +40,5 @@ export default async function SignInPage({ searchParams }: SignInPageProps) {
     }
   }
 
-  return <AuthStatusPage mode="sign-in" oidcStartHref={oidcStartHref} />;
+  return <AuthStatusPage mode="sign-in" oidcStartHref={oidcStartHref} institutionSelectionRequested={providerSelectionRequested} />;
 }
