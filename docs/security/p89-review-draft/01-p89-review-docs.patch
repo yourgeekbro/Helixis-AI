@@ -1,7 +1,7 @@
 diff --git a/docs/p89-saml-source-security-review.md b/docs/p89-saml-source-security-review.md
 --- a/docs/p89-saml-source-security-review.md
 +++ b/docs/p89-saml-source-security-review.md
-@@ -1,7 +1,15 @@
+@@ -1,5 +1,10 @@
  # P89.2 — Node-SAML exact-release source and dependency review
  
 +> **STATUS CLARIFICATION — FINAL DISPOSITION CONTROLS.** The opening “leading candidate” statement below is an interim historical assessment and is superseded by the final P89.2 disposition: @node-saml/node-saml 5.3.0 is **NO-GO** and samlify 2.15.1 is **NOT APPROVED**. Successful completion of the candidate-review workflow means the evidence-generation workflow ran and produced artifacts; it does not mean either library passed P88, was independently reviewed, or was security-approved.
@@ -12,22 +12,22 @@ diff --git a/docs/p89-saml-source-security-review.md b/docs/p89-saml-source-secu
 +**SUPERSEDED INTERIM CONCLUSION — HISTORICAL ONLY.** This sentence predates the final exact-release probes and audit evidence. It must not be used as a current recommendation. The controlling disposition is Node-SAML 5.3.0 **NO-GO** and samlify 2.15.1 **NOT APPROVED**.
 +
 +> **Workflow result versus security decision:** a successful GitHub Actions workflow demonstrates that configured checks ran to completion and produced artifacts. It is not a security approval, independent review, P88 conformance decision, or authorization to implement or enable SAML. Probe steps are designed to reproduce candidate limitations; a green probe can mean the insecure behavior was reproduced as expected.
- 
+
 diff --git a/docs/p89-saml-independent-review-checklist.md b/docs/p89-saml-independent-review-checklist.md
 --- a/docs/p89-saml-independent-review-checklist.md
 +++ b/docs/p89-saml-independent-review-checklist.md
-@@ -1,6 +1,13 @@
+@@ -1,4 +1,6 @@
  # P89 SAML independent security review and residual-risk record
  
 +> **REVIEW GATE: PENDING EXTERNAL HUMAN SIGN-OFF.** No reviewer identity, competence declaration, independence declaration, signature, or approval is recorded by this draft. Automated checks, AI-assisted review, source inspection by implementers, and successful workflows are supporting evidence only. A qualified external human reviewer must inspect the immutable candidate/source/dependency artifacts, independently reproduce or challenge material findings, complete the P88 matrix, record residual risks and personally sign/date the decision. Until then, no P89 candidate is security-approved and production SAML remains blocked.
 +
  **Status:** Awaiting independent human security reviewer  
  **Purpose:** Required before P89.4 selects a SAML library or any SAML implementation begins.
- 
+
 diff --git a/docs/p89-spring-opensaml-candidate-review.md b/docs/p89-spring-opensaml-candidate-review.md
 --- a/docs/p89-spring-opensaml-candidate-review.md
 +++ b/docs/p89-spring-opensaml-candidate-review.md
-@@ -1,7 +1,15 @@
+@@ -1,6 +1,8 @@
  # P89 — Spring Security / OpenSAML Java SAML service candidate
  
 -**Status:** NOT APPROVED — candidate proof only; independent review package prepared, executable source bundle not yet attached  
@@ -37,5 +37,3 @@ diff --git a/docs/p89-spring-opensaml-candidate-review.md b/docs/p89-spring-open
  **Related documents:** docs/saml-federation-architecture.md, docs/saml-java-service-boundary.md, docs/saml-java-identity-handoff.md, docs/p89-saml-independent-review-checklist.md
  
 +> **CURRENT REPOSITORY SNAPSHOT CORRECTION — 2027-01-01.** The earlier local-proof-only description below is historical. Current main at e11a80de1b4c418148c75570b76ac30175bdb20d contains services/saml-java source, provider administration code, and migrations 0032–0034. The service README still states that concrete KMS integration, mTLS workload authentication, and Next.js session handoff integration are incomplete, and consolidated validation is deferred. No Java test source files were found under services/saml-java/src/test. Source implementation progress is evidenced, but P88 conformance, end-to-end authentication, and production readiness remain **UNVERIFIED**. The current POM declares Spring Boot 4.0.1, Spring Security 7.2.1, OpenSAML 5.3.0 and Java 21; the exact resolved Maven dependency graph and advisory report are not present in this repository snapshot.
-+
- ## 1. Decision boundary
