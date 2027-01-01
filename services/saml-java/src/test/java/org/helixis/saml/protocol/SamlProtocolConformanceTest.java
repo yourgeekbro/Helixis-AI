@@ -138,7 +138,7 @@ class SamlProtocolConformanceTest {
     }
 
     @Test
-    void outstandingRequestCorrelationMustMatchSignedSubjectConfirmation() throws Exception {
+    void assertionOnlyModeRejectsMismatchingUnsignedResponseCorrelation() throws Exception {
         Instant now = Instant.now();
         var transaction = fixtures.transaction(now);
         byte[] xml = fixtures.responseXml(transaction, now,
