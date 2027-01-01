@@ -1,3 +1,4 @@
+import { TextDecoder } from "node:util";
 import type { VerifiedIdentity } from "./contracts";
 
 const MAX_ENVELOPE_BYTES = 16 * 1024;
@@ -150,7 +151,7 @@ export function parseVerifiedSamlHandoff(
   const actualIdentityKeys = Object.keys(identity);
   if (actualIdentityKeys.some((key) => !allowedIdentityKeys.includes(key as typeof allowedIdentityKeys[number]))
       || !["issuer", "subject", "displayName", "authenticatedAt", "expiresAt"]
-        .every((key) => Object.hasOwn(identity, key))) invalid();
+        .every((key) => Object.prototype.hasOwnProperty.call(identity, key))) invalid();
 
   if (!requiredText(identity.issuer, MAX_ISSUER_CHARS)
       || !requiredText(identity.subject, MAX_SUBJECT_CHARS)
