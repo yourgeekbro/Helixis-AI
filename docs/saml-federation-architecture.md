@@ -203,3 +203,12 @@ The service configuration now supplies an explicit disabled protocol-api default
 The Next.js ACS path consumes the one-time handoff and reuses the existing PostgreSQL session repository. That repository caps session expiry at the earlier of the configured session TTL and the VerifiedIdentity expiry. The resulting personal session does not grant tenant membership, facility scope, roles, product permissions or clinical access.
 
 This correction adds no vendor-specific key SDK, IAM assumption, ARN or cloud topology. No production key backend or mTLS material is provisioned; SAML and protocol API defaults remain disabled. OIDC remains unchanged. CI determines test outcomes at the exact immutable PR head; this addendum is not independent human security review or production approval.
+
+
+## P92.2 — Java runtime composition correction — 2027-01-01
+
+The first full Spring Boot service-context test exposed two composition defects that isolated protocol unit tests did not cover. The response-processing and transaction services each provide a production constructor plus a package-private deterministic test constructor; Spring had no explicit production-constructor selection and attempted to use a missing default constructor. The production constructors are now annotated for injection. Three JDBC `@Repository` adapters were declared final, which conflicted with the configured Spring class-based exception-translation proxy strategy; their class declarations are now proxy-compatible and their service interfaces remain unchanged.
+
+The Spring Boot test now starts the real application context with the protocol API explicitly enabled for test and executes requests through the actual `FilterChainProxy`. The current CI job reports 45 Java tests passing, with zero failures, errors or skips. PostgreSQL and Node status are tracked independently against the same immutable head. This test correction is not an independent human security review or institutional approval.
+
+No cryptographic vendor or production workload identity is configured. SAML and the protocol API remain disabled in deployment defaults; existing OIDC behavior and Helixis-owned authorization remain unchanged.
