@@ -1,19 +1,14 @@
 package org.helixis.saml.protocol;
 
-import java.io.ByteArrayInputStream;
-import java.security.MessageDigest;
-import java.security.cert.CertificateFactory;
 import java.security.cert.X509Certificate;
-import java.security.interfaces.RSAPublicKey;
 import java.time.Instant;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.HexFormat;
 import java.util.List;
 import java.util.Objects;
 
 import org.helixis.saml.registry.SamlProviderConfiguration;
-import org.helixis.saml.crypto.SamlVerificationKeyProvider;
+import org.helixis.saml.crypto.SamlVerificationCertificateResolver;
 import org.springframework.stereotype.Component;
 import org.opensaml.saml.saml2.core.Assertion;
 import org.opensaml.saml.saml2.core.Response;
@@ -30,10 +25,10 @@ import org.w3c.dom.Node;
 @Component
 public final class SamlResponseSignatureVerifier {
 
-    private final SamlVerificationKeyProvider verificationKeyProvider;
+    private final SamlVerificationCertificateResolver verificationKeys;
 
-    public SamlResponseSignatureVerifier(SamlVerificationKeyProvider verificationKeyProvider) {
-        this.verificationKeyProvider = Objects.requireNonNull(verificationKeyProvider, "verificationKeyProvider");
+    public SamlResponseSignatureVerifier(SamlVerificationCertificateResolver verificationKeys) {
+        this.verificationKeys = Objects.requireNonNull(verificationKeys, "verificationKeys");
     }
 
     private static final String DSIG_NS = "http://www.w3.org/2000/09/xmldsig#";
@@ -52,8 +47,8 @@ public final class SamlResponseSignatureVerifier {
             throw new IllegalArgumentException("Exactly one direct SAML Assertion is required");
         }
 
-        List<SamlProviderConfiguration.TrustedSigningCertificate> trustedCertificates =
-                List.copyOf(verificationKeyProvider.resolveTrustedSigningCertificates(provider));
+        List<X509Certificate> trustedCertificates =
+                verificationKeys.resolveActiveCertificates(provider, Instant.now());
         if (trustedCertificates.isEmpty()) {
             throw new IllegalArgumentException("No institution-approved SAML verification key is available");
         }
@@ -105,7 +100,7 @@ public final class SamlResponseSignatureVerifier {
             Signature signature,
             Element signedElement,
             String signedElementId,
-            List<SamlProviderConfiguration.TrustedSigningCertificate> trustedCertificates) {
+            List<X509Certificate> trustedCertificates) {
         if (signedElementId == null || signedElementId.isBlank()
                 || signature.getDOM() == null
                 || signature.getDOM().getParentNode() != signedElement) {
@@ -118,58 +113,17 @@ public final class SamlResponseSignatureVerifier {
 
         validateSignatureShape(signature.getDOM(), signedElementId);
         boolean valid = false;
-        Instant now = Instant.now();
-        for (SamlProviderConfiguration.TrustedSigningCertificate trusted
-                : trustedCertificates) {
-            if (trusted.status() == SamlProviderConfiguration.CertificateStatus.REVOKED
-                    || now.isBefore(trusted.notBefore()) || !now.isBefore(trusted.notAfter())) {
-                continue;
-            }
-            X509Certificate certificate = parseAndValidateCertificate(trusted, now);
+        for (X509Certificate certificate : trustedCertificates) {
             try {
                 SignatureValidator.validate(signature, new BasicX509Credential(certificate));
                 valid = true;
                 break;
             } catch (org.opensaml.xmlsec.signature.support.SignatureException invalidForThisCertificate) {
-                // Try the remaining institution-pinned rollover certificates.
+                // Try remaining active institution-pinned rollover certificates.
             }
         }
         if (!valid) {
             throw new IllegalArgumentException("SAML XML Signature does not validate against an active pinned IdP certificate");
-        }
-    }
-
-    private static X509Certificate parseAndValidateCertificate(
-            SamlProviderConfiguration.TrustedSigningCertificate trusted, Instant now) {
-        try {
-            String encoded = trusted.certificatePem()
-                    .replace("-----BEGIN CERTIFICATE-----", "")
-                    .replace("-----END CERTIFICATE-----", "")
-                    .replaceAll("\\s", "");
-            byte[] der = java.util.Base64.getDecoder().decode(encoded);
-            X509Certificate certificate = (X509Certificate) CertificateFactory.getInstance("X.509")
-                    .generateCertificate(new ByteArrayInputStream(der));
-            certificate.checkValidity(java.util.Date.from(now));
-            if (!(certificate.getPublicKey() instanceof RSAPublicKey rsa)
-                    || rsa.getModulus().bitLength() < 2048) {
-                throw new IllegalArgumentException("Pinned IdP certificate must contain an RSA key of at least 2048 bits");
-            }
-            boolean[] keyUsage = certificate.getKeyUsage();
-            if (keyUsage == null || keyUsage.length == 0 || !keyUsage[0]) {
-                throw new IllegalArgumentException("Pinned IdP certificate must explicitly permit digital signatures");
-            }
-            String fingerprint = HexFormat.of().formatHex(
-                    MessageDigest.getInstance("SHA-256").digest(certificate.getEncoded()));
-            if (!MessageDigest.isEqual(
-                    fingerprint.getBytes(java.nio.charset.StandardCharsets.US_ASCII),
-                    trusted.sha256Fingerprint().getBytes(java.nio.charset.StandardCharsets.US_ASCII))) {
-                throw new IllegalArgumentException("Pinned IdP certificate fingerprint mismatch");
-            }
-            return certificate;
-        } catch (IllegalArgumentException failure) {
-            throw failure;
-        } catch (Exception failure) {
-            throw new IllegalArgumentException("Pinned IdP signing certificate is invalid", failure);
         }
     }
 
