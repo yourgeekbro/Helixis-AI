@@ -167,7 +167,7 @@ public final class JdbcSamlProtocolStateStore implements SamlProtocolStateStore 
                 INSERT INTO public.helixis_saml_replay_identifiers (
                   tenant_id,provider_id,provider_version,identifier_type,
                   identifier_digest,created_at,expires_at
-                ) VALUES (?,?,?,?,?,clock_timestamp(),clock_timestamp()+INTERVAL '48 hours')
+                ) VALUES (?,?,?,?,?,statement_timestamp(),statement_timestamp()+INTERVAL '48 hours')
                 ON CONFLICT (tenant_id,provider_id,identifier_type,identifier_digest) DO NOTHING
                 """, tenantId, providerId, version, type, digest);
         if (inserted != 1) {
