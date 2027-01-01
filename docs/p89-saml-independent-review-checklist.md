@@ -166,3 +166,14 @@ No CI result, repository owner authorization, completed markdown template or PR 
 - [ ] Verify a provider returning a malformed/non-AES-256 DEK cannot release identity plaintext.
 - [ ] Do not treat the in-memory test fixtures as an implementation or cryptographic provider. Obtain separate implementation-specific evidence for the actual institution-approved adapter, exact access policy, outage/timeout/throttle, concurrency, rotation/revocation propagation, recovery, audit and least privilege.
 - [ ] Confirm the institution's signed P94.2 isolation and lifecycle decisions are compatible with the P94.1 context or that a narrow separately reviewed contract amendment exists.
+
+
+## P94.4 — plaintext data-key memory handling
+
+- [ ] Confirm the provider treats wrap input as borrowed, read-only, and does not retain/mutate it.
+- [ ] Confirm the cipher clears the borrowed wrap buffer after provider return and exception.
+- [ ] Confirm any adapter-internal plaintext copies are bounded to the operation and cleared according to the approved runtime/cryptographic boundary.
+- [ ] Confirm unwrap transfers a fresh mutable 32-byte buffer to the caller, not a shared/internal provider array.
+- [ ] Confirm the cipher clears the unwrapped DEK after both successful AES-GCM decryption and authentication/key failure.
+- [ ] Review JCE/runtime/diagnostic/crash-dump residual key exposure; do not interpret application array clearing as proof of complete JVM or hardware zeroization.
+- [ ] Verify the institution-approved adapter's exact implementation and runtime evidence independently; the in-memory conformance fixtures do not prove provider-internal erasure.
