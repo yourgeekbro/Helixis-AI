@@ -13,7 +13,7 @@ CREATE TABLE public.helixis_saml_provider_registrations (
   idp_sso_url TEXT NOT NULL CHECK (length(trim(idp_sso_url)) BETWEEN 9 AND 2048)
     CHECK (idp_sso_url ~ '^https://') CHECK (position('#' IN idp_sso_url) = 0),
   idp_sso_binding TEXT NOT NULL DEFAULT 'HTTP-Redirect'
-    CHECK (idp_sso_binding IN ('HTTP-Redirect','HTTP-POST')),
+    CHECK (idp_sso_binding = 'HTTP-Redirect'),
   sp_entity_id TEXT NOT NULL CHECK (length(trim(sp_entity_id)) BETWEEN 1 AND 2048),
   acs_url TEXT NOT NULL CHECK (length(trim(acs_url)) BETWEEN 9 AND 2048)
     CHECK (acs_url ~ '^https://') CHECK (position('#' IN acs_url) = 0),
