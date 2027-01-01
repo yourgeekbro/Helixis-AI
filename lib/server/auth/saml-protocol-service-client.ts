@@ -96,45 +96,87 @@ async function call<T>(
         baseUrl.search || baseUrl.hash || baseUrl.pathname !== "/") {
       throw new SamlProtocolServiceError();
     }
-    const payload = Buffer.isBuffer(body)
-      ? body
-      : Buffer.from(JSON.stringify(body), "utf8");
-    if (payload.byteLength > MAX_REQUEST_BYTES) throw new SamlProtocolServiceError();
+
+    // A caller-provided Buffer is borrowed (the ACS route owns and clears it).
+    // JSON serialization creates a private copy owned by this client.
+    const borrowedPayload = Buffer.isBuffer(body);
+    const payload = borrowedPayload ? body as Buffer : Buffer.from(JSON.stringify(body), "utf8");
+    let payloadCleared = false;
+    const clearOwnedPayload = () => {
+      if (!borrowedPayload && !payloadCleared) {
+        payload.fill(0);
+        payloadCleared = true;
+      }
+    };
+    if (payload.byteLength > MAX_REQUEST_BYTES) {
+      clearOwnedPayload();
+      throw new SamlProtocolServiceError();
+    }
 
     return await new Promise<T>((resolve, reject) => {
-      const req = httpsRequest({
-        protocol: "https:",
-        hostname: url.hostname,
-        port: url.port || 443,
-        path: url.pathname,
-        method,
-        cert,
-        key,
-        ca,
-        rejectUnauthorized: true,
-        servername: url.hostname,
-        timeout: REQUEST_TIMEOUT_MS,
-        headers: {
-          Accept: "application/json",
-          "Content-Type": Buffer.isBuffer(body) ? "application/x-www-form-urlencoded" : "application/json",
-          "Content-Length": String(payload.byteLength),
-          Connection: "close",
-          ...headers,
-        },
-      }, (response) => {
-        const status = response.statusCode ?? 500;
-        if (status < 200 || status >= 300) {
-          response.destroy();
-          reject(new SamlProtocolServiceError());
-          return;
-        }
-        void readResponse(response).then((value) => resolve(value as T))
-          .catch(() => reject(new SamlProtocolServiceError()));
+      let settled = false;
+      const fail = () => {
+        clearOwnedPayload();
+        if (settled) return;
+        settled = true;
+        reject(new SamlProtocolServiceError());
+      };
+
+      let req: ReturnType<typeof httpsRequest>;
+      try {
+        req = httpsRequest({
+          protocol: "https:",
+          hostname: url.hostname,
+          port: url.port || 443,
+          path: url.pathname,
+          method,
+          cert,
+          key,
+          ca,
+          rejectUnauthorized: true,
+          servername: url.hostname,
+          timeout: REQUEST_TIMEOUT_MS,
+          headers: {
+            Accept: "application/json",
+            "Content-Type": borrowedPayload ? "application/x-www-form-urlencoded" : "application/json",
+            "Content-Length": String(payload.byteLength),
+            Connection: "close",
+            ...headers,
+          },
+        }, (response) => {
+          // The peer has received the request before it can answer. This is a
+          // defensive second release path if the write callback did not run.
+          clearOwnedPayload();
+          const status = response.statusCode ?? 500;
+          if (status < 200 || status >= 300) {
+            response.destroy();
+            fail();
+            return;
+          }
+          void readResponse(response).then((value) => {
+            if (settled) return;
+            settled = true;
+            resolve(value as T);
+          }).catch(fail);
+        });
+      } catch {
+        fail();
+        return;
+      }
+
+      req.on("timeout", () => {
+        clearOwnedPayload();
+        req.destroy(new Error("timeout"));
       });
-      req.on("timeout", () => req.destroy(new Error("timeout")));
-      req.on("error", () => reject(new SamlProtocolServiceError()));
-      req.write(payload);
-      req.end();
+      req.on("error", fail);
+      try {
+        // Node invokes the callback after it has finished with this chunk.
+        // The borrowed ACS Buffer is never mutated by this client.
+        req.write(payload, clearOwnedPayload);
+        req.end();
+      } catch {
+        fail();
+      }
     });
   } catch {
     throw new SamlProtocolServiceError();
