@@ -1,5 +1,6 @@
 import { request as httpsRequest } from "node:https";
 import type { IncomingMessage } from "node:http";
+import { TextDecoder } from "node:util";
 
 const MAX_REQUEST_BYTES = 256 * 1024;
 const MAX_RESPONSE_BYTES = 512 * 1024;
@@ -14,6 +15,13 @@ export class SamlProtocolServiceError extends Error {
 
 function readResponse(response: IncomingMessage): Promise<unknown> {
   return new Promise((resolve, reject) => {
+    const mediaType = response.headers["content-type"]?.split(";", 1)[0].trim().toLowerCase();
+    if (mediaType !== "application/json") {
+      response.destroy();
+      reject(new Error("invalid protocol response content type"));
+      return;
+    }
+
     const chunks: Buffer[] = [];
     let total = 0;
     response.on("data", (chunk: Buffer | string) => {
@@ -27,9 +35,15 @@ function readResponse(response: IncomingMessage): Promise<unknown> {
     });
     response.on("end", () => {
       try {
-        const raw = Buffer.concat(chunks).toString("utf8");
-        resolve(raw ? JSON.parse(raw) : null);
-      } catch { reject(new Error("invalid protocol response")); }
+        const raw = new TextDecoder("utf-8", { fatal: true }).decode(Buffer.concat(chunks));
+        const value: unknown = JSON.parse(raw);
+        if (typeof value !== "object" || value === null || Array.isArray(value)) {
+          throw new Error("protocol response must be a JSON object");
+        }
+        resolve(value);
+      } catch {
+        reject(new Error("invalid protocol response"));
+      }
     });
     response.on("error", reject);
   });
@@ -80,13 +94,14 @@ async function call<T>(
           ...headers,
         },
       }, (response) => {
-        void readResponse(response).then((value) => {
-          if ((response.statusCode ?? 500) < 200 || (response.statusCode ?? 500) >= 300) {
-            reject(new SamlProtocolServiceError());
-            return;
-          }
-          resolve(value as T);
-        }).catch(() => reject(new SamlProtocolServiceError()));
+        const status = response.statusCode ?? 500;
+        if (status < 200 || status >= 300) {
+          response.destroy();
+          reject(new SamlProtocolServiceError());
+          return;
+        }
+        void readResponse(response).then((value) => resolve(value as T))
+          .catch(() => reject(new SamlProtocolServiceError()));
       });
       req.on("timeout", () => req.destroy(new Error("timeout")));
       req.on("error", () => reject(new SamlProtocolServiceError()));
