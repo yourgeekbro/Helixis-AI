@@ -31,6 +31,7 @@ import org.helixis.saml.registry.SamlEncryptedIdentityHandoff;
 import org.helixis.saml.registry.SamlProtocolStateStore;
 import org.helixis.saml.registry.SamlProviderRegistry;
 import org.junit.jupiter.api.BeforeAll;
+import org.opensaml.core.config.InitializationService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.support.DefaultListableBeanFactory;
@@ -40,6 +41,9 @@ class SamlResponseProcessingHandoffTest {
 
     @BeforeAll
     static void setUp() throws Exception {
+        // Each test class must initialize OpenSAML independently; relying on
+        // another test class's execution order makes the suite nondeterministic.
+        InitializationService.initialize();
         fixtures = SyntheticSamlFixtures.create();
     }
 
