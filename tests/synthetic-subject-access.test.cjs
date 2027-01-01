@@ -29,7 +29,7 @@ test("selected synthetic subject is reconciled only after exact membership, faci
   assert.equal(r.reconciliation.groups[0].assessment.state,"CONFLICTED");
   assert.equal(r.evidenceState,"PUBLISHED");assert.equal(r.proof.status,"CONFLICTED");assert.equal(r.cases[0].publication,undefined);
   assert.equal(r.reconciliation.groups[0].review.coverage,"NEEDS_REVIEW");
-  assert.deepEqual(h.calls,[{...input,membershipId:"m1",issuer:session.principal.issuer,subject:session.principal.subject,sessionRef:session.sessionRef,opaqueCookie:cookie,includeEvidence:true}]);
+  assert.deepEqual(h.calls,[{...input,membershipId:"m1",issuer:session.principal.issuer,subject:session.principal.subject,sessionRef:session.sessionRef,opaqueCookie:cookie,includeEvidence:true,includeReview:false,includeAudit:false}]);
   const list=await resolveSyntheticClinicalWorkspace(session,cookie,{tenantId:input.tenantId,facilityId:input.facilityId},h.dependencies,()=>now);
   assert.equal(list.ok,true);assert.equal(list.reconciliation,null);
 });
@@ -72,4 +72,34 @@ test("unpublished or malformed snapshots cannot render a fixture substitute",asy
   assert.throws(()=>validateSyntheticPublication(bad));
   const broken=harness({rows:[{...row,publication:bad}]});
   assert.deepEqual(await resolveSyntheticClinicalWorkspace(session,cookie,input,broken.dependencies,()=>now),{ok:false,reason:"UNAVAILABLE"});
+});
+
+test("review submission validates exact input, access, and recent MFA before storage",async()=>{
+  const {submitSyntheticReview,parseSyntheticReview}=require("../.test-dist/lib/server/clinical/synthetic-review.js");
+  const body={facilityId:input.facilityId,subjectRef,requestId:randomUUID(),outcome:"ACKNOWLEDGED",rationaleCode:"CONFLICTING_SOURCES"};
+  const validSession={...session,mfaAuthenticatedAt:new Date(now-1000).toISOString(),mfaMethod:"PASSKEY"};
+  const permissions=["clinical.patient_context.read","clinical.evidence.read","clinical.evidence.review"];
+  const calls=[];
+  const h=harness({permissions});
+  const deps={...h.dependencies,reviews:{async appendAuthorized(q){calls.push(q);return "CREATED";}}};
+  assert.equal(await submitSyntheticReview(session,cookie,input.tenantId,body,deps,()=>now),"STEP_UP_REQUIRED");
+  assert.equal(await submitSyntheticReview({...validSession,mfaAuthenticatedAt:new Date(now-601000).toISOString()},cookie,input.tenantId,body,deps,()=>now),"STEP_UP_REQUIRED");
+  assert.equal(await submitSyntheticReview(validSession,cookie,input.tenantId,{...body,actor:"spoof"},deps,()=>now),"INVALID");
+  assert.equal(parseSyntheticReview({...body,rationaleCode:"free text"}),null);
+  const restricted={...harness({permissions:permissions.slice(0,2)}).dependencies,reviews:deps.reviews};
+  assert.equal(await submitSyntheticReview(validSession,cookie,input.tenantId,body,restricted,()=>now),"DENIED");
+  assert.equal(calls.length,0);
+  assert.equal(await submitSyntheticReview(validSession,cookie,input.tenantId,body,deps,()=>now),"CREATED");
+  assert.deepEqual(calls,[{...body,tenantId:input.tenantId,membershipId:"m1",issuer:session.principal.issuer,subject:session.principal.subject,sessionRef:session.sessionRef,opaqueCookie:cookie}]);
+});
+test("audit history is independently permission-gated and stripped from case objects",async()=>{
+  const reviewHistory=[{requestId:randomUUID(),actorDisplayName:"Synthetic",outcome:"ACKNOWLEDGED",rationaleCode:"CONFLICTING_SOURCES",recordedAt:new Date(now).toISOString()}];
+  const selected={...row,reviewAllowed:true,alreadyReviewed:true,reviewHistory};
+  const perms=["clinical.patient_context.read","clinical.evidence.read","clinical.evidence.review","clinical.audit.read"];
+  const mfa={...session,mfaAuthenticatedAt:new Date(now-1000).toISOString(),mfaMethod:"TOTP"};
+  const allowed=await resolveSyntheticClinicalWorkspace(mfa,cookie,input,harness({rows:[selected],permissions:perms}).dependencies,()=>now);
+  assert.equal(allowed.reviewAllowed,true);assert.equal(allowed.alreadyReviewed,true);assert.deepEqual(allowed.reviewHistory,reviewHistory);
+  assert.equal(allowed.cases[0].reviewHistory,undefined);
+  const denied=await resolveSyntheticClinicalWorkspace(mfa,cookie,input,harness({rows:[selected]}).dependencies,()=>now);
+  assert.equal(denied.reviewAllowed,false);assert.equal(denied.alreadyReviewed,false);assert.equal(denied.reviewHistory,null);
 });

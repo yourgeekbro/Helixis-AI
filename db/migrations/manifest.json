@@ -340,6 +340,15 @@
         "0003_claim_proofs.sql",
         "0037_synthetic_clinical_subject_access.sql"
       ]
+    },
+    {
+      "id": "0039_synthetic_review_events.sql",
+      "filename": "0039_synthetic_review_events.sql",
+      "sequence": 41,
+      "dependsOn": [
+        "0001_review_decisions.sql",
+        "0038_synthetic_evidence_publications.sql"
+      ]
     }
   ]
 }
