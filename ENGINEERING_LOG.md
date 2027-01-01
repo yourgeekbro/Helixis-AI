@@ -2356,3 +2356,13 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 
 **Validation status**
 - This entry records architecture and test boundaries; it does not claim these suites have run or passed. Existing draft PR remains unmerged and production-disabled. Independent security review remains required.
+
+
+## P89.5 — provider-neutral SAML key boundary and test separation — 2027-01-01
+
+- Corrected and authoritative: no AWS KMS SDK, IAM assumption/policy, ARN configuration or AWS deployment topology is approved for SAML. No KMS vendor is selected. Defer AWS KMS, GCP Cloud KMS, Azure Key Vault or HSM until a concrete deployment target or hospital security requirement exists.
+- Keycloak and Microsoft Entra ID remain the intended federation IdPs. Helixis owns tenant membership, facility scope, roles, granular permissions and clinical access. The earlier Firebase Auth suggestion was drift and is withdrawn for this SAML workstream; do not conflate Firebase Authentication, Keycloak/Entra federation and Helixis authorization.
+- Narrow provider-neutral ports: SP Redirect signing (`SamlRequestSigningKeyProvider`), IdP verification-key lookup (`SamlVerificationKeyProvider`) and authenticated handoff data-key wrapping (`SamlKmsKeyWrapper`). The verification result is bound to the immutable provider configuration; certificates are validated for current validity, status, RSA strength, digital-signature key usage and fingerprint before use.
+- Missing/unreachable backends, empty/invalid/expired/revoked material, unknown provider version, mismatched validity metadata or fingerprint, and failed wrap/unwrap operations reject authentication/handoff. No software/static/environment/bundled-key fallback is permitted.
+- Test suites remain separate: (1) synthetic/mocked IdP SAML signature/assertion/correlation/replay/handoff; (2) Helixis tenant/facility/role/permission authorization; (3) missing/invalid/expired/revoked/wrong-version/unreachable key-material negative tests. No suite is claimed to have run or passed by this log entry.
+- This is a provider-neutral boundary implementation only. It does not select a vendor, provision deployment secrets, enable a live IdP, or satisfy independent security review. OIDC remains unchanged.
