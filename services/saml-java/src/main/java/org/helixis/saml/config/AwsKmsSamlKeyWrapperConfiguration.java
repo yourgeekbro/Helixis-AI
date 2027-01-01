@@ -18,8 +18,8 @@ import software.amazon.awssdk.http.urlconnection.UrlConnectionHttpClient;
 /** Optional AWS KMS adapter. Credentials come only from the AWS default provider chain. */
 @Configuration(proxyBeanMethods = false)
 @ConditionalOnProperty(
-        prefix = "helixis.saml.crypto.aws-kms",
-        name = "enabled",
+        prefix = "helixis.saml.crypto",
+        name = {"enabled", "aws-kms.enabled"},
         havingValue = "true")
 @ConditionalOnMissingBean(SamlKmsKeyWrapper.class)
 public class AwsKmsSamlKeyWrapperConfiguration {
