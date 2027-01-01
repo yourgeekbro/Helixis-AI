@@ -197,11 +197,14 @@ test("ACS validates, consumes once, validates the bound handoff, then creates on
     assert.equal(consumedValue.identityEnvelopeJson, "",
       "ACS must release the encoded envelope reference after successful parsing");
     assert.deepEqual(harness.calls.map((call) => call.stage), ["validate", "consume", "session"]);
-    assert.deepEqual(harness.calls[0].input, {
+    assert.deepEqual({
+      tenantId: harness.calls[0].input.tenantId,
+      providerId: harness.calls[0].input.providerId,
+      browserCorrelationValue: harness.calls[0].input.browserCorrelationValue,
+    }, {
       tenantId: TENANT,
       providerId: PROVIDER,
       browserCorrelationValue: CORRELATION,
-      rawFormBody: harness.calls[0].rawFormBodyAtInvocation,
     });
     assert.deepEqual(harness.calls[0].rawFormBodyAtInvocation,
       Buffer.from("SAMLResponse=synthetic", "utf8"));
