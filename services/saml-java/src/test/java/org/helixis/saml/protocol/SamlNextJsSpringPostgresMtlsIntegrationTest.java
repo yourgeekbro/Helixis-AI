@@ -271,7 +271,7 @@ class SamlNextJsSpringPostgresMtlsIntegrationTest {
         }
 
         @Bean
-        SamlIdentityEnvelopeCipher syntheticTestIdentityEnvelopeCipher(SamlKmsKeyWrapper wrapper) {
+        SamlIdentityEnvelopeCipher syntheticTestIdentityEnvelopeCipher(SamlDataKeyWrappingProvider wrapper) {
             return new AesGcmSamlIdentityEnvelopeCipher(wrapper);
         }
 
