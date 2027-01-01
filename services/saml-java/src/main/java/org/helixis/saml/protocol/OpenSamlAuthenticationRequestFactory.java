@@ -107,7 +107,7 @@ public final class OpenSamlAuthenticationRequestFactory {
 
             if (provider.authnRequestsSigned()) {
                 String signingInput = query + "&SigAlg=" + urlEncode(RSA_SHA256);
-                byte[] signatureBytes = resolveSigningKey(provider, signingInput.getBytes(StandardCharsets.UTF_8));
+                byte[] signatureBytes = signRedirectQuery(provider, signingInput.getBytes(StandardCharsets.UTF_8));
                 String signature = Base64.getEncoder().encodeToString(signatureBytes);
                 query = signingInput + "&Signature=" + urlEncode(signature);
             }
@@ -132,7 +132,7 @@ public final class OpenSamlAuthenticationRequestFactory {
         throw new IllegalStateException("No supported stable NameID format is configured");
     }
 
-    private byte[] resolveSigningKey(SamlProviderConfiguration provider, byte[] signingInput) {
+    private byte[] signRedirectQuery(SamlProviderConfiguration provider, byte[] signingInput) {
         SamlRequestSigningKeyProvider keyProvider = signingKeyProviders.getIfAvailable();
         if (keyProvider == null) {
             throw new IllegalStateException("Provider requires a signed AuthnRequest but no signing-key provider is configured");
