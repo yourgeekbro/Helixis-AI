@@ -257,3 +257,14 @@ The `SamlDataKeyWrappingProvider` SPI now defines borrowed/owned byte-array sema
 The AES-GCM cipher now generates the DEK directly into its method-owned byte array using `SecureRandom`, instead of creating an intermediate JCE `SecretKey` and copying its encoding. Tests assert clearing of the borrowed wrap input on both return and throw, and clearing of the unwrapped DEK after successful decryption and authentication failure.
 
 This is memory-lifetime hardening, not a claim of complete JVM/JCE zeroization. The JVM, crypto provider, runtime internals, garbage collector and diagnostic/crash mechanisms may create copies outside the application's control. No adapter/backend, vendor, new purpose, SDK, migration or production key is introduced. P94.2 institutional decisions remain prerequisites; SAML stays disabled by default.
+
+
+## P94.5 — plaintext identity-envelope buffer ownership and lifetime
+
+The Java handoff service treats the byte array returned by the envelope cipher as an owned temporary. It copies the plaintext envelope into the defensive ConsumedHandoff snapshot and clears the original decrypt-result array in a finally block, including when snapshot construction fails. The snapshot has an explicit idempotent clear operation.
+
+The private protocol controller makes one defensive copy into the response DTO and clears the service-owned snapshot in a finally block. This bounds the lifetime of the service's intermediate plaintext arrays without changing the response contract or the one-time handoff semantics.
+
+The response DTO's byte array remains live for framework JSON serialization. Jackson/JVM internals, garbage collection and transport buffers may create additional copies that application code cannot reliably erase. This work therefore reduces avoidable Java application-level copies; it does not claim complete JVM, framework, transport or hardware zeroization. The receiving Next.js process has a separate plaintext-buffer lifecycle and must be assessed independently.
+
+No authorization semantics, API schema, database state, provider SPI, key purpose, backend or deployment configuration changes. SAML and handoff crypto remain disabled by default; OIDC and Helixis-owned authorization remain unchanged.
