@@ -15,27 +15,53 @@ export class SamlProtocolServiceError extends Error {
 
 function readResponse(response: IncomingMessage): Promise<unknown> {
   return new Promise((resolve, reject) => {
+    const chunks: Buffer[] = [];
+    let total = 0;
+    let settled = false;
+    const clearChunks = () => {
+      for (const chunk of chunks) chunk.fill(0);
+      chunks.length = 0;
+    };
+    const fail = (failure: Error) => {
+      if (settled) return;
+      settled = true;
+      clearChunks();
+      reject(failure);
+    };
+
+    response.on("error", fail);
+    response.on("aborted", () => fail(new Error("protocol response aborted")));
+    response.on("close", () => {
+      if (!response.complete) fail(new Error("protocol response closed before completion"));
+    });
+
     const mediaType = response.headers["content-type"]?.split(";", 1)[0].trim().toLowerCase();
     if (mediaType !== "application/json") {
+      fail(new Error("invalid protocol response content type"));
       response.destroy();
-      reject(new Error("invalid protocol response content type"));
       return;
     }
 
-    const chunks: Buffer[] = [];
-    let total = 0;
     response.on("data", (chunk: Buffer | string) => {
-      const bytes = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+      if (settled) return;
+      // Own each chunk so cleanup never mutates a buffer owned by the HTTP runtime.
+      const bytes = Buffer.from(chunk);
       total += bytes.byteLength;
       if (total > MAX_RESPONSE_BYTES) {
-        response.destroy(new Error("response too large"));
+        bytes.fill(0);
+        fail(new Error("response too large"));
+        response.destroy();
         return;
       }
       chunks.push(bytes);
     });
     response.on("end", () => {
+      if (settled) return;
+      settled = true;
+      let body: Buffer | undefined;
       try {
-        const raw = new TextDecoder("utf-8", { fatal: true }).decode(Buffer.concat(chunks));
+        body = Buffer.concat(chunks, total);
+        const raw = new TextDecoder("utf-8", { fatal: true }).decode(body);
         const value: unknown = JSON.parse(raw);
         if (typeof value !== "object" || value === null || Array.isArray(value)) {
           throw new Error("protocol response must be a JSON object");
@@ -43,9 +69,11 @@ function readResponse(response: IncomingMessage): Promise<unknown> {
         resolve(value);
       } catch {
         reject(new Error("invalid protocol response"));
+      } finally {
+        body?.fill(0);
+        clearChunks();
       }
     });
-    response.on("error", reject);
   });
 }
 

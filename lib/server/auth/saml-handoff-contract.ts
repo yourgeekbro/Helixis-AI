@@ -79,24 +79,28 @@ function decodeCanonicalEnvelope(encoded: unknown): Record<string, unknown> {
   }
 
   const bytes = Buffer.from(encoded, "base64");
-  if (bytes.length === 0 || bytes.length > MAX_ENVELOPE_BYTES
-      || bytes.toString("base64") !== encoded) invalid();
-
-  let json: string;
   try {
-    json = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes);
-  } catch {
-    return invalid();
-  }
+    if (bytes.length === 0 || bytes.length > MAX_ENVELOPE_BYTES
+        || bytes.toString("base64") !== encoded) invalid();
 
-  let value: unknown;
-  try {
-    value = JSON.parse(json) as unknown;
-  } catch {
-    return invalid();
+    let json: string;
+    try {
+      json = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes);
+    } catch {
+      return invalid();
+    }
+
+    let value: unknown;
+    try {
+      value = JSON.parse(json) as unknown;
+    } catch {
+      return invalid();
+    }
+    if (!isRecord(value)) invalid();
+    return value;
+  } finally {
+    bytes.fill(0);
   }
-  if (!isRecord(value)) invalid();
-  return value;
 }
 
 /**

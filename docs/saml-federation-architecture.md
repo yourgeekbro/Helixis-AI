@@ -268,3 +268,14 @@ The private protocol controller makes one defensive copy into the response DTO a
 The response DTO's byte array remains live for framework JSON serialization. Jackson/JVM internals, garbage collection and transport buffers may create additional copies that application code cannot reliably erase. This work therefore reduces avoidable Java application-level copies; it does not claim complete JVM, framework, transport or hardware zeroization. The receiving Next.js process has a separate plaintext-buffer lifecycle and must be assessed independently.
 
 No authorization semantics, API schema, database state, provider SPI, key purpose, backend or deployment configuration changes. SAML and handoff crypto remain disabled by default; OIDC and Helixis-owned authorization remain unchanged.
+
+
+## P94.6 — Next.js plaintext handoff buffer lifecycle
+
+The receiving Node.js process clears its owned HTTP response chunk copies and the assembled response-body Buffer after JSON parsing, including malformed and oversized-response paths. The verified-handoff parser clears its Base64-decoded plaintext-envelope Buffer in a finally block after UTF-8 decoding and JSON parsing, even when validation rejects the envelope.
+
+The ACS route clears the bounded inbound SAML POST chunk buffers after assembling the request Buffer, clears that assembled Buffer after the mTLS validation call completes or fails, and removes the encoded identity-envelope string reference from the mutable consume-response object immediately after strict envelope parsing.
+
+These controls shorten the lifetime of application-owned binary buffers and encoded response references. JavaScript strings and parsed identity fields are immutable values; JSON parsing, TextDecoder, the TLS/HTTP stack, V8, garbage collection, diagnostics and database/session serialization may create copies outside explicit application zeroization. The final VerifiedIdentity fields remain live as required for the existing session-creation call. This is not a claim of complete Node.js, V8, transport, database or hardware zeroization.
+
+No response/API/session/schema/database/key-provider behavior changes. Strict tenant/provider/version/ACS/schema checks, identity-only claims, one-time handoff, existing Helixis session creation and Helixis-owned authorization remain unchanged. OIDC remains unchanged and SAML remains disabled by default.

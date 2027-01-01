@@ -95,7 +95,12 @@ function installAcsStubs(options = {}) {
   const restore = [
     replace(oidcRuntime, "loadOidcInfrastructureConfiguration", () => infrastructure),
     replace(protocol, "validateSamlResponse", async (input) => {
-      calls.push({ stage: "validate", input });
+      calls.push({
+        stage: "validate",
+        input,
+        rawFormBodyAtInvocation: Buffer.isBuffer(input.rawFormBody)
+          ? Buffer.from(input.rawFormBody) : undefined,
+      });
       if (options.validateError) throw options.validateError;
       return options.validationResult || {
         handoffCode: HANDOFF_CODE,
@@ -118,7 +123,7 @@ function installAcsStubs(options = {}) {
       },
     })),
   ];
-  return { calls, restore: () => restore.reverse().forEach((fn) => fn()) };
+  return { consumedValue: options.consumed || null, calls, restore: () => restore.reverse().forEach((fn) => fn()) };
 }
 
 test("SAML initiation calls the protocol service and sets a short-lived host-only correlation cookie", async () => {
@@ -183,18 +188,29 @@ test("SAML initiation rejects an invalid tenant/provider route scope before prot
 });
 
 test("ACS validates, consumes once, validates the bound handoff, then creates only the existing Helixis session", async () => {
-  const harness = installAcsStubs();
+  const consumedValue = validConsumed();
+  const harness = installAcsStubs({ consumed: consumedValue });
   try {
     const response = await acsRoute.POST(makeAcsRequest(), context());
     assert.equal(response.status, 303);
     assert.equal(response.headers.get("location"), ORIGIN + "/dashboard");
+    assert.equal(consumedValue.identityEnvelopeJson, "",
+      "ACS must release the encoded envelope reference after successful parsing");
     assert.deepEqual(harness.calls.map((call) => call.stage), ["validate", "consume", "session"]);
-    assert.deepEqual(harness.calls[0].input, {
+    assert.deepEqual({
+      tenantId: harness.calls[0].input.tenantId,
+      providerId: harness.calls[0].input.providerId,
+      browserCorrelationValue: harness.calls[0].input.browserCorrelationValue,
+    }, {
       tenantId: TENANT,
       providerId: PROVIDER,
       browserCorrelationValue: CORRELATION,
-      rawFormBody: Buffer.from("SAMLResponse=synthetic", "utf8"),
     });
+    assert.deepEqual(harness.calls[0].rawFormBodyAtInvocation,
+      Buffer.from("SAMLResponse=synthetic", "utf8"));
+    assert.deepEqual(harness.calls[0].input.rawFormBody,
+      Buffer.alloc(Buffer.byteLength("SAMLResponse=synthetic", "utf8")),
+      "ACS must clear its owned raw SAML POST buffer after forwarding");
     assert.deepEqual(harness.calls[1].input, {
       tenantId: TENANT,
       providerId: PROVIDER,
@@ -261,6 +277,9 @@ test("ACS does not create a session when the protocol service rejects an expired
     const response = await acsRoute.POST(makeAcsRequest(), context());
     assert.equal(response.status, 303);
     assert.deepEqual(harness.calls.map((call) => call.stage), ["validate"]);
+    assert.deepEqual(harness.calls[0].input.rawFormBody,
+      Buffer.alloc(Buffer.byteLength("SAMLResponse=synthetic", "utf8")),
+      "ACS must clear its raw SAML POST buffer when the mTLS validation call fails");
   } finally {
     harness.restore();
   }
@@ -315,6 +334,8 @@ test("ACS rejects mismatched or malformed consumed handoffs before session creat
     try {
       const response = await acsRoute.POST(makeAcsRequest(), context());
       assert.equal(response.status, 303);
+      assert.equal(consumed.identityEnvelopeJson, "",
+        "ACS must release the encoded envelope reference when parsing rejects it");
       assert.deepEqual(harness.calls.map((call) => call.stage), ["validate", "consume"]);
     } finally {
       harness.restore();

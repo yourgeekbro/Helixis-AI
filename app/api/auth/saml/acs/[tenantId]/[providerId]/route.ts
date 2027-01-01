@@ -61,22 +61,34 @@ export async function POST(request: NextRequest, context: RouteContext) {
     const reader = request.body.getReader();
     const chunks: Uint8Array[] = [];
     let totalBytes = 0;
-    while (true) {
-      const part = await reader.read();
-      if (part.done) break;
-      totalBytes += part.value.byteLength;
-      if (totalBytes > MAX_FORM_BYTES) {
-        await reader.cancel();
-        return failed(origin);
+    let rawFormBody: Buffer | undefined;
+    try {
+      while (true) {
+        const part = await reader.read();
+        if (part.done) break;
+        totalBytes += part.value.byteLength;
+        if (totalBytes > MAX_FORM_BYTES) {
+          part.value.fill(0);
+          await reader.cancel();
+          return failed(origin);
+        }
+        chunks.push(part.value);
       }
-      chunks.push(part.value);
+      if (totalBytes === 0) return failed(origin);
+      rawFormBody = Buffer.concat(chunks, totalBytes);
+    } finally {
+      for (const chunk of chunks) chunk.fill(0);
     }
-    if (totalBytes === 0) return failed(origin);
-    const rawFormBody = Buffer.concat(chunks.map((chunk) => Buffer.from(chunk)), totalBytes);
 
-    const validated = await validateSamlResponse({
-      tenantId, providerId, browserCorrelationValue, rawFormBody,
-    });
+    if (!rawFormBody) return failed(origin);
+    let validated: Awaited<ReturnType<typeof validateSamlResponse>>;
+    try {
+      validated = await validateSamlResponse({
+        tenantId, providerId, browserCorrelationValue, rawFormBody,
+      });
+    } finally {
+      rawFormBody.fill(0);
+    }
     if (!/^[A-Za-z0-9_-]{43}$/.test(validated.handoffCode)) return failed(origin);
 
     const consumed = await consumeSamlHandoff({
@@ -87,12 +99,19 @@ export async function POST(request: NextRequest, context: RouteContext) {
       "/api/auth/saml/acs/" + encodeURIComponent(tenantId) + "/" + encodeURIComponent(providerId),
       origin,
     ).toString();
-    const handoff = parseVerifiedSamlHandoff(consumed, {
-      tenantId,
-      providerId,
-      providerVersion: validated.providerVersion,
-      acsUrl: expectedAcsUrl,
-    });
+    let handoff: ReturnType<typeof parseVerifiedSamlHandoff>;
+    try {
+      handoff = parseVerifiedSamlHandoff(consumed, {
+        tenantId,
+        providerId,
+        providerVersion: validated.providerVersion,
+        acsUrl: expectedAcsUrl,
+      });
+    } finally {
+      // JSON strings cannot be overwritten in place; release the encoded
+      // plaintext-envelope reference from the mutable response object.
+      consumed.identityEnvelopeJson = "";
+    }
 
     const repository = getPostgresAuthRepository(infrastructure);
     const issued = await repository.createSession(handoff.identity, infrastructure.sessionTtlSeconds);

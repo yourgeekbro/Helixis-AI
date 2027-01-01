@@ -6,7 +6,7 @@
 - **Product statement:** An intelligence layer to help clinicians eliminate consultant blindness.
 - **Repository:** https://github.com/yourgeekbro/Helixis-AI
 - **Log started:** 2026-12-29
-- **Current phase:** P93 end-to-end SAML protocol, mTLS, PostgreSQL replay/handoff and existing-session assurance is implemented and merged; P94.1–P94.5 strengthen the vendor-neutral key-wrap boundary and Java plaintext-buffer handling. SAML remains disabled. Institutional key-custody decisions and independent human security review remain pre-launch gates.
+- **Current phase:** P93 end-to-end SAML protocol, mTLS, PostgreSQL replay/handoff and existing-session assurance is implemented and merged; P94.1–P94.6 strengthen vendor-neutral key-wrap contracts and Java/Next.js plaintext-buffer handling. SAML remains disabled. Institutional key-custody decisions and independent human security review remain pre-launch gates.
 - **Current baseline:** Initial workspace PR #1 merged into `main`; governance milestones P31–P35 subsequently merged externally. See the milestone entries below for exact PRs and CI evidence.
 
 ---
@@ -2541,3 +2541,13 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - Added service-level coverage for preserving the payload in the defensive snapshot while clearing the cipher-returned array, plus HTTP-controller coverage asserting the service-owned snapshot is cleared while the serialized response remains byte-for-byte compatible.
 - The response DTO remains live until framework serialization. Jackson/JVM/transport internals, garbage collection, diagnostics and the receiving Next.js process can hold independent copies; this work does not claim complete runtime or hardware zeroization. The Next.js consumer's own plaintext lifecycle remains a separate review item.
 - No API/schema/DB changes, key-provider/backend/vendor/SDK/KMS/HSM/cloud/IAM/ARN/secret configuration, new key purpose, production key, SAML activation or authorization change. SAML remains disabled by default; OIDC and Helixis-owned authorization remain unchanged. Exact-head CI is required before validation is recorded.
+
+
+## P94.6 — Next.js plaintext handoff buffer lifecycle — 2027-01-01
+
+- The mTLS protocol client now takes owned copies of response chunks and clears those chunk copies plus the assembled response-body Buffer after JSON parsing. Chunks are also cleared on oversized, aborted, malformed and failed response paths.
+- The strict handoff parser clears its Base64-decoded plaintext-envelope Buffer in a finally block after decoding/JSON parsing, including later schema and binding rejection paths.
+- The ACS route clears its bounded SAML POST stream chunks after assembly, clears the raw form Buffer after the mTLS validation call completes or fails, and blanks the encoded identity-envelope reference on the mutable consume response after strict parsing succeeds or throws.
+- Added tests for decoded-buffer cleanup after accepted and rejected handoff envelopes, response chunk/body cleanup over the synthetic mTLS server, and ACS encoded-envelope reference release on valid and invalid handoffs.
+- JavaScript strings and parsed identity fields remain immutable; TextDecoder/JSON/V8, TLS/HTTP, diagnostics, garbage collection and session persistence may create additional copies. This is application-owned buffer lifetime hardening, not complete Node.js/V8/transport zeroization.
+- No API/schema/session/database/key-provider/backend/vendor/SDK/KMS/HSM/cloud/IAM/ARN/secret configuration, new key purpose, production key or SAML activation. Strict protocol bindings, identity-only claims, existing Helixis session creation and Helixis-owned authorization remain unchanged; OIDC behavior is unchanged. Exact-head CI is required before validation is recorded.
