@@ -121,13 +121,17 @@ public final class HardenedSamlXmlParser {
                         if (attribute.getValue().length() > MAX_ATTRIBUTE_VALUE_CHARS) {
                             throw new IllegalArgumentException("SAML XML attribute value is too large");
                         }
-                        if ("ID".equals(name) || "Id".equals(name) || "id".equals(name)) {
+                        if ("Id".equals(name) || "id".equals(name)) {
+                            throw new IllegalArgumentException("SAML XML uses a non-standard ID attribute spelling");
+                        }
+                        if ("ID".equals(name)) {
                             idAttributes++;
                             String value = attribute.getValue();
                             if (value.isBlank() || value.chars().anyMatch(Character::isWhitespace)
                                     || !ids.add(value)) {
                                 throw new IllegalArgumentException("SAML XML contains an empty, malformed or duplicate ID");
                             }
+                            ((Element) node).setIdAttributeNode(attribute, true);
                         }
                     }
                     if (idAttributes > 1) {
