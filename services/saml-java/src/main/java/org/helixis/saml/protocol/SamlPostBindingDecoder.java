@@ -87,7 +87,7 @@ public final class SamlPostBindingDecoder {
         }
     }
 
-    public record DecodedPost(byte[] xml, String relayState) {
+    public record DecodedPost(byte[] xml, String relayState) implements AutoCloseable {
         public DecodedPost {
             xml = xml.clone();
         }
@@ -95,6 +95,11 @@ public final class SamlPostBindingDecoder {
         @Override
         public byte[] xml() {
             return xml.clone();
+        }
+
+        @Override
+        public void close() {
+            java.util.Arrays.fill(xml, (byte) 0);
         }
     }
 }
