@@ -42,6 +42,9 @@ jobs:
       - name: Production build
         run: npm run build
 
+      - name: Synthetic clinician journey (isolated Next.js, PostgreSQL and Chrome)
+        run: npm run test:journey
+
   postgres-integration:
     name: PostgreSQL repository integration
     runs-on: ubuntu-latest

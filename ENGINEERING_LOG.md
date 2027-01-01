@@ -6,8 +6,8 @@
 - **Product statement:** An intelligence layer to help clinicians eliminate consultant blindness.
 - **Repository:** https://github.com/yourgeekbro/Helixis-AI
 - **Log started:** 2026-12-29
-- **Current phase:** P93 end-to-end SAML protocol, mTLS, PostgreSQL replay/handoff and existing-session assurance is implemented and merged; P94.1–P94.7 strengthen vendor-neutral key-wrap contracts and Java/Next.js plaintext-buffer handling. SAML remains disabled. Institutional key-custody decisions and independent human security review remain pre-launch gates.
-- **Current baseline:** Initial workspace PR #1 merged into `main`; governance milestones P31–P35 subsequently merged externally. See the milestone entries below for exact PRs and CI evidence.
+- **Current phase:** P95 synthetic beta regression and baseline reconciliation. SAML remains disabled.
+- **Current baseline:** See [engineering status](docs/current-engineering-status.md) for shipped capabilities and outstanding gates.
 
 ---
 
@@ -2649,3 +2649,8 @@ PR #149 passed post-merge CI. Replaced the integration placeholder with a server
 ## Sandbox console staging role
 
 Added a one-time isolated staging role script. The PostgreSQL console fixture uses its exact grants separately from organization lookups and checks restrictions on clinical reads and lifecycle mutations. See [staging setup](docs/sandbox-console.md).
+
+
+## P95 — Permanent synthetic clinician regression
+
+Reconciled #150–157, including Chrome console coverage and the signed OIDC change. The temporary staging branches were closed without merging. The [clinical journey](docs/clinical-journey.md) now runs with an isolated fixture build, a synthetic TLS issuer, disposable PostgreSQL and Chrome. No test resolver or test identity is part of the application build.

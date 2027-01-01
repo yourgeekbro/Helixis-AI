@@ -1,13 +1,19 @@
 # Current engineering status
 
-**Updated:** 2027-01-01  
+**Updated:** 2027-01-02  
 **Purpose:** Current-state index complementing the historical [engineering log](../ENGINEERING_LOG.md). Historical milestone statements are not current implementation assertions.
 
 ## Product scope and boundaries
 
 Helixis supports the development of a verification-first clinical intelligence and healthcare integration platform. The first intended workflow remains General Medicine encounter preparation and medication evidence reconciliation. All product demonstrations and development data remain synthetic. A successful build or authentication session is not clinical validation or authorization to access institutional patient data.
 
-## Current baseline
+## P95 beta baseline
+
+The [main CI run after #155](https://github.com/yourgeekbro/Helixis-AI/actions/runs/53191139294) passed 456 general tests with 20 skipped, 23 PostgreSQL tests and the ordered migration check. The signed OIDC adapter now checks ID tokens against issuer keys for both entry points. The sandbox console and its staging role shipped in #150–151. The Chrome console fixture in #152 uses simulated session and storage modules.
+
+The [temporary clinician run](https://github.com/yourgeekbro/Helixis-AI/actions/runs/53191854743) combined real application sessions, database roles and Chrome with fabricated identities. P95 retains that journey as a [repeatable check](clinical-journey.md). It exercises a single medication case, including independent hospital approval, invitation, explicit case grant, source disagreement, reviewer permission, synthetic MFA and revocation. These results do not demonstrate a deployed service, clinical efficiency, clinician adjudication, live SSO or patient-data readiness.
+
+## Historical milestones
 
 - P94.7 [PR #139](https://github.com/yourgeekbro/Helixis-AI/pull/139) merged at `d01e376aa72aa727f46db96cf674c68cea034d48`; exact-head [CI](https://github.com/yourgeekbro/Helixis-AI/actions/runs/53163215618) and [candidate review](https://github.com/yourgeekbro/Helixis-AI/actions/runs/53163215435) passed. Independent human security review and institutional key decisions remain outstanding.
 - [PR #140](https://github.com/yourgeekbro/Helixis-AI/pull/140) merged at `090e073eb60b40f100ef8184ea6e7bb988716840`, restoring discovery and execution of all 17 PostgreSQL repository integration suites. Exact PR head `d128de968c729dd5838599877d5d241cfdce3463` passed [CI](https://github.com/yourgeekbro/Helixis-AI/actions/runs/53158857938) and [candidate review](https://github.com/yourgeekbro/Helixis-AI/actions/runs/53158857905). PostgreSQL reported 21 passed repository tests plus one passed migration test, no skips or TODOs.
@@ -36,23 +42,21 @@ Use the dashboard facility link with integration.registry.read. The [console set
 
 | Area | Repository implementation | Remaining work |
 |---|---|---|
-| Identity | OIDC runtime, sessions, organization/facility authorization, administrative APIs and consoles | Verify onboarding and invitation UI; approved environment configuration, delivery and operational controls |
+| Identity | OIDC runtime, sessions, organization/facility authorization, administrative APIs and consoles | Real IdP and MFA enrollment, invitation delivery, recovery and operational controls |
 | SAML | Private Java protocol adapter, PostgreSQL replay/state, mTLS and handoff tests | Institutional key decisions and independent approval |
-| Clinical domain | Typed evidence, medication reconciliation, deterministic claim proof, narrative reconciliation, review services and persistence | Verify published synthetic evidence, proof and review ledger; real subject mapping, encounter composition and clinical validation |
-| Integration | Registry, certification, institutional authorization, preflight, attestations, receipts, readiness evaluator | Verify offline synthetic import; external connector execution and synchronization runtime, identity mapping and operational UI |
+| Clinical domain | Typed evidence, medication reconciliation, deterministic claim proof, narrative reconciliation, review services and persistence | Additional case scenarios, longitudinal review, real subject mapping and clinical evaluation |
+| Integration | Registry, certification, institutional authorization, preflight, attestations, receipts, readiness evaluator | Operator tooling, external connector execution, synchronization runtime and identity mapping |
 | Governance | Versioned registers, approval lifecycle, audit chains and platform governance | Approved key custody, operational archive/checkpoints, telemetry, response procedures |
 | Database | 42 ordered migrations, checksum ledger, verification and restricted roles | Approved staging/production provisioning and DBM-007 operational recovery rehearsal |
-| UI | Public portal and administration pages, isolated synthetic workspaces | Complete organization dashboard and permissions-based navigation; synthetic clinical workspace verification; durable clinical and integration product UI |
+| UI | Public portal and administration pages, isolated synthetic workspaces | Unify the authenticated workflow, add authorized search and evaluate usability |
 
 ## Active work sequence
 
-1. P94.7 transport-lifetime fix merged; keep SAML disabled.
-2. Maintain complete PostgreSQL CI; keep the current-state index and engineering log accurate.
-3. Separate synthetic demonstration routing and public/authenticated layouts.
-4. Connect the authenticated dashboard to authoritative organization and facility discovery, permissions and onboarding.
-5. Deliver server-backed synthetic clinical evidence, reconciliation, claim proofs and durable review.
-6. Develop one controlled synthetic integration data path, then expand encounter composition and evaluation.
-7. Complete approved institutional operational and clinical readiness gates before any live pilot.
+1. P95 keeps permanent regression coverage and separates validation evidence from launch decisions.
+2. P96 unifies the authenticated clinician workspace while keeping the public demo isolated.
+3. Expand synthetic case diversity and controlled grant provisioning. Verify coverage by source, scope and time before expanding medication groups.
+4. Extend encounter preparation, clinical review and adjudicated evaluation. Retain uncertainty and immutable evidence.
+5. Complete beta operations and a persistent synthetic deployment before inviting external users. Maintain the following gates before a live pilot.
 
 ## External release gates
 
