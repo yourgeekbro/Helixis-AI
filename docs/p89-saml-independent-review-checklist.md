@@ -200,3 +200,15 @@ No CI result, repository owner authorization, completed markdown template or PR 
 - [ ] Verify the response schema, tenant/provider/version/ACS binding, identity-only claims, one-time consume and existing Helixis session behavior are byte/behavior compatible.
 - [ ] Review immutable JavaScript strings, TextDecoder/JSON/V8 allocations, TLS/HTTP buffers, diagnostics, garbage collection and downstream session persistence as runtime residual-copy limitations; do not claim full Node.js zeroization.
 - [ ] Verify no SAML-derived groups, roles, memberships, facilities, permissions or clinical grants enter the VerifiedIdentity/session contract.
+
+
+## P94.7 — SAML request-side buffer ownership review
+
+- [ ] Verify the ACS route treats Fetch ReadableStream chunks as borrowed and never mutates source chunks.
+- [ ] Verify accepted form chunks are copied into application-owned Buffers and only those copies are cleared after bounded body assembly.
+- [ ] Verify over-limit requests are rejected without retaining or mutating the overflowing source chunk; previously retained owned chunk copies are still cleared by finally.
+- [ ] Verify the assembled form Buffer is cleared after mTLS validation success and failure.
+- [ ] Verify the mTLS client leaves a caller-provided Buffer unchanged and documents that caller's ownership/cleanup responsibility.
+- [ ] Verify JSON request serialization creates a client-owned Buffer that is cleared after its write callback, and on error, timeout, request construction/submission failure, oversize rejection and response arrival.
+- [ ] Verify request bytes received by the synthetic mTLS server remain exact and request content types/headers and protocol paths are unchanged.
+- [ ] Review Node TLS/socket/kernel buffering and immutable JS request strings/objects as runtime residual copies; do not claim complete transport or V8 zeroization.
