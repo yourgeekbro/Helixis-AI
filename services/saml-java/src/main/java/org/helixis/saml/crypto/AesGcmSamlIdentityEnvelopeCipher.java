@@ -15,6 +15,7 @@ import javax.crypto.spec.GCMParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
 
 import org.helixis.saml.registry.SamlEncryptedIdentityHandoff;
+import org.helixis.saml.registry.SamlAuthenticationTransaction;
 
 /**
  * AES-256-GCM envelope encryption. A fresh data key is generated for each
@@ -39,9 +40,7 @@ public final class AesGcmSamlIdentityEnvelopeCipher implements SamlIdentityEnvel
     @Override
     public SamlEncryptedIdentityHandoff encrypt(
             String handoffCodeDigest,
-            String tenantId,
-            String providerId,
-            long providerVersion,
+            SamlAuthenticationTransaction transaction,
             String browserCorrelationDigest,
             byte[] verifiedIdentityPayload,
             Instant createdAt,
@@ -58,6 +57,7 @@ public final class AesGcmSamlIdentityEnvelopeCipher implements SamlIdentityEnvel
             SecretKey generated = generator.generateKey();
             dataKey = generated.getEncoded();
 
+            Objects.requireNonNull(transaction, "transaction");
             String keyId = Objects.requireNonNull(keyWrapper.currentKeyId(), "KMS key ID");
             byte[] wrappedKey = keyWrapper.wrap(keyId, dataKey);
             if (wrappedKey == null || wrappedKey.length < 32 || wrappedKey.length > 4096) {
@@ -70,8 +70,9 @@ public final class AesGcmSamlIdentityEnvelopeCipher implements SamlIdentityEnvel
             cipher.init(Cipher.ENCRYPT_MODE, new SecretKeySpec(dataKey, "AES"),
                     new GCMParameterSpec(TAG_BITS, nonce));
             cipher.updateAAD(associatedData(
-                    handoffCodeDigest, tenantId, providerId, providerVersion,
-                    browserCorrelationDigest, keyId));
+                    handoff.handoffCodeDigest(), handoff.tenantId(), handoff.providerId(),
+                    handoff.providerVersion(), handoff.authnRequestId(), handoff.spEntityId(),
+                    handoff.acsUrl().toString(), handoff.browserCorrelationDigest(), keyId));
             byte[] ciphertextAndTag = cipher.doFinal(verifiedIdentityPayload);
             int ciphertextLength = ciphertextAndTag.length - TAG_BYTES;
             if (ciphertextLength < 1 || ciphertextLength > MAX_PLAINTEXT_BYTES) {
@@ -127,18 +128,19 @@ public final class AesGcmSamlIdentityEnvelopeCipher implements SamlIdentityEnvel
 
     private static byte[] associatedData(
             String handoffDigest,
-            String tenantId,
-            String providerId,
-            long providerVersion,
+            SamlAuthenticationTransaction transaction,
             String browserCorrelationDigest,
             String keyId) {
         try {
             ByteArrayOutputStream bytes = new ByteArrayOutputStream();
             try (DataOutputStream output = new DataOutputStream(bytes)) {
                 writeField(output, handoffDigest);
-                writeField(output, tenantId);
-                writeField(output, providerId);
-                output.writeLong(providerVersion);
+                writeField(output, transaction.tenantId());
+                writeField(output, transaction.providerId());
+                output.writeLong(transaction.providerVersion());
+                writeField(output, transaction.requestId());
+                writeField(output, transaction.spEntityId());
+                writeField(output, transaction.acsUrl().toString());
                 writeField(output, browserCorrelationDigest);
                 writeField(output, keyId);
             }
