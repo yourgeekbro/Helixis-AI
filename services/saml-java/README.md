@@ -93,3 +93,12 @@ Migration `0034_saml_protocol_state.sql` adds three separate tenant-scoped, forc
 Protocol state uses its own PostgreSQL datasource and database role, separate from both the read-only provider lookup role and the provider administration role. Configure `HELIXIS_SAML_STATE_DB_URL`, `HELIXIS_SAML_STATE_DB_USERNAME` and `HELIXIS_SAML_STATE_DB_PASSWORD`. The role must be non-owner, NOSUPERUSER and NOBYPASSRLS, with only the grants documented in migration 0034. Expired replay-row cleanup remains a separately controlled maintenance operation.
 
 This is durable storage infrastructure only. The SAML protocol endpoints, AuthnRequest generation, XML parsing/signature validation, cryptographic envelope/KMS integration, mTLS and Next.js handoff integration remain unimplemented. Consolidated testing is deferred until implementation completion.
+
+
+## Durable transaction and handoff services
+
+`SamlAuthenticationTransactionService` creates high-entropy RelayState and AuthnRequest identifiers, persists only their digests plus the exact provider/version/SP/ACS and browser-correlation binding, and exposes an atomic consume operation that inserts both Response and Assertion replay digests in the same database transaction.
+
+`SamlIdentityHandoffService` creates 256-bit opaque one-time codes, stores only their digest, binds the encrypted identity envelope to the tenant/provider/version and browser-correlation digest, and consumes the matching record once. The configured handoff TTL is bounded to two minutes and defaults to 60 seconds.
+
+The AES-256-GCM envelope cipher uses a fresh per-handoff data key, a 96-bit nonce, a 128-bit authentication tag and length-prefixed associated data binding. The data key is wrapped through the `SamlKmsKeyWrapper` port. A concrete institution KMS/HSM adapter is not yet configured, so the envelope cipher and handoff service remain inactive until one is supplied. KMS keys and private material must not be stored in PostgreSQL or source control.
