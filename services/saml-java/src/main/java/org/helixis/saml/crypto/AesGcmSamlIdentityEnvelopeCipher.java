@@ -59,7 +59,10 @@ public final class AesGcmSamlIdentityEnvelopeCipher implements SamlIdentityEnvel
             dataKey = generated.getEncoded();
 
             String keyId = Objects.requireNonNull(keyWrapper.currentKeyId(), "KMS key ID");
-            byte[] wrappedKey = keyWrapper.wrap(keyId, dataKey);
+            byte[] wrappedKey = keyWrapper.wrap(
+                    keyId, dataKey, kmsEncryptionContext(
+                            transaction.tenantId(), transaction.providerId(),
+                            transaction.providerVersion(), handoffCodeDigest));
             if (wrappedKey == null || wrappedKey.length < 32 || wrappedKey.length > 4096) {
                 throw new IllegalStateException("KMS returned an invalid wrapped data key");
             }
@@ -118,7 +121,11 @@ public final class AesGcmSamlIdentityEnvelopeCipher implements SamlIdentityEnvel
         Objects.requireNonNull(handoff, "handoff");
         byte[] dataKey = null;
         try {
-            dataKey = keyWrapper.unwrap(handoff.encryptionKeyId(), handoff.wrappedDataKey());
+            dataKey = keyWrapper.unwrap(
+                    handoff.encryptionKeyId(), handoff.wrappedDataKey(),
+                    kmsEncryptionContext(
+                            handoff.tenantId(), handoff.providerId(),
+                            handoff.providerVersion(), handoff.handoffCodeDigest()));
             if (dataKey == null || dataKey.length != AES_KEY_BITS / 8) {
                 throw new IllegalStateException("KMS returned an invalid AES data key");
             }
@@ -148,6 +155,27 @@ public final class AesGcmSamlIdentityEnvelopeCipher implements SamlIdentityEnvel
             if (dataKey != null) {
                 java.util.Arrays.fill(dataKey, (byte) 0);
             }
+        }
+    }
+
+    private static java.util.Map<String, String> kmsEncryptionContext(
+            String tenantId,
+            String providerId,
+            long providerVersion,
+            String handoffDigest) {
+        try {
+            byte[] tenantHash = java.security.MessageDigest.getInstance("SHA-256")
+                    .digest(tenantId.getBytes(StandardCharsets.UTF_8));
+            String tenantDigest = java.util.HexFormat.of().formatHex(tenantHash);
+            java.util.Arrays.fill(tenantHash, (byte) 0);
+            return java.util.Map.of(
+                    "purpose", "helixis-saml-identity-handoff-v1",
+                    "tenant_sha256", tenantDigest,
+                    "provider_id", providerId,
+                    "provider_version", Long.toString(providerVersion),
+                    "handoff_digest", handoffDigest);
+        } catch (GeneralSecurityException failure) {
+            throw new IllegalStateException("Unable to create KMS encryption context", failure);
         }
     }
 
