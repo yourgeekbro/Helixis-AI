@@ -38,9 +38,7 @@ function validUri(value: unknown, requireHttps: boolean): value is string {
         ? uri.protocol === "https:" && uri.hostname !== ""
         : ["https:", "http:", "urn:"].includes(uri.protocol));
   } catch {
-    // SAML entity IDs may be URNs, which URL accepts only with a scheme-specific path.
-    return typeof value === "string" && /^[A-Za-z][A-Za-z0-9+.-]*:[^\s]+$/.test(value)
-      && !value.includes("#");
+    return false;
   }
 }
 
