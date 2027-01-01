@@ -167,3 +167,10 @@ Every certificate add/retire/revoke mutation advances the provider version and a
 A future-dated certificate can be staged if it is structurally valid, carries an RSA key of at least 2048 bits and digitalSignature key usage, and remains unexpired. The runtime does not load it into the accepted key set until its notBefore time. Revoking the final active key is permitted for emergency response; the enabled provider then fails closed with no trusted key until repaired.
 
 This is a provider-neutral lifecycle improvement, not a KMS/HSM selection. No AWS-specific SDK, IAM assumption, ARN, cloud topology or vendor adapter is selected. Keycloak and Microsoft Entra ID remain identity providers, Helixis remains the sole authorization authority, and existing OIDC remains unchanged.
+
+
+## P89.8 — AuthnRequest Redirect signing boundary — 2027-01-01
+
+SP-initiated HTTP-Redirect AuthnRequest signing is tested through the actual request factory. The factory submits only the exact encoded Redirect-binding bytes for `SAMLRequest`, `RelayState` and `SigAlg` to the provider-neutral signer. The signing provider is scoped by tenant, provider and provider version, and returns signature bytes only. Private-key objects and private-key bytes remain inside the approved cryptographic boundary.
+
+The contract tests verify the RSA-SHA256 result against the exact encoded query input using an ephemeral in-memory test key, test the raw-DEFLATE AuthnRequest contents, and reject a missing/unreachable signer, malformed signature length, stale transport-binding data and reserved query parameters. Reserved SAML binding parameters are rejected before a signer operation is attempted. Production signing remains fail-closed until an institution-approved backend is provisioned; no KMS/HSM vendor is selected.
