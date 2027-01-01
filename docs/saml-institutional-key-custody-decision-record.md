@@ -379,3 +379,8 @@ The next implementation decision can be made only after the institution complete
 Treat this record as a versioned institutional control artifact. Re-approval is required after a material change to isolation scope, key purpose, custody/ownership, adapter, runtime identity, provisioning, rotation, revocation, recovery, residency, contractual terms or incident model. Retain prior approved versions and associated evidence according to the institution's records policy.
 
 A repository copy is a working reference only. The institution must identify its authoritative signed record system and ensure that the approved version can be correlated with the deployed adapter/configuration without storing private key material or secrets in source control.
+
+
+## P94.3 implementation evidence addendum
+
+The repository now contains consumer-side tests described in [P94.3 — SAML handoff key-provider conformance assurance](saml-key-provider-conformance.md). These tests do not close any institutional decision or production gate. The test-only provider fixtures are deliberately non-cryptographic; actual adapter authorization, lifecycle, rotation/revocation propagation, recovery, availability and audit evidence must be generated against the exact institution-approved implementation and configuration. G0–G6 remain BLOCKED until the institution completes and signs the record and each later gate is separately evidenced.
