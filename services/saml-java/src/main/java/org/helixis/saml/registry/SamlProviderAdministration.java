@@ -54,6 +54,21 @@ public interface SamlProviderAdministration {
             String providerId,
             String certificateId);
 
+    record ProviderAdminResult(String tenantId, String providerId, long version, Status status) {
+        public ProviderAdminResult {
+            if (tenantId == null || tenantId.isBlank()
+                    || providerId == null || providerId.isBlank() || version < 1 || status == null) {
+                throw new IllegalArgumentException("provider administration result is invalid");
+            }
+        }
+    }
+
+    enum Status {
+        DISABLED,
+        PENDING_APPROVAL,
+        ENABLED
+    }
+
     record RegistrationDraft(
             String displayName,
             String idpEntityId,
