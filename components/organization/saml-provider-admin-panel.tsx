@@ -227,8 +227,8 @@ export function SamlProviderAdminPanel({ tenantId }: { tenantId: string }) {
       const result = await api<{ events: Event[]; certificates: Certificate[] }>(
         await fetch(base + "/" + encodeURIComponent(provider.providerId), { cache: "no-store" }),
       );
-      setEvents(Array.isArray(result.events.data) ? result.events.data : []);
-      setCertificates(Array.isArray(result.certificates.data) ? result.certificates.data : []);
+      setEvents(Array.isArray(result.events) ? result.events : []);
+      setCertificates(Array.isArray(result.certificates) ? result.certificates : []);
     } catch (cause) {
       setError(cause instanceof Error ? label(cause.message) : label("DETAILS_FAILED"));
     }
