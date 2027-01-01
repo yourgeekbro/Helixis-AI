@@ -2,12 +2,12 @@ package org.helixis.saml.registry;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.security.SecureRandom;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.PreparedStatement;
@@ -23,13 +23,10 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 
-import javax.sql.DataSource;
-
 import com.zaxxer.hikari.HikariConfig;
 import com.zaxxer.hikari.HikariDataSource;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -312,37 +309,9 @@ class JdbcSamlProtocolStateStorePostgresIntegrationTest {
     }
 
     private static String token() {
-        return java.util.Base64.getUrlEncoder().withoutPadding()
-                .encodeToString(java.util.concurrent.ThreadLocalRandom.current()
-                        .ints(32, 0, 256).collect(
-                                () -> new ByteArrayAccumulator(32),
-                                ByteArrayAccumulator::add,
-                                ByteArrayAccumulator::merge).toByteArray());
-    }
-
-    private static final class ByteArrayAccumulator {
-        private final byte[] value;
-        private int offset;
-
-        private ByteArrayAccumulator(int size) {
-            value = new byte[size];
-        }
-
-        private void add(int next) {
-            value[offset++] = (byte) next;
-        }
-
-        private void merge(ByteArrayAccumulator other) {
-            System.arraycopy(other.value, 0, value, offset, other.offset);
-            offset += other.offset;
-        }
-
-        private byte[] toByteArray() {
-            if (offset != value.length) {
-                throw new IllegalStateException("Synthetic token has an incomplete byte sequence");
-            }
-            return value;
-        }
+        byte[] bytes = new byte[32];
+        new SecureRandom().nextBytes(bytes);
+        return java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
     }
 
     private static final class DatabaseFixture implements AutoCloseable {
