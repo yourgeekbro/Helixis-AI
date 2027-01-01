@@ -3,6 +3,14 @@ spring:
     name: helixis-saml-service
   main:
     banner-mode: "off"
+  datasource:
+    url: "${HELIXIS_SAML_DB_URL:jdbc:postgresql://127.0.0.1:5432/helixis}"
+    username: "${HELIXIS_SAML_DB_USERNAME:helixis_saml_runtime}"
+    password: "${HELIXIS_SAML_DB_PASSWORD:}"
+    hikari:
+      read-only: true
+      initialization-fail-timeout: -1
+      connection-timeout: 3000
 
 server:
   address: "${HELIXIS_SAML_BIND_ADDRESS:127.0.0.1}"
@@ -23,6 +31,10 @@ management:
 helixis:
   saml:
     enabled: false
+    admin:
+      enabled: false
+    crypto:
+      enabled: false
     max-form-body-bytes: 262144
     max-xml-bytes: 196608
     transaction-ttl: PT5M
