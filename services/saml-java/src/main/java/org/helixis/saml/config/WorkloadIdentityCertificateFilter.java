@@ -28,6 +28,15 @@ public final class WorkloadIdentityCertificateFilter extends OncePerRequestFilte
                 || expectedWorkloadUri.contains("*")) {
             throw new IllegalArgumentException("An exact mTLS workload URI SAN must be configured");
         }
+        try {
+            java.net.URI workloadUri = java.net.URI.create(expectedWorkloadUri);
+            if (!workloadUri.isAbsolute() || workloadUri.getUserInfo() != null
+                    || workloadUri.getFragment() != null) {
+                throw new IllegalArgumentException("Expected workload identity must be an absolute URI");
+            }
+        } catch (IllegalArgumentException invalid) {
+            throw new IllegalArgumentException("Expected workload identity must be a valid absolute URI", invalid);
+        }
         this.expectedWorkloadUri = expectedWorkloadUri;
     }
 
