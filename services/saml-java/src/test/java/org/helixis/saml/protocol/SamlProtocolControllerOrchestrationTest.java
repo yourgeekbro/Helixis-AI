@@ -30,7 +30,9 @@ import org.helixis.saml.config.SamlProtocolApiProperties;
 import org.helixis.saml.config.SamlServiceProperties;
 import org.helixis.saml.crypto.AesGcmSamlIdentityEnvelopeCipher;
 import org.helixis.saml.crypto.SamlIdentityHandoffService;
-import org.helixis.saml.crypto.SamlKmsKeyWrapper;
+import org.helixis.saml.crypto.SamlDataKeyWrappingContext;
+import org.helixis.saml.crypto.SamlDataKeyWrappingProvider;
+import org.helixis.saml.crypto.SamlWrappedDataKey;
 import org.helixis.saml.crypto.SamlRequestSigningKeyProvider;
 import org.helixis.saml.crypto.SamlVerificationCertificateResolver;
 import org.helixis.saml.crypto.SamlVerificationKeySet;
@@ -376,7 +378,7 @@ class SamlProtocolControllerOrchestrationTest {
         }
     }
 
-    private static final class EphemeralRsaKeyWrapper implements SamlKmsKeyWrapper {
+    private static final class EphemeralRsaKeyWrapper implements SamlDataKeyWrappingProvider {
         private final SyntheticSamlFixtures fixtures;
 
         private EphemeralRsaKeyWrapper(SyntheticSamlFixtures fixtures) {
@@ -384,30 +386,40 @@ class SamlProtocolControllerOrchestrationTest {
         }
 
         @Override
-        public String currentKeyId() {
-            return "synthetic-controller-test-key";
-        }
-
-        @Override
-        public byte[] wrap(String keyId, byte[] plaintextDataKey) {
+        public SamlWrappedDataKey wrap(
+                SamlDataKeyWrappingContext context, byte[] plaintextDataKey) {
+            requireHandoffContext(context);
             try {
                 Cipher cipher = Cipher.getInstance("RSA/ECB/OAEPWithSHA-256AndMGF1Padding");
                 cipher.init(Cipher.ENCRYPT_MODE, fixtures.certificate().getPublicKey());
-                return cipher.doFinal(plaintextDataKey);
+                return new SamlWrappedDataKey(
+                        "synthetic-controller-test-key:v1", cipher.doFinal(plaintextDataKey));
             } catch (Exception failure) {
                 throw new IllegalStateException("Synthetic test data-key wrap failed", failure);
             }
         }
 
         @Override
-        public byte[] unwrap(String keyId, byte[] wrappedDataKey) {
+        public byte[] unwrap(
+                SamlDataKeyWrappingContext context, SamlWrappedDataKey wrappedDataKey) {
+            requireHandoffContext(context);
+            if (!"synthetic-controller-test-key:v1".equals(wrappedDataKey.keyReference())) {
+                throw new IllegalStateException("Unexpected synthetic controller key reference");
+            }
             try {
                 Cipher cipher = Cipher.getInstance("RSA/ECB/OAEPWithSHA-256AndMGF1Padding");
                 cipher.init(Cipher.DECRYPT_MODE, fixtures.privateKey());
-                return cipher.doFinal(wrappedDataKey);
+                return cipher.doFinal(wrappedDataKey.wrappedKey());
             } catch (Exception failure) {
                 throw new IllegalStateException("Synthetic test data-key unwrap failed", failure);
             }
+        }
+
+        private void requireHandoffContext(SamlDataKeyWrappingContext context) {
+            assertEquals(fixtures.provider().tenantId(), context.tenantId());
+            assertEquals(fixtures.provider().providerId(), context.providerId());
+            assertEquals(fixtures.provider().version(), context.providerVersion());
+            assertEquals(SamlDataKeyWrappingContext.Purpose.IDENTITY_HANDOFF, context.purpose());
         }
     }
 
