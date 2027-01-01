@@ -33,7 +33,7 @@ public final class JdbcSamlProtocolStateStore implements SamlProtocolStateStore 
     public void createTransaction(SamlAuthenticationTransaction transaction) {
         transactions.executeWithoutResult(status -> {
             setTenant(transaction.tenantId());
-            jdbc.update("""
+            int inserted = jdbc.update("""
                     INSERT INTO public.helixis_saml_authentication_transactions (
                       state_digest,tenant_id,provider_id,provider_version,request_id,
                       sp_entity_id,acs_url,browser_correlation_digest,created_at,expires_at
@@ -49,9 +49,11 @@ public final class JdbcSamlProtocolStateStore implements SamlProtocolStateStore 
                     transaction.acsUrl().toString(), transaction.browserCorrelationDigest(),
                     Timestamp.from(transaction.createdAt()), Timestamp.from(transaction.expiresAt()),
                     transaction.tenantId(), transaction.providerId(), transaction.providerVersion());
+            if (inserted != 1) {
+                throw new IllegalStateException("SAML provider is no longer enabled at the requested version");
+            }
         });
     }
-
 
     @Override
     public Optional<SamlAuthenticationTransaction> findOutstandingTransaction(
@@ -124,6 +126,11 @@ public final class JdbcSamlProtocolStateStore implements SamlProtocolStateStore 
                     WHERE state_digest=? AND tenant_id=? AND provider_id=?
                       AND provider_version=? AND browser_correlation_digest=?
                       AND expires_at > clock_timestamp()
+                      AND EXISTS (
+                        SELECT 1 FROM public.helixis_saml_provider_registrations p
+                        WHERE p.tenant_id=? AND p.provider_id=? AND p.version=?
+                          AND p.status='ENABLED'
+                      )
                     RETURNING state_digest,tenant_id,provider_id,provider_version,request_id,
                               sp_entity_id,acs_url,browser_correlation_digest,created_at,expires_at
                     """, (rs, rowNum) -> new SamlAuthenticationTransaction(
@@ -137,7 +144,8 @@ public final class JdbcSamlProtocolStateStore implements SamlProtocolStateStore 
                             rs.getString("browser_correlation_digest"),
                             rs.getTimestamp("created_at").toInstant(),
                             rs.getTimestamp("expires_at").toInstant()),
-                    stateDigest, tenantId, providerId, providerVersion, browserCorrelationDigest);
+                    stateDigest, tenantId, providerId, providerVersion, browserCorrelationDigest,
+                    tenantId, providerId, providerVersion);
             if (consumed.isEmpty()) {
                 return null;
             }
@@ -154,7 +162,7 @@ public final class JdbcSamlProtocolStateStore implements SamlProtocolStateStore 
     public void createHandoff(SamlEncryptedIdentityHandoff handoff) {
         transactions.executeWithoutResult(status -> {
             setTenant(handoff.tenantId());
-            jdbc.update("""
+            int inserted = jdbc.update("""
                     INSERT INTO public.helixis_saml_identity_handoffs (
                       handoff_code_digest,tenant_id,provider_id,provider_version,
                       browser_correlation_digest,encryption_key_id,wrapped_data_key,encryption_nonce,
@@ -172,6 +180,9 @@ public final class JdbcSamlProtocolStateStore implements SamlProtocolStateStore 
                     handoff.authenticationTag(), handoff.encryptedIdentity(),
                     Timestamp.from(handoff.createdAt()), Timestamp.from(handoff.expiresAt()),
                     handoff.tenantId(), handoff.providerId(), handoff.providerVersion());
+            if (inserted != 1) {
+                throw new IllegalStateException("SAML provider is no longer enabled at the requested version");
+            }
         });
     }
 
