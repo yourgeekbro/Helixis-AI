@@ -33,8 +33,8 @@ public final class JdbcSamlProviderRegistry implements SamlProviderRegistry {
 
     private static final String PROVIDER_SQL = """
             SELECT tenant_id, provider_id, version, idp_entity_id, idp_sso_url,
-                   idp_sso_binding, sp_entity_id, acs_url, want_assertions_signed,
-                   want_response_signed, authn_requests_signed, allowed_name_id_formats,
+                   idp_sso_binding, sp_entity_id, acs_url, allow_assertion_signature,
+                   allow_response_signature, authn_requests_signed, allowed_name_id_formats,
                    max_authentication_age_seconds
             FROM public.helixis_saml_provider_registrations
             WHERE tenant_id = ? AND provider_id = ? AND status = 'ENABLED'
@@ -85,8 +85,8 @@ public final class JdbcSamlProviderRegistry implements SamlProviderRegistry {
                                 parseBinding(rs.getString("idp_sso_binding")),
                                 rs.getString("sp_entity_id"),
                                 URI.create(rs.getString("acs_url")),
-                                rs.getBoolean("want_assertions_signed"),
-                                rs.getBoolean("want_response_signed"),
+                                rs.getBoolean("allow_assertion_signature"),
+                                rs.getBoolean("allow_response_signature"),
                                 rs.getBoolean("authn_requests_signed"),
                                 List.of((String[]) rs.getArray("allowed_name_id_formats").getArray()),
                                 rs.getInt("max_authentication_age_seconds)),
@@ -126,8 +126,8 @@ public final class JdbcSamlProviderRegistry implements SamlProviderRegistry {
                     provider.binding(),
                     provider.spEntityId(),
                     provider.acsUrl(),
-                    provider.wantAssertionsSigned(),
-                    provider.wantResponseSigned(),
+                    provider.allowAssertionSignature(),
+                    provider.allowResponseSignature(),
                     provider.authnRequestsSigned(),
                     java.util.Set.copyOf(provider.nameIdFormats()),
                     Duration.ofSeconds(provider.maxAuthenticationAgeSeconds()),
@@ -192,8 +192,8 @@ public final class JdbcSamlProviderRegistry implements SamlProviderRegistry {
             SamlProviderConfiguration.Binding binding,
             String spEntityId,
             URI acsUrl,
-            boolean wantAssertionsSigned,
-            boolean wantResponseSigned,
+            boolean allowAssertionSignature,
+            boolean allowResponseSignature,
             boolean authnRequestsSigned,
             List<String> nameIdFormats,
             int maxAuthenticationAgeSeconds) {}
