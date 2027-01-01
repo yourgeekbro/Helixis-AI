@@ -151,6 +151,47 @@ class SamlProtocolConformanceTest {
     }
 
     @Test
+    void invalidAdditionalAssertionSignatureIsNotIgnoredWhenResponseSignatureIsValid() throws Exception {
+        Instant now = Instant.now();
+        var transaction = fixtures.transaction(now);
+        byte[] xml = fixtures.responseXml(transaction, now,
+                SyntheticSamlFixtures.SignatureMode.BOTH_WITH_INVALID_ASSERTION,
+                null, null, null, null);
+        Response parsed = parser.parseResponse(xml);
+
+        // The valid Response signature covers the malformed additional Assertion
+        // signature, but every present signature must independently validate.
+        assertThrows(IllegalArgumentException.class,
+                () -> signatures.verify(parsed, fixtures.provider()));
+    }
+
+    @Test
+    void signedSubjectConfirmationCorrelationMustMatchTheOutstandingRequest() throws Exception {
+        Instant now = Instant.now();
+        var transaction = fixtures.transaction(now);
+        byte[] xml = fixtures.responseXmlWithOverrides(transaction, now,
+                SyntheticSamlFixtures.SignatureMode.ASSERTION,
+                null, null, null, null, "_different-signed-request-id", null);
+        VerifiedSamlResponse verified = signatures.verify(parser.parseResponse(xml), fixtures.provider());
+
+        assertThrows(IllegalArgumentException.class,
+                () -> semantics.validate(verified, fixtures.provider(), transaction, now));
+    }
+
+    @Test
+    void expiredAssertionConditionsAreRejectedEvenWhenTheSignatureIsValid() throws Exception {
+        Instant now = Instant.now();
+        var transaction = fixtures.transaction(now);
+        byte[] xml = fixtures.responseXmlWithOverrides(transaction, now,
+                SyntheticSamlFixtures.SignatureMode.ASSERTION,
+                null, null, null, null, null, now.minusSeconds(300));
+        VerifiedSamlResponse verified = signatures.verify(parser.parseResponse(xml), fixtures.provider());
+
+        assertThrows(IllegalArgumentException.class,
+                () -> semantics.validate(verified, fixtures.provider(), transaction, now));
+    }
+
+    @Test
     void unsignedSamlResponseIsRejected() throws Exception {
         Instant now = Instant.now();
         var transaction = fixtures.transaction(now);
