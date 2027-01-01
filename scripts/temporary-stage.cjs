@@ -26,17 +26,24 @@ async function until(check) {
 
 
 test("Isolated production build with PostgreSQL and Chrome",{timeout:150000},async t=>{
+  const cleanup=[];
+  t.after(async()=>{
+    let err;
+    for(const fn of cleanup.reverse())try{await fn()}catch(e){err=e}
+    if(err)throw err;
+    console.log("Runner services stopped and temporary cluster removed");
+  });
   assert.equal(process.env.GITHUB_ACTIONS,"true");
   const {execFileSync:exec}=require("node:child_process");
   const dir=fs.mkdtempSync(path.join(require("node:os").tmpdir(),"helixis-"));
-  t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+  cleanup.push(()=>fs.rmSync(dir,{recursive:true,force:true}));
   const bin=exec("pg_config",["--bindir"],{encoding:"utf8"}).trim();
   const cert=dir+"/cert.pem",key=dir+"/key.pem",cluster=dir+"/pg";
   exec("openssl",["req","-x509","-newkey","rsa:2048","-nodes","-keyout",key,"-out",cert,"-days","1","-subj","/CN=localhost","-addext","subjectAltName=DNS:localhost,IP:127.0.0.1"],{stdio:"ignore"});
   const pin=createHash("sha256").update(new (require("node:crypto").X509Certificate)(fs.readFileSync(cert)).publicKey.export({type:"spki",format:"der"})).digest("base64");
   exec(bin+"/initdb",["-D",cluster,"-U","postgres","--auth-local=trust","--auth-host=scram-sha-256"]);
   exec(bin+"/pg_ctl",["-D",cluster,"-l",dir+"/pg.log","-o","-h 127.0.0.1 -p 39473 -k "+dir+" -c ssl=on -c ssl_cert_file="+cert+" -c ssl_key_file="+key,"-w","start"]);
-  t.after(()=>exec(bin+"/pg_ctl",["-D",cluster,"-m","fast","stop"]));
+  cleanup.push(()=>exec(bin+"/pg_ctl",["-D",cluster,"-m","fast","stop"]));
   const client=new Client({host:dir,port:39473,user:"postgres",database:"postgres"});
   const role="helixis_synthetic_access_"+process.pid;
   const tenant="synthetic-tenant-"+randomUUID(), otherTenant="synthetic-tenant-"+randomUUID();
@@ -240,16 +247,16 @@ test("Isolated production build with PostgreSQL and Chrome",{timeout:150000},asy
     `],{stdio:"inherit",env:{PATH:process.env.PATH,HOME:process.env.HOME,NODE_ENV:"production",NEXT_TELEMETRY_DISABLED:"1",
       KEY_FILE:key,CERT_FILE:cert,HELIXIS_APP_ORIGIN:origin,HELIXIS_DATABASE_URL:authUrl,
       HELIXIS_INTEGRATION_CONSOLE_DATABASE_URL:consoleUrl,HELIXIS_OIDC_TRANSACTION_ENCRYPTION_KEY:randomBytes(32).toString("hex")}});
-    t.after(()=>app.kill());
+    cleanup.push(()=>{app.kill('SIGKILL')});
     function start(bin,args) {
     const child=spawn(bin,args,{stdio:"inherit",detached:true,env:{...process.env,NODE_ENV:"development",NEXT_TELEMETRY_DISABLED:"1"}});
-    t.after(()=>{try{if(child.pid) process.kill(-child.pid,"SIGTERM");}catch{}});
+    cleanup.push(()=>{try{if(child.pid) process.kill(-child.pid,"SIGTERM");}catch{}});
   }
   assert.equal(spawnSync("chromedriver",["--version"]).status,0,"ChromeDriver required");
   start("chromedriver",["--port=39472"]);
   const driver="http://127.0.0.1:39472";
   async function request(url,body,method=body?"POST":"GET"){
-    const response=await fetch(driver+url,{method,headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+    const response=await fetch(driver+url,{signal:AbortSignal.timeout(15000),method,headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
     const {value}=await response.json();
     if(!response.ok) throw Error(value.message);
     return value;
@@ -258,7 +265,7 @@ test("Isolated production build with PostgreSQL and Chrome",{timeout:150000},asy
   const {sessionId}=await request("/session",{capabilities:{alwaysMatch:{browserName:"chrome",
     "goog:chromeOptions":{args:["--headless=new","--ignore-certificate-errors-spki-list="+pin,"--disable-dev-shm-usage"]}}}});
   const call=(url,body,method)=>request("/session/"+sessionId+url,body,method);
-  t.after(()=>call("",undefined,"DELETE").catch(()=>{}));
+  cleanup.push(()=>call("",undefined,"DELETE").catch(()=>{}));
   const run=script=>call("/execute/sync",{script:"return "+script,args:[]});
   const open=facility=>call("/url",{url:origin+"/integrations/"+tenant+"?facilityId="+facility});
   const text=()=>run("document.body.innerText");
