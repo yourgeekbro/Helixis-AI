@@ -64,6 +64,9 @@ BEGIN
     IF NEW.version <> OLD.version + 1 THEN
       RAISE EXCEPTION 'SAML provider version must increase exactly once';
     END IF;
+    IF NEW.updated_at <= OLD.updated_at THEN
+      RAISE EXCEPTION 'SAML provider updated_at must advance on every mutation';
+    END IF;
 
     configuration_changed :=
       ROW(NEW.display_name,NEW.idp_entity_id,NEW.idp_sso_url,NEW.idp_sso_binding,
