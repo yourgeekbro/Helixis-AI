@@ -67,12 +67,14 @@ Migration `0033_saml_provider_admin_lifecycle.sql` adds controlled provider admi
 - Requires provider disablement before configuration or signing-certificate changes. Certificate material and identity are immutable; rollover adds a new certificate, while retirement and revocation are explicit transitions.
 - Blocks provider and certificate deletion and appends actor-attributed lifecycle evidence to the immutable event ledger.
 
-The Java `SamlProviderAdminActor` and `SamlProviderAdministration` types define the control-plane contract. They are not yet backed by a production administration adapter or HTTP control-plane endpoints.
+The Java `SamlProviderAdminActor` and `SamlProviderAdministration` types define the control-plane contract. `JdbcSamlProviderAdministration` implements registration, versioned configuration updates, enable requests, independent approval, disablement and certificate add/retire/revoke operations. It is enabled only when `helixis.saml.admin.enabled=true` and uses a separately configured administration datasource. No HTTP control-plane endpoints are exposed yet.
 
 ## Authentication-time registry lookup
 
 `JdbcSamlProviderRegistry` is a read-only PostgreSQL adapter. It establishes `helixis.tenant_id` transaction-locally on the same connection used for provider and certificate lookup, returns only enabled registrations, and verifies each selected certificate's X.509 validity and computed SHA-256 fingerprint before constructing trusted configuration.
 
-The deployment must provide a PostgreSQL JDBC URL and a least-privilege database identity through deployment configuration. No credentials are committed in this repository. The database role used by this adapter must be non-owner, NOSUPERUSER and NOBYPASSRLS, with SELECT-only grants to the provider and certificate tables.
+The deployment must provide a PostgreSQL JDBC URL and a least-privilege database identity through deployment configuration. No credentials are committed in this repository. The authentication lookup pool uses `HELIXIS_SAML_DB_URL`, `HELIXIS_SAML_DB_USERNAME` and `HELIXIS_SAML_DB_PASSWORD`; its role must be non-owner, NOSUPERUSER and NOBYPASSRLS, with SELECT-only grants to the provider and certificate tables.
+
+The optional administration pool is disabled by default. Enabling it requires `helixis.saml.admin.enabled=true` and the separate `HELIXIS_SAML_ADMIN_DB_URL`, `HELIXIS_SAML_ADMIN_DB_USERNAME` and `HELIXIS_SAML_ADMIN_DB_PASSWORD` secrets. Its role must be non-owner, NOSUPERUSER and NOBYPASSRLS, with only the required provider/certificate SELECT, INSERT and constrained UPDATE privileges. Neither role receives direct event-ledger write privileges. The database triggers create immutable actor-attributed events.
 
 The lifecycle migration and adapter have not been run or tested yet. Per owner direction, consolidated build, migration and security testing remain deferred until implementation is complete; independent review is required before launch.
