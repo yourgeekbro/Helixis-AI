@@ -14,6 +14,8 @@ import java.util.Objects;
 
 import javax.sql.DataSource;
 
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -26,13 +28,15 @@ import org.springframework.transaction.support.TransactionTemplate;
  * optimistic version transitions, dual-identity enable approval and audit.
  */
 @Repository
+@ConditionalOnProperty(prefix = "helixis.saml.admin", name = "enabled", havingValue = "true")
 public final class JdbcSamlProviderAdministration implements SamlProviderAdministration {
 
     private final JdbcTemplate jdbc;
     private final TransactionTemplate transactions;
 
     public JdbcSamlProviderAdministration(
-            DataSource dataSource, TransactionTemplate transactions) {
+            @Qualifier("samlAdminDataSource") DataSource dataSource,
+            @Qualifier("samlAdminTransactionTemplate") TransactionTemplate transactions) {
         this.jdbc = new JdbcTemplate(dataSource);
         this.transactions = transactions;
     }
