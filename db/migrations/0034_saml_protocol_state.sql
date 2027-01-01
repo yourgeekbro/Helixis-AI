@@ -50,7 +50,8 @@ CREATE TABLE public.helixis_saml_identity_handoffs (
   sp_entity_id TEXT NOT NULL CHECK (length(trim(sp_entity_id)) BETWEEN 1 AND 2048),
   acs_url TEXT NOT NULL CHECK (length(trim(acs_url)) BETWEEN 9 AND 2048)
     CHECK (acs_url ~ '^https://') CHECK (position('#' IN acs_url) = 0),
-  browser_correlation_digest TEXT NOT NULL CHECK (browser_correlation_digest ~ '^[a-f0-9]{64} TEXT NOT NULL CHECK (length(trim(encryption_key_id)) BETWEEN 1 AND 128),
+  browser_correlation_digest TEXT NOT NULL CHECK (browser_correlation_digest ~ '^[a-f0-9]{64}$'),
+  encryption_key_id TEXT NOT NULL CHECK (length(trim(encryption_key_id)) BETWEEN 1 AND 128),
   wrapped_data_key BYTEA NOT NULL CHECK (octet_length(wrapped_data_key) BETWEEN 32 AND 4096),
   encryption_nonce BYTEA NOT NULL CHECK (octet_length(encryption_nonce) = 12),
   encryption_auth_tag BYTEA NOT NULL CHECK (octet_length(encryption_auth_tag) = 16),
