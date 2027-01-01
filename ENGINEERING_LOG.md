@@ -2370,3 +2370,22 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - Corrected transaction binding enforcement to include `idpSsoBinding`, in addition to tenant, provider, version, SP entity ID, ACS URL and IdP SSO URL. A transaction with a stale or mismatched transport binding cannot be used to construct a request.
 - This is a protocol-boundary/test improvement only. It does not implement or select a production signing backend, KMS/HSM vendor, cloud topology or key custody model. AWS KMS SDK, IAM assumptions and ARN config remain prohibited; OIDC is unchanged. Production remains disabled pending institutional provisioning and independent security review.
 - CI determines test status; this entry makes no test-pass or approval claim.
+
+
+## P91.1 — protocol-state database grants and atomic consume validation — 2027-01-01
+
+- Corrected a least-privilege mismatch in the SAML protocol-state datasource contract. JdbcSamlProtocolStateStore checks that the parent provider remains ENABLED at the exact configuration version during transaction creation, lookup, response consumption and handoff operations. Those same-transaction gates query only tenant_id, provider_id, version and status from helixis_saml_provider_registrations.
+- The previous state-role grant description omitted that read and incorrectly implied the state role needed no provider-table permission. A role provisioned with only the migration-0034 table grants could not execute the adapter's provider-gating subqueries. The required addition is column-level SELECT on those four lifecycle fields only, under the provider table's existing FORCE RLS policy and transaction-local helixis.tenant_id context.
+- The state role does not receive provider configuration fields, IdP certificates, administration events, provider writes, membership/session access or clinical access. It remains a separate non-owner, NOSUPERUSER, NOBYPASSRLS identity; replay identifiers remain INSERT-only.
+- Added PostgreSQL integration coverage using a non-login least-privilege role. The test checks column grants and denied sensitive access, tenant RLS, current provider/version gates, duplicate Response and Assertion rollback behavior, concurrent DELETE .. RETURNING consumption across two sessions, and browser-bound one-time handoff consumption.
+- No migration checksum was changed and no KMS/HSM vendor, AWS SDK, IAM assumption, ARN or cloud topology was selected. OIDC remains unchanged; SAML remains disabled pending institutional provisioning and independent human security review.
+- Test status is determined by CI for the exact PR head; this entry does not claim a test pass or security approval.
+
+
+## P91.2 — preserve insert-only replay privileges with unqualified conflict handling — 2027-01-01
+
+- PostgreSQL integration testing exposed that the JDBC replay insert used `ON CONFLICT (identifier_type,identifier_digest) DO NOTHING`. On PostgreSQL 16, naming an arbiter conflict target requires SELECT privilege on the target columns, so an INSERT-only state role correctly rejected the statement.
+- Replaced the targeted clause with `ON CONFLICT DO NOTHING` in the Java adapter and its PostgreSQL contract test. PostgreSQL permits an omitted conflict target for DO NOTHING; the current replay table has only its primary-key uniqueness constraint, so duplicate Response/Assertion digests continue to produce an insert count of zero without granting read access.
+- Extended the role test to assert the replay type/digest columns remain unreadable while replay insertion remains permitted. This preserves the intended non-owner, NOSUPERUSER, NOBYPASSRLS role and insert-only replay table contract; no SELECT, UPDATE or DELETE replay privilege is introduced.
+- The integration test now covers the actual source of the permission failure as well as atomic rollback when either replay insert encounters a duplicate. No migration checksum changes. OIDC and provider-neutral key boundaries remain unchanged; no KMS vendor, AWS SDK, IAM assumption, ARN or cloud topology is introduced.
+- CI status is determined only by checks on the latest PR head. This is not independent human security review or production approval.

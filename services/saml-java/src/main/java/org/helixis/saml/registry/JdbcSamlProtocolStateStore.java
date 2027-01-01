@@ -277,7 +277,7 @@ public final class JdbcSamlProtocolStateStore implements SamlProtocolStateStore 
                   tenant_id,provider_id,provider_version,identifier_type,
                   identifier_digest,created_at,expires_at
                 ) VALUES (?,?,?,?,?,statement_timestamp(),statement_timestamp()+INTERVAL '48 hours')
-                ON CONFLICT (identifier_type,identifier_digest) DO NOTHING
+                ON CONFLICT DO NOTHING
                 """, tenantId, providerId, version, type, digest);
         if (inserted != 1) {
             throw new IllegalStateException("SAML replay identifier has already been consumed");

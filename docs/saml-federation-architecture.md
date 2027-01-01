@@ -174,3 +174,19 @@ This is a provider-neutral lifecycle improvement, not a KMS/HSM selection. No AW
 SP-initiated HTTP-Redirect AuthnRequest signing is tested through the actual request factory. The factory submits only the exact encoded Redirect-binding bytes for `SAMLRequest`, `RelayState` and `SigAlg` to the provider-neutral signer. The signing provider is scoped by tenant, provider and provider version, and returns signature bytes only. Private-key objects and private-key bytes remain inside the approved cryptographic boundary.
 
 The contract tests verify the RSA-SHA256 result against the exact encoded query input using an ephemeral in-memory test key, test the raw-DEFLATE AuthnRequest contents, and reject a missing/unreachable signer, malformed signature length, stale transport-binding data and reserved query parameters. Reserved SAML binding parameters are rejected before a signer operation is attempted. Production signing remains fail-closed until an institution-approved backend is provisioned; no KMS/HSM vendor is selected.
+
+
+## P91.1 — protocol-state database role and atomic consume contract — 2027-01-01
+
+The protocol-state adapter checks the parent provider's current ENABLED status and exact configuration version inside transaction creation, outstanding-transaction lookup, validated-response consumption and handoff operations. These gates read only tenant_id, provider_id, version and status from helixis_saml_provider_registrations. The dedicated state database role therefore requires a narrowly scoped, column-level SELECT grant on those four fields in addition to the state-table grants described by migration 0034. The provider table's FORCE RLS policy remains active, and each adapter operation sets helixis.tenant_id transaction-locally.
+
+This corrects an incomplete grant description: a state role provisioned with only the migration-0034 table grants cannot execute the provider-gating subqueries. The correction does not make the state role a provider-configuration reader or administrator. It receives no other provider registration columns, IdP certificate or administration-event access, provider writes, membership/session access, or clinical access. Authentication-time provider configuration and certificate reads remain on the separate read-only registry datasource.
+
+The PostgreSQL integration contract verifies this role boundary, tenant isolation, current-version/status gates, duplicate Response/Assertion rollback, concurrent one-time transaction consumption and browser-bound one-time handoff consumption. The role remains non-owner, NOSUPERUSER and NOBYPASSRLS. No migration 0034 checksum is changed; deployment provisioning must include the additional four-column grant. OIDC is unchanged, SAML remains disabled, and this test evidence is not independent human security approval.
+
+
+## P91.2 — PostgreSQL INSERT-only replay privilege compatibility — 2027-01-01
+
+The PostgreSQL-backed replay insert uses `ON CONFLICT DO NOTHING` without naming a conflict target. In PostgreSQL 16, naming an arbiter index/constraint target requires SELECT privileges on the referenced index columns, even for DO NOTHING. That would force the runtime role to read the Response/Assertion replay keys and would violate the intended INSERT-only design.
+
+The unqualified DO NOTHING form is valid because PostgreSQL allows omission of the conflict target for this action. Migration 0034 defines the replay table's sole unique constraint as its primary key on (identifier_type, identifier_digest); a duplicate replay tuple therefore still returns zero inserted rows and the Java adapter still fails the enclosing transaction. The database test verifies that the state role has INSERT but no table/column SELECT privilege on replay identifiers, while duplicate inserts remain detectable and roll back transaction consumption.
