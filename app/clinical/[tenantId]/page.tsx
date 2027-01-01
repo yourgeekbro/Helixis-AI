@@ -1,4 +1,6 @@
 import { randomUUID } from "node:crypto";
+import { CatalogueReviewForm } from "../../../components/clinical/catalogue-review-form";
+import { CatalogueReviewHistory } from "../../../components/clinical/catalogue-review-history";
 import { SyntheticReviewForm } from "../../../components/clinical/synthetic-review-form";
 import { EvidenceInspection, StoredProofInspection } from "../../../components/clinical/evidence-inspection";
 import { CaseDirectory } from "../../../components/clinical/case-directory";
@@ -33,7 +35,7 @@ export default async function ClinicalWorkspacePage(props:ClinicalPageProps) {
         </section> : <>
           <nav className={styles.tabs} aria-label="Case sections">
             <a href="#evidence">Evidence</a><a href="#proof">Claim proof</a><a href="#review">Review</a>
-            {result.reviewHistory!==null && <a href="#history">History</a>}
+            {(result.reviewHistory!==null||result.catalogueReviewHistory!==null) && <a href="#history">History</a>}
           </nav>
           <p>Evaluated at {result.reconciliation.evaluatedAt}. This synthetic evidence is for review only.</p>
           <section id="evidence" aria-label="Medication evidence">
@@ -85,14 +87,24 @@ export default async function ClinicalWorkspacePage(props:ClinicalPageProps) {
           <section id="review" className={styles.panel}>
             <h2>Evidence review</h2>
             {result.cases[0].caseCode!=="MEDICATION_RECONCILIATION_V1" ?
-              <p>Catalogue evidence is read-only. Multi-claim assessment submission is not enabled.</p> :
-              result.alreadyReviewed ? <p role="status">Your immutable synthetic assessment is recorded.</p> :
+              <>
+                <p>Catalogue source evidence and stored claim proofs are immutable. Review each claim separately.</p>
+                {result.catalogueReviewAllowed?result.proofs.map(({proofId,proof})=>{
+                  const latest=result.catalogueMyReviews.find(item=>item.proofId===proofId)??null;
+                  return <CatalogueReviewForm key={proofId+":"+(latest?.requestId??"initial")} tenantId={tenantId} facilityId={facilityId}
+                    subjectRef={result.cases[0].subjectRef} proofId={proofId} proof={proof} latest={latest} requestId={randomUUID()}/>;
+                }):<p>Recording a synthetic claim assessment requires evidence-review permission and recent MFA.</p>}
+                {!result.catalogueReviewAllowed&&result.catalogueMyReviews.map(item=><p key={item.proofId}><code>{item.proofId}</code> · Your latest assessment: {item.outcome.replaceAll("_"," ")} · Revision {item.reviewSequence}</p>)}
+              </> : result.alreadyReviewed ? <p role="status">Your immutable synthetic assessment is recorded.</p> :
             result.reviewAllowed ? <SyntheticReviewForm key={subjectRef} tenantId={tenantId} facilityId={facilityId} subjectRef={result.cases[0].subjectRef} requestId={randomUUID()}/> :
               <p>Recording a synthetic assessment requires the evidence-review permission and recent MFA.</p>}
           
             <p>Recording an assessment leaves the source evidence and claim proof unchanged.</p>
           </section>
           </div>
+          {result.catalogueReviewHistory!==null&&<section id="history" className={styles.panel}>
+            <CatalogueReviewHistory history={result.catalogueReviewHistory} summary={result.catalogueReviewSummary}/>
+          </section>}
           {result.reviewHistory !== null && <section id="history" className={styles.panel}>
             <h3>Audit history</h3>
             {result.reviewHistory.length===0 ? <p>No synthetic assessments recorded.</p> :

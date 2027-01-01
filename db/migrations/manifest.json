@@ -368,6 +368,16 @@
         "0038_synthetic_evidence_publications.sql",
         "0003_claim_proofs.sql"
       ]
+    },
+    {
+      "id": "0042_synthetic_catalogue_reviews.sql",
+      "filename": "0042_synthetic_catalogue_reviews.sql",
+      "sequence": 44,
+      "dependsOn": [
+        "0041_synthetic_catalogue_provisioning.sql",
+        "0001_review_decisions.sql",
+        "0003_claim_proofs.sql"
+      ]
     }
   ]
 }

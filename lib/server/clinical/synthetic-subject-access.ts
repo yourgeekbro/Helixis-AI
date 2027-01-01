@@ -1,5 +1,6 @@
 import { prepareCatalogueEncounter, prepareEncounter } from "./synthetic-encounter";
 import { authorizeSessionPermission, type VerifiedWebSession } from "../auth/session-security";
+import type { CatalogueReviewEntry,CatalogueReviewSummary } from "./synthetic-catalogue-review";
 import type { SyntheticReviewHistoryEntry } from "./synthetic-review";
 import { validateSyntheticImportProvenance, type SyntheticImportProvenance } from "../integration/synthetic-source-artifact";
 import type { ProductAccessDependencies } from "../auth/product-access";
@@ -18,7 +19,7 @@ const scopeId = (value: unknown): value is string =>
   typeof value === "string" && value.trim()===value && /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(value);
 
 export type CaseProgress = "Awaiting publication" | "Published" | "To review" | "Reviewed";
-export type SyntheticSubject = { progress?: CaseProgress; subjectRef: string; facilityId: string; caseCode: typeof syntheticCaseCode | SyntheticCatalogueCaseCode; canReadEvidence: boolean; canPrepare?:boolean; publication?: SyntheticEvidencePublication; cataloguePublication?: SyntheticCataloguePublication; reviewAllowed?: boolean; alreadyReviewed?: boolean; reviewHistory?: SyntheticReviewHistoryEntry[]; importProvenance?: SyntheticImportProvenance };
+export type SyntheticSubject = { progress?: CaseProgress; subjectRef: string; facilityId: string; caseCode: typeof syntheticCaseCode | SyntheticCatalogueCaseCode; canReadEvidence: boolean; canPrepare?:boolean; publication?: SyntheticEvidencePublication; cataloguePublication?: SyntheticCataloguePublication; reviewAllowed?: boolean; alreadyReviewed?: boolean; reviewHistory?: SyntheticReviewHistoryEntry[]; catalogueReviewAllowed?:boolean;catalogueMyReviews?:CatalogueReviewEntry[];catalogueReviewHistory?:CatalogueReviewEntry[];catalogueReviewSummary?:CatalogueReviewSummary[]; importProvenance?: SyntheticImportProvenance };
 export interface SyntheticSubjectQuery {
   tenantId: string; facilityId: string; membershipId: string;
   issuer: string; subject: string; sessionRef: string; opaqueCookie: string;
@@ -29,7 +30,7 @@ export interface SyntheticSubjectRepository {
 }
 export type SyntheticWorkspaceResult =
   | { ok: false; reason: "DENIED" | "UNAVAILABLE" }
-  | { ok: true; encounterAllowed:boolean; encounter:ReturnType<typeof prepareEncounter>|ReturnType<typeof prepareCatalogueEncounter>|null; cases: SyntheticSubject[]; truncated: boolean; reconciliation: MedicationReconciliationResult | null; evidenceState: "NOT_REQUESTED" | "DENIED" | "UNPUBLISHED" | "PUBLISHED"; proof: ClaimProof | null; proofId: string | null; proofs: Array<{proofId:string;proof:ClaimProof;currentSupport:boolean}>; reviewAllowed: boolean; alreadyReviewed: boolean; reviewHistory: SyntheticReviewHistoryEntry[] | null; importProvenance: SyntheticImportProvenance | null };
+  | { ok: true; encounterAllowed:boolean; encounter:ReturnType<typeof prepareEncounter>|ReturnType<typeof prepareCatalogueEncounter>|null; cases: SyntheticSubject[]; truncated: boolean; reconciliation: MedicationReconciliationResult | null; evidenceState: "NOT_REQUESTED" | "DENIED" | "UNPUBLISHED" | "PUBLISHED"; proof: ClaimProof | null; proofId: string | null; proofs: Array<{proofId:string;proof:ClaimProof;currentSupport:boolean}>; reviewAllowed: boolean; alreadyReviewed: boolean; reviewHistory: SyntheticReviewHistoryEntry[] | null; catalogueReviewAllowed:boolean;catalogueMyReviews:CatalogueReviewEntry[];catalogueReviewHistory:CatalogueReviewEntry[]|null;catalogueReviewSummary:CatalogueReviewSummary[]|null; importProvenance: SyntheticImportProvenance | null };
 
 /** The session/cookie must come from the authenticated server request. No real
  * subject mapping, raw evidence table reads, or clinical decision writes occur here. */
@@ -97,7 +98,7 @@ export async function resolveSyntheticClinicalWorkspace(
       const canReadEvidence = item.canReadEvidence && access.access.permissions.has("clinical.evidence.read");
       const canReview = access.access.permissions.has("clinical.evidence.review");
       const progress = item.progress === "Reviewed" || item.progress === "To review"
-        ? canReview && item.caseCode===syntheticCaseCode ? item.progress : "Published" : item.progress;
+        ? canReview ? item.progress : "Published" : item.progress;
       return {
         subjectRef:item.subjectRef, facilityId:item.facilityId, caseCode:item.caseCode, canReadEvidence,
         ...(input.subjectRef === undefined && canReadEvidence && progress ? {progress} : {}),
@@ -107,6 +108,11 @@ export async function resolveSyntheticClinicalWorkspace(
     const reviewAllowed = reviewer && cases[0].reviewAllowed === true && authorizeSessionPermission(session,"clinical.evidence.review",now()).allowed;
     const alreadyReviewed = reviewer && cases[0].alreadyReviewed === true;
     const reviewHistory = publication && access.access.permissions.has("clinical.audit.read") ? cases[0].reviewHistory ?? null : null;
+    const catalogueReviewer=!!catalogue && access.access.permissions.has("clinical.evidence.review");
+    const catalogueReviewAllowed=catalogueReviewer&&cases[0].catalogueReviewAllowed===true&&authorizeSessionPermission(session,"clinical.evidence.review",now()).allowed;
+    const catalogueMyReviews=catalogueReviewer?cases[0].catalogueMyReviews??[]:[];
+    const catalogueReviewHistory=catalogue&&access.access.permissions.has("clinical.audit.read")?cases[0].catalogueReviewHistory??null:null;
+    const catalogueReviewSummary=catalogue&&access.access.permissions.has("clinical.audit.read")?cases[0].catalogueReviewSummary??null:null;
     const encounter = requested && reconciliation
       ? catalogue ? prepareCatalogueEncounter(catalogue,reconciliation)
         : publication ? prepareEncounter(publication,reconciliation) : null : null;
@@ -114,7 +120,7 @@ export async function resolveSyntheticClinicalWorkspace(
       : catalogue ? catalogue.claims.map(item=>({proofId:catalogueProofId(item.claim.id),proof:item.proof})) : [];
     const proofs=stored.map(item=>({...item,currentSupport:!!reconciliation&&isStoredClaimSupportCurrent(item.proof,reconciliation)}));
     return {ok:true,encounter,encounterAllowed:encounterAllowed && !!evidence,cases:safeCases,truncated:cases.length>100,reconciliation,evidenceState,
-      proof:publication?.proof ?? null,proofId:publication ? syntheticProofId : null,proofs,reviewAllowed,alreadyReviewed,reviewHistory,
+      proof:publication?.proof ?? null,proofId:publication ? syntheticProofId : null,proofs,reviewAllowed,alreadyReviewed,reviewHistory,catalogueReviewAllowed,catalogueMyReviews,catalogueReviewHistory,catalogueReviewSummary,
       importProvenance:publication && cases[0].importProvenance ? validateSyntheticImportProvenance(cases[0].importProvenance) : null};
   } catch {
     return { ok: false, reason: "UNAVAILABLE" };

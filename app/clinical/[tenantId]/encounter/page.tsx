@@ -1,4 +1,5 @@
 import Link from "next/link";
+import {CatalogueReviewHistory} from "../../../../components/clinical/catalogue-review-history";
 import { ClinicalShell } from "../../../../components/clinical/clinical-shell";
 import { loadClinicalPage, type ClinicalPageProps } from "../../../../lib/server/clinical/load-clinical-page";
 import styles from "../../../../components/clinical/clinical.module.css";
@@ -76,7 +77,8 @@ export default async function EncounterPage(props:ClinicalPageProps) {
         <h2>Assessments</h2>
         {result.alreadyReviewed && <p>Your assessment is recorded.</p>}
         <p>Assessments leave the original evidence and conflicts unchanged.</p>
-        {result.reviewHistory===null ? <p>Audit history requires separate access.</p> :
+        {result.catalogueMyReviews.length>0&&<ul>{result.catalogueMyReviews.map(item=><li key={item.proofId}><code>{item.proofId}</code> · Your latest assessment: {item.outcome.replaceAll("_"," ")} · Revision {item.reviewSequence}</li>)}</ul>}
+        {result.catalogueReviewHistory!==null?<CatalogueReviewHistory history={result.catalogueReviewHistory} summary={result.catalogueReviewSummary}/>:result.reviewHistory===null ? <p>Audit history requires separate access.</p> :
           result.reviewHistory.length===0 ? <p>No assessments recorded.</p> :
           <ul>{result.reviewHistory.slice(0,50).map(entry => <li key={entry.requestId}>{entry.actorDisplayName} · {entry.outcome} · {entry.rationaleCode.replaceAll("_"," ")} · {entry.recordedAt}</li>)}</ul>}
         {(result.reviewHistory?.length ?? 0)>50 && <p>Showing the latest 50 assessments.</p>}
