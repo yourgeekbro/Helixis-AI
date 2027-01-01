@@ -304,6 +304,15 @@
         "0032_saml_provider_registry.sql",
         "0033_saml_provider_admin_lifecycle.sql"
       ]
+    },
+    {
+      "id": "0035_saml_enabled_provider_key_rollover.sql",
+      "filename": "0035_saml_enabled_provider_key_rollover.sql",
+      "sequence": 37,
+      "dependsOn": [
+        "0033_saml_provider_admin_lifecycle.sql",
+        "0034_saml_protocol_state.sql"
+      ]
     }
   ]
 }

@@ -156,3 +156,14 @@ No AWS KMS SDK, IAM assumption/policy, ARN configuration, AWS deployment topolog
 Java compatibility must be checked against the pinned Spring Security/OpenSAML versions. The validator consumes only the exact signature-covered Assertion and uses the corresponding OpenSAML 5 AuthnContext API. A Java CI job now runs Maven verification separately from the existing Node and PostgreSQL jobs. Its result is not inferred from those other suites.
 
 SAML protocol tests using synthetic IdP metadata, Helixis authorization tests, and key-material negative tests remain distinct. The ephemeral protocol signing key is generated at test execution under Maven `target/` and is never committed. This ADR addendum does not claim test success, production readiness, deployment approval or independent security approval.
+
+
+## P89.7 — enabled-provider signing-key rollover — 2027-01-01
+
+IdP signing certificates can be rotated without disabling an enabled SAML provider. The operator first adds the new certificate as TRUSTED; the previous key remains in the accepted set. After the IdP cutover and overlap window, the previous certificate can move to RETIRING (still accepted) and then REVOKED (excluded immediately). Certificate mutations are rejected while a provider is PENDING_APPROVAL, preserving the integrity of its two-person enable approval.
+
+Every certificate add/retire/revoke mutation advances the provider version and appends both a provider trust-set-version event and a certificate lifecycle event in one transaction. This deliberately invalidates outstanding SAML transactions created against the previous provider version. An in-flight login may need to restart during a rotation, but the provider remains enabled and new logins can use both keys during overlap. The registry performs its provider and certificate reads under PostgreSQL REPEATABLE READ to prevent a version/key-set mismatch under concurrent writes.
+
+A future-dated certificate can be staged if it is structurally valid, carries an RSA key of at least 2048 bits and digitalSignature key usage, and remains unexpired. The runtime does not load it into the accepted key set until its notBefore time. Revoking the final active key is permitted for emergency response; the enabled provider then fails closed with no trusted key until repaired.
+
+This is a provider-neutral lifecycle improvement, not a KMS/HSM selection. No AWS-specific SDK, IAM assumption, ARN, cloud topology or vendor adapter is selected. Keycloak and Microsoft Entra ID remain identity providers, Helixis remains the sole authorization authority, and existing OIDC remains unchanged.

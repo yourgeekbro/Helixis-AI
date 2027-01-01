@@ -120,7 +120,7 @@ test("migration runner validates, serializes and applies the complete PostgreSQL
       );
       assert.equal(ledger.rows.length, migrations.length);
       assert.equal(ledger.rows[0].migration_id, "0001_review_decisions.sql");
-      assert.equal(ledger.rows.at(-1).migration_id, "0034_saml_protocol_state.sql");
+      assert.equal(ledger.rows.at(-1).migration_id, "0035_saml_enabled_provider_key_rollover.sql");
       assert.equal(new Set(ledger.rows.map((row) => row.migration_id)).size, migrations.length);
       assert.equal(new Set(ledger.rows.map((row) => row.sequence)).size, migrations.length);
 
