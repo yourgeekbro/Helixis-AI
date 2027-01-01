@@ -197,3 +197,10 @@ The `SamlDataKeyWrappingProvider` contract now distinguishes a borrowed wrap inp
 The cipher creates its AES-256 DEK directly in its method-owned byte array and clears it after encryption. This avoids an unnecessary intermediate JCE `SecretKey` copy. Automated tests cover wrap-buffer cleanup after both success and exception and unwrap-buffer cleanup after both decryption success and authentication failure.
 
 These controls reduce avoidable application-level key copies but cannot promise JVM/JCE-wide zeroization. A future adapter must provide its own evidence for the internal lifetime of plaintext key material in its exact implementation and runtime. No backend or institution decision is inferred, and fail-closed/default-disabled behavior remains unchanged.
+
+
+## P94.5 — plaintext identity-envelope ownership
+
+The Java handoff service owns the temporary byte array returned by SamlIdentityEnvelopeCipher.decrypt. It copies the payload into the defensive ConsumedHandoff value and zeroes the cipher-returned array in a finally block. The controller copies the record's payload into the response DTO and clears the record-owned snapshot in its own finally block. The existing Base64 JSON response contract is unchanged.
+
+The response DTO must remain readable until Spring/Jackson serializes it. This is a deliberate final application boundary, not evidence of framework-wide zeroization. JSON serialization, HTTP buffers, JVM/JCE internals, garbage collection and diagnostics may retain copies outside application control. No complete-memory-zeroization claim is made, and the Next.js consumer requires a separately reviewed lifecycle.
