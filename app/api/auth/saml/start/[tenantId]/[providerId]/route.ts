@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { NextResponse } from "next/server";
-import { startSamlAuthentication } from "../../../../../../lib/server/auth/saml-protocol-service-client";
+import { startSamlAuthentication } from "../../../../../../../lib/server/auth/saml-protocol-service-client";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
