@@ -145,3 +145,12 @@ Required deployment settings (all remain off/empty by default):
 - Next.js: `HELIXIS_SAML_ADMIN_SERVICE_URL`, `HELIXIS_SAML_ADMIN_CLIENT_CERT_PEM`, `HELIXIS_SAML_ADMIN_CLIENT_KEY_PEM`, and `HELIXIS_SAML_ADMIN_CA_PEM`.
 
 These are configuration names, not production-ready credentials or a deployment recommendation. Institution DBA provisioning must create separate non-owner, NOSUPERUSER, NOBYPASSRLS roles with the minimum grants for protocol lookup/state and administration. The API and UI are not production-enabled until the workload certificates, database roles, network policy and deployment settings are provisioned and independently reviewed.
+
+
+## Enabled-provider IdP signing-key rollover
+
+The certificate administration lifecycle supports an overlap rotation without disabling an enabled provider. An authorized operator can add a new TRUSTED IdP certificate while the old certificate remains trusted, move the old certificate to RETIRING while it remains accepted, and then revoke it. REVOKED certificates are excluded immediately. An enabled provider with no currently valid TRUSTED or RETIRING certificate fails closed; it does not fall back to message-embedded or local keys.
+
+Each certificate add/retire/revoke operation increments the provider version and emits both a provider trust-set-version event and a certificate lifecycle event in the same database transaction. This invalidates authentication transactions started against the prior provider version; users may need to restart a login already in flight during a trust-set change. A certificate whose notBefore is in the future can be staged, but the registry does not return it for validation until it becomes valid. Certificate writes are blocked while a two-person enable approval is pending, so the approval cannot be applied to a changed trust set.
+
+The read-only provider registry uses a repeatable-read database snapshot for its provider row and certificate query. This prevents a concurrent rotation from pairing an old provider version with a newly committed certificate set.

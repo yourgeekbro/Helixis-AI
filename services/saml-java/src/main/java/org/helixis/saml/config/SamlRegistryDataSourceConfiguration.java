@@ -8,6 +8,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Primary;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
@@ -51,6 +52,11 @@ public class SamlRegistryDataSourceConfiguration {
     TransactionTemplate samlRegistryTransactionTemplate(
             @org.springframework.beans.factory.annotation.Qualifier("samlRegistryTransactionManager")
             PlatformTransactionManager transactionManager) {
-        return new TransactionTemplate(transactionManager);
+        TransactionTemplate template = new TransactionTemplate(transactionManager);
+        // Provider configuration and its IdP certificate set are read with a
+        // single MVCC snapshot. A concurrent rollover cannot pair an old
+        // provider version with a newly committed trust set.
+        template.setIsolationLevel(TransactionDefinition.ISOLATION_REPEATABLE_READ);
+        return template;
     }
 }
