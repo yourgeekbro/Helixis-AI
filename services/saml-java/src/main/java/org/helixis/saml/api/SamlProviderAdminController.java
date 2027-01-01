@@ -76,6 +76,28 @@ public final class SamlProviderAdminController {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(providers);
     }
 
+    @GetMapping("/providers/{providerId}/certificates")
+    public ResponseEntity<List<CertificateView>> listCertificates(
+            @RequestParam String tenantId, @PathVariable String providerId) {
+        requireTenantId(tenantId);
+        requireProviderId(providerId);
+        List<CertificateView> certificates = transactions.execute(status -> {
+            jdbc.queryForObject("SELECT set_config('helixis.tenant_id', ?, true)",
+                    String.class, tenantId);
+            return jdbc.query("""
+                    SELECT certificate_id,sha256_fingerprint,not_before,not_after,status,created_at
+                    FROM public.helixis_saml_provider_signing_certificates
+                    WHERE tenant_id=? AND provider_id=?
+                    ORDER BY created_at DESC,certificate_id
+                    """, (rs, row) -> new CertificateView(
+                    rs.getString("certificate_id"), rs.getString("sha256_fingerprint"),
+                    rs.getTimestamp("not_before").toInstant(), rs.getTimestamp("not_after").toInstant(),
+                    rs.getString("status"), rs.getTimestamp("created_at").toInstant()),
+                    tenantId, providerId);
+        });
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(certificates);
+    }
+
     @GetMapping("/providers/{providerId}/events")
     public ResponseEntity<List<EventView>> listEvents(
             @RequestParam String tenantId, @PathVariable String providerId) {
@@ -255,6 +277,9 @@ public final class SamlProviderAdminController {
             String idpEntityId, URI idpSsoUrl, String idpSsoBinding, String spEntityId, URI acsUrl,
             boolean allowAssertionSignature, boolean allowResponseSignature, boolean authnRequestsSigned,
             Set<String> allowedNameIdFormats, int maxAuthenticationAgeSeconds, Instant updatedAt) { }
+    public record CertificateView(
+            String certificateId, String sha256Fingerprint, Instant notBefore,
+            Instant notAfter, String status, Instant createdAt) { }
     public record EventView(
             String eventId, String providerId, long providerVersion, String eventType,
             String actorIssuer, String actorSubject, Instant occurredAt, String rationale) { }
