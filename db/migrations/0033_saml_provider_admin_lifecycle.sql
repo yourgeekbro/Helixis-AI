@@ -2,6 +2,12 @@
 -- Reuses the existing organization.identity_providers.manage permission and
 -- the tenant-local helixis.tenant_id isolation contract.
 
+ALTER TABLE public.helixis_saml_provider_registration_events
+  ADD COLUMN actor_membership_id TEXT,
+  ADD CONSTRAINT helixis_saml_provider_events_actor_membership_fk
+    FOREIGN KEY (tenant_id, actor_membership_id)
+    REFERENCES public.helixis_organization_memberships (tenant_id, membership_id);
+
 ALTER TABLE public.helixis_organization_roles
   DROP CONSTRAINT helixis_organization_roles_permissions_check;
 ALTER TABLE public.helixis_organization_roles
@@ -163,11 +169,12 @@ SET search_path = public, pg_temp
 AS $$
 BEGIN
   INSERT INTO public.helixis_saml_provider_registration_events (
-    event_id,tenant_id,provider_id,provider_version,event_type,
+    event_id,tenant_id,provider_id,provider_version,event_type,actor_membership_id,
     actor_issuer,actor_subject,occurred_at,rationale,configuration_snapshot
   ) VALUES (
     gen_random_uuid(),NEW.tenant_id,NEW.provider_id,NEW.version,
     current_setting('helixis.saml_provider_admin_event_type',true),
+    nullif(current_setting('helixis.saml_provider_admin_actor_membership_id',true),''),
     current_setting('helixis.saml_provider_admin_actor_issuer',true),
     current_setting('helixis.saml_provider_admin_actor_subject',true),
     clock_timestamp(),
@@ -281,11 +288,12 @@ BEGIN
   FROM public.helixis_saml_provider_registrations
   WHERE tenant_id=NEW.tenant_id AND provider_id=NEW.provider_id;
   INSERT INTO public.helixis_saml_provider_registration_events (
-    event_id,tenant_id,provider_id,provider_version,event_type,
+    event_id,tenant_id,provider_id,provider_version,event_type,actor_membership_id,
     actor_issuer,actor_subject,occurred_at,rationale,configuration_snapshot
   ) VALUES (
     gen_random_uuid(),NEW.tenant_id,NEW.provider_id,provider_version,
     current_setting('helixis.saml_provider_admin_event_type',true),
+    nullif(current_setting('helixis.saml_provider_admin_actor_membership_id',true),''),
     current_setting('helixis.saml_provider_admin_actor_issuer',true),
     current_setting('helixis.saml_provider_admin_actor_subject',true),
     clock_timestamp(),
