@@ -21,8 +21,8 @@ public record SamlProviderConfiguration(
         Binding idpSsoBinding,
         String spEntityId,
         URI assertionConsumerServiceUrl,
-        boolean wantAssertionsSigned,
-        boolean wantResponseSigned,
+        boolean allowAssertionSignature,
+        boolean allowResponseSignature,
         boolean authnRequestsSigned,
         Set<String> allowedNameIdFormats,
         Duration maxAuthenticationAge,
@@ -60,7 +60,7 @@ public record SamlProviderConfiguration(
         if (signingCertificates.isEmpty()) {
             throw new IllegalArgumentException("at least one IdP signing certificate is required");
         }
-        if (!wantAssertionsSigned || !wantResponseSigned) {
+        if (!allowAssertionSignature && !allowResponseSignature) {
             throw new IllegalArgumentException("signed assertions and signed responses are required");
         }
     }
