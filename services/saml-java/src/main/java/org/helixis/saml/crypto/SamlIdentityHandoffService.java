@@ -10,8 +10,11 @@ import java.util.Base64;
 import java.util.Objects;
 import java.util.Optional;
 
-import org.helixis.saml.registry.SamlEncryptedIdentityHandoff;
 import org.helixis.saml.config.SamlServiceProperties;
+import org.helixis.saml.protocol.SamlVerifiedIdentity;
+import org.helixis.saml.protocol.SamlVerifiedIdentitySerializer;
+import org.helixis.saml.registry.SamlAuthenticationTransaction;
+import org.helixis.saml.registry.SamlEncryptedIdentityHandoff;
 import org.helixis.saml.registry.SamlProtocolStateStore;
 
 /**
@@ -24,6 +27,7 @@ public final class SamlIdentityHandoffService {
 
     private final SamlProtocolStateStore stateStore;
     private final SamlIdentityEnvelopeCipher envelopeCipher;
+    private final SamlVerifiedIdentitySerializer serializer;
     private final SecureRandom secureRandom;
     private final Clock clock;
     private final Duration handoffTtl;
@@ -31,19 +35,22 @@ public final class SamlIdentityHandoffService {
     public SamlIdentityHandoffService(
             SamlProtocolStateStore stateStore,
             SamlIdentityEnvelopeCipher envelopeCipher,
+            SamlVerifiedIdentitySerializer serializer,
             SamlServiceProperties properties) {
-        this(stateStore, envelopeCipher, properties.handoffTtl(),
+        this(stateStore, envelopeCipher, serializer, properties.handoffTtl(),
                 new SecureRandom(), Clock.systemUTC());
     }
 
     SamlIdentityHandoffService(
             SamlProtocolStateStore stateStore,
             SamlIdentityEnvelopeCipher envelopeCipher,
+            SamlVerifiedIdentitySerializer serializer,
             Duration handoffTtl,
             SecureRandom secureRandom,
             Clock clock) {
         this.stateStore = Objects.requireNonNull(stateStore, "stateStore");
         this.envelopeCipher = Objects.requireNonNull(envelopeCipher, "envelopeCipher");
+        this.serializer = Objects.requireNonNull(serializer, "serializer");
         this.secureRandom = Objects.requireNonNull(secureRandom, "secureRandom");
         this.clock = Objects.requireNonNull(clock, "clock");
         this.handoffTtl = Objects.requireNonNull(handoffTtl, "handoffTtl");
@@ -54,31 +61,34 @@ public final class SamlIdentityHandoffService {
     }
 
     public String issue(
-            String tenantId,
-            String providerId,
-            long providerVersion,
+            SamlAuthenticationTransaction transaction,
             String browserCorrelationValue,
-            byte[] verifiedIdentityPayload) {
+            SamlVerifiedIdentity identity) {
+        Objects.requireNonNull(transaction, "transaction");
+        Objects.requireNonNull(identity, "identity");
         requireCorrelation(browserCorrelationValue);
-        Objects.requireNonNull(verifiedIdentityPayload, "verifiedIdentityPayload");
 
         byte[] randomCode = new byte[CODE_BYTES];
         secureRandom.nextBytes(randomCode);
         String rawCode = Base64.getUrlEncoder().withoutPadding().encodeToString(randomCode);
         java.util.Arrays.fill(randomCode, (byte) 0);
 
-        String handoffDigest = sha256(rawCode);
-        String correlationDigest = sha256(browserCorrelationValue);
-        Instant createdAt = clock.instant();
-        SamlEncryptedIdentityHandoff encrypted = envelopeCipher.encrypt(
-                handoffDigest, tenantId, providerId, providerVersion,
-                correlationDigest, verifiedIdentityPayload,
-                createdAt, createdAt.plus(handoffTtl));
-        stateStore.createHandoff(encrypted);
-        return rawCode;
+        byte[] payload = serializer.serialize(transaction, identity);
+        try {
+            String handoffDigest = sha256(rawCode);
+            String correlationDigest = sha256(browserCorrelationValue);
+            Instant createdAt = clock.instant();
+            SamlEncryptedIdentityHandoff encrypted = envelopeCipher.encrypt(
+                    handoffDigest, transaction, correlationDigest, payload,
+                    createdAt, createdAt.plus(handoffTtl));
+            stateStore.createHandoff(encrypted);
+            return rawCode;
+        } finally {
+            java.util.Arrays.fill(payload, (byte) 0);
+        }
     }
 
-    public Optional<byte[]> consume(
+    public Optional<ConsumedHandoff> consume(
             String tenantId,
             String providerId,
             long providerVersion,
@@ -94,7 +104,14 @@ public final class SamlIdentityHandoffService {
         return stateStore.consumeHandoff(
                         tenantId, providerId, providerVersion,
                         handoffDigest, correlationDigest)
-                .map(envelopeCipher::decrypt);
+                .map(handoff -> new ConsumedHandoff(
+                        handoff.tenantId(),
+                        handoff.providerId(),
+                        handoff.providerVersion(),
+                        handoff.authnRequestId(),
+                        handoff.spEntityId(),
+                        handoff.acsUrl().toString(),
+                        envelopeCipher.decrypt(handoff)));
     }
 
     private static String sha256(String value) {
@@ -110,6 +127,24 @@ public final class SamlIdentityHandoffService {
     private static void requireCorrelation(String value) {
         if (value == null || value.length() < 32 || value.length() > 256) {
             throw new IllegalArgumentException("Browser correlation value is outside the allowed bounds");
+        }
+    }
+
+    public record ConsumedHandoff(
+            String tenantId,
+            String providerId,
+            long providerVersion,
+            String authnRequestId,
+            String spEntityId,
+            String acsUrl,
+            byte[] encryptedIdentityEnvelopeJson) {
+        public ConsumedHandoff {
+            encryptedIdentityEnvelopeJson = encryptedIdentityEnvelopeJson.clone();
+        }
+
+        @Override
+        public byte[] encryptedIdentityEnvelopeJson() {
+            return encryptedIdentityEnvelopeJson.clone();
         }
     }
 }
