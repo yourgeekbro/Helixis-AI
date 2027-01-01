@@ -69,7 +69,7 @@ public final class SamlProviderAdminController {
                     rs.getString("idp_sso_binding"), rs.getString("sp_entity_id"),
                     URI.create(rs.getString("acs_url")), rs.getBoolean("allow_assertion_signature"),
                     rs.getBoolean("allow_response_signature"), rs.getBoolean("authn_requests_signed"),
-                    Set.of((String[]) rs.getArray("allowed_name_id_formats").getArray()),
+                    Set.copyOf(java.util.Arrays.asList((String[]) rs.getArray("allowed_name_id_formats").getArray())),
                     rs.getInt("max_authentication_age_seconds"), rs.getTimestamp("updated_at").toInstant()),
                     tenantId);
         });
@@ -211,7 +211,7 @@ public final class SamlProviderAdminController {
         }
     }
 
-    public record AdminRequest<T>(@NotNull ActorRequest actor, @NotNull T payload) { }
+    public record AdminRequest<T>(@NotNull @Valid ActorRequest actor, @NotNull @Valid T payload) { }
     public record ActorRequest(
             @NotBlank @Size(max = 128) String tenantId,
             @NotBlank @Size(max = 128) String membershipId,
@@ -249,7 +249,7 @@ public final class SamlProviderAdminController {
             @NotBlank @Size(max = 128) String certificateId,
             @NotBlank @Size(min = 100, max = 32768) String certificatePem,
             @NotBlank @Pattern(regexp = "[a-f0-9]{64}") String expectedSha256Fingerprint) { }
-    public record EmptyRequest(@NotBlank String ignored) { }
+    public record EmptyRequest(@NotBlank @Pattern(regexp = "CONFIRM") String confirmation) { }
     public record ProviderView(
             String tenantId, String providerId, String displayName, String status, long version,
             String idpEntityId, URI idpSsoUrl, String idpSsoBinding, String spEntityId, URI acsUrl,
