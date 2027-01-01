@@ -384,3 +384,10 @@ A repository copy is a working reference only. The institution must identify its
 ## P94.3 implementation evidence addendum
 
 The repository now contains consumer-side tests described in [P94.3 — SAML handoff key-provider conformance assurance](saml-key-provider-conformance.md). These tests do not close any institutional decision or production gate. The test-only provider fixtures are deliberately non-cryptographic; actual adapter authorization, lifecycle, rotation/revocation propagation, recovery, availability and audit evidence must be generated against the exact institution-approved implementation and configuration. G0–G6 remain BLOCKED until the institution completes and signs the record and each later gate is separately evidenced.
+
+
+## P94.4 implementation evidence addendum
+
+P94.4 documents the buffer ownership and plaintext-key lifetime contract at the application SPI. Wrap input is borrowed and must not be retained or mutated by an adapter; the caller clears it after return or exception. Unwrap returns a fresh mutable array whose ownership transfers to the caller and which is cleared after AES-GCM success or failure. The cipher generates its DEK directly into its method-owned byte array, avoiding an intermediate JCE `SecretKey` copy.
+
+These controls reduce avoidable application-level copies but do not establish JVM/JCE-wide or hardware zeroization. The institution-approved adapter must provide implementation/runtime-specific evidence for its own internal buffers, logging/diagnostics and cryptographic boundary. No institutional decision or production gate is satisfied by this addendum.
