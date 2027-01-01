@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { AlertCircle, ArrowRight, CircleHelp, FileCheck2, Plus, ShieldCheck, Sparkles, Users } from "lucide-react";
+import { AlertCircle, ArrowRight, CircleHelp, FileCheck2, Plus, ShieldCheck, Users } from "lucide-react";
 import { patients } from "@/lib/data";
 import { ActivityFeed } from "./activity-feed";
 import { PageHeader } from "./page-header";
@@ -31,14 +31,8 @@ export function OverviewView() {
         eyebrow="TUESDAY, 29 DECEMBER 2026"
         title="Good morning, Dr. Malik"
         subtitle="Here's the clinical picture across your workspace today."
-        actions={<Link href="/briefs" className="primary-btn"><Plus size={17} aria-hidden="true" /> New clinical brief</Link>}
+        actions={<Link href="/demo/workspace/briefs" className="primary-btn"><Plus size={17} aria-hidden="true" /> New clinical brief</Link>}
       />
-
-      <div className="demo-banner">
-        <div className="demo-symbol"><Sparkles size={16} aria-hidden="true" /></div>
-        <span><b>Demonstration workspace</b> · All patient records and activity shown are synthetic sample data.</span>
-        <Link href="/evidence">Explore evidence model <ArrowRight size={14} aria-hidden="true" /></Link>
-      </div>
 
       <div className="metrics-grid">
         <Metric label="Patients in workspace" value={String(patients.length)} change="Across 1 service line" icon={Users} tone="blue" foot="Synthetic demo cohort" />
@@ -56,7 +50,7 @@ export function OverviewView() {
         <section className="panel activity-panel" aria-labelledby="activity-title">
           <div className="panel-header">
             <div><h2 id="activity-title">Recent activity</h2><p>Changes to the clinical evidence record.</p></div>
-            <Link href="/audit" className="text-btn">View audit log <ArrowRight size={14} aria-hidden="true" /></Link>
+            <Link href="/demo/workspace/audit" className="text-btn">View audit log <ArrowRight size={14} aria-hidden="true" /></Link>
           </div>
           <ActivityFeed events={audit.slice(0, 4)} />
         </section>

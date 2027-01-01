@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import Link from "next/link";
 import { reconcileMedicationEvidence } from "../../lib/domain/clinical/reconciliation";
 import type { ReconciliationDecision } from "../../lib/domain/clinical/medication";
 import { proveMedicationStatusClaim } from "../../lib/domain/clinical/claim-proof";
@@ -139,15 +140,15 @@ export default function Home() {
         </nav>
         <div className="sidebar-bottom">
           <div className="secure-card"><div className="secure-icon"><ShieldCheck size={16}/></div><div><b>Evidence-first by design</b><span>Every finding stays traceable.</span></div></div>
-          <div className="profile-row"><div className="avatar avatar-user">IM</div><div className="profile-copy"><b>Dr. Ibrahim Malik</b><span>Consultant physician</span></div><MoreHorizontal size={18}/></div>
+          <div className="profile-row"><div className="avatar avatar-user">IM</div><div className="profile-copy"><b>Dr. Ibrahim Malik (demo)</b><span>Fictional clinician</span></div><MoreHorizontal size={18}/></div>
         </div>
       </aside>
 
       <section className="main-area">
         <header className="topbar">
           <div className="topbar-left"><button className="icon-btn mobile-menu" onClick={()=>setMobileNav(true)} aria-label="Open menu"><Menu size={20}/></button><div className="breadcrumb">Workspace <ChevronRight size={14}/> <b>{activeNav}</b></div></div>
-          <div className="topbar-actions"><div className="system-status"><span/>All systems operational</div><button className="icon-btn notification-btn" onClick={()=>setShowNotifications(!showNotifications)} aria-label="Notifications"><Bell size={18}/><i/></button><div className="top-avatar">IM</div></div>
-          {showNotifications&&<div className="notification-pop"><b>Notifications</b><p><AlertTriangle size={15}/> 3 reconciliation items need review.</p><p><CheckCircle2 size={15}/> Evidence snapshot service is current.</p></div>}
+          <div className="topbar-actions"><div className="system-status"><span/>Synthetic demo</div><button className="icon-btn notification-btn" onClick={()=>setShowNotifications(!showNotifications)} aria-label="Notifications"><Bell size={18}/><i/></button><div className="top-avatar">IM</div></div>
+          {showNotifications&&<div className="notification-pop"><b>Notifications</b><p><AlertTriangle size={15}/> 3 reconciliation items need review.</p><p><CheckCircle2 size={15}/> Sample evidence status — not a live service check.</p></div>}
         </header>
 
         <div className="content">
@@ -156,7 +157,7 @@ export default function Home() {
             <button className="primary-btn" onClick={()=>openPatient(patients[0])}><Plus size={17}/> New clinical brief</button>
           </div>
 
-          <div className="demo-banner"><div className="demo-symbol"><Sparkles size={16}/></div><span><b>Demonstration workspace</b> · All patient records and activity shown are synthetic sample data.</span><button onClick={()=>setActiveNav("Evidence explorer")}>Explore evidence model <ArrowRight size={14}/></button></div>
+          <div className="demo-banner"><div className="demo-symbol"><Sparkles size={16}/></div><span><b>Demonstration workspace</b> · All patient records and activity shown are synthetic sample data.</span><button onClick={()=>setActiveNav("Evidence explorer")}>Explore evidence model <ArrowRight size={14}/></button><Link href="/demo/workspace" className="text-btn">Open routed demo workspace <ArrowRight size={14}/></Link><Link href="/" className="text-btn">Exit demo</Link></div>
 
           <div className="metrics-grid">
             <Metric label="Patients in workspace" value="24" change="Across 1 service line" icon={Users} tone="blue" foot="5 shown in this view"/>

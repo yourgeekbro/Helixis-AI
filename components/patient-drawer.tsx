@@ -64,7 +64,7 @@ export function PatientDrawer() {
           <div className="drawer-section-title">RECONCILED STATE <span>DEMO DATA</span></div>
           <div className="state-callout"><StatusBadge value={patient.status} /><p>{patient.summary}</p></div>
           {patientCases.length > 0 && (
-            <Link href="/reconciliation" className="drawer-inline-link" onClick={closePatient}>
+            <Link href="/demo/workspace/reconciliation" className="drawer-inline-link" onClick={closePatient}>
               {patientCases.length} open reconciliation {patientCases.length === 1 ? "case" : "cases"} — review now
             </Link>
           )}
@@ -84,10 +84,10 @@ export function PatientDrawer() {
           <p className="drawer-disclaimer">An unavailable or incomplete source is not evidence that a condition, medication or event does not exist.</p>
         </div>
         <div className="drawer-actions">
-          <Link href={`/evidence?patient=${patient.id}`} className="secondary-btn" onClick={closePatient}>
+          <Link href={`/demo/workspace/evidence?patient=${patient.id}`} className="secondary-btn" onClick={closePatient}>
             <ShieldCheck size={15} aria-hidden="true" /> View evidence
           </Link>
-          <Link href={`/briefs?patient=${patient.id}`} className="primary-btn" onClick={closePatient}>
+          <Link href={`/demo/workspace/briefs?patient=${patient.id}`} className="primary-btn" onClick={closePatient}>
             <FileText size={16} aria-hidden="true" /> Prepare clinical brief
           </Link>
         </div>
