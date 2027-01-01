@@ -14,8 +14,8 @@ import javax.crypto.SecretKey;
 import javax.crypto.spec.GCMParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
 
-import org.helixis.saml.registry.SamlEncryptedIdentityHandoff;
 import org.helixis.saml.registry.SamlAuthenticationTransaction;
+import org.helixis.saml.registry.SamlEncryptedIdentityHandoff;
 
 /**
  * AES-256-GCM envelope encryption. A fresh data key is generated for each
@@ -45,9 +45,10 @@ public final class AesGcmSamlIdentityEnvelopeCipher implements SamlIdentityEnvel
             byte[] verifiedIdentityPayload,
             Instant createdAt,
             Instant expiresAt) {
+        Objects.requireNonNull(transaction, "transaction");
         Objects.requireNonNull(verifiedIdentityPayload, "verifiedIdentityPayload");
         if (verifiedIdentityPayload.length < 32 || verifiedIdentityPayload.length > MAX_PLAINTEXT_BYTES) {
-            throw new IllegalArgumentException("Verified identity payload is outside the allowed size");
+            throw new IllegalArgumentException("Verified identity envelope is outside the allowed size");
         }
 
         byte[] dataKey = null;
@@ -57,7 +58,6 @@ public final class AesGcmSamlIdentityEnvelopeCipher implements SamlIdentityEnvel
             SecretKey generated = generator.generateKey();
             dataKey = generated.getEncoded();
 
-            Objects.requireNonNull(transaction, "transaction");
             String keyId = Objects.requireNonNull(keyWrapper.currentKeyId(), "KMS key ID");
             byte[] wrappedKey = keyWrapper.wrap(keyId, dataKey);
             if (wrappedKey == null || wrappedKey.length < 32 || wrappedKey.length > 4096) {
@@ -70,21 +70,40 @@ public final class AesGcmSamlIdentityEnvelopeCipher implements SamlIdentityEnvel
             cipher.init(Cipher.ENCRYPT_MODE, new SecretKeySpec(dataKey, "AES"),
                     new GCMParameterSpec(TAG_BITS, nonce));
             cipher.updateAAD(associatedData(
-                    handoff.handoffCodeDigest(), handoff.tenantId(), handoff.providerId(),
-                    handoff.providerVersion(), handoff.authnRequestId(), handoff.spEntityId(),
-                    handoff.acsUrl().toString(), handoff.browserCorrelationDigest(), keyId));
+                    handoffCodeDigest,
+                    transaction.tenantId(),
+                    transaction.providerId(),
+                    transaction.providerVersion(),
+                    transaction.requestId(),
+                    transaction.spEntityId(),
+                    transaction.acsUrl().toString(),
+                    browserCorrelationDigest,
+                    keyId));
             byte[] ciphertextAndTag = cipher.doFinal(verifiedIdentityPayload);
             int ciphertextLength = ciphertextAndTag.length - TAG_BYTES;
-            if (ciphertextLength < 1 || ciphertextLength > MAX_PLAINTEXT_BYTES) {
-                throw new IllegalStateException("Encrypted identity payload is outside the allowed size");
+            if (ciphertextLength < 32 || ciphertextLength > MAX_PLAINTEXT_BYTES) {
+                throw new IllegalStateException("Encrypted identity envelope is outside the allowed size");
             }
             byte[] ciphertext = java.util.Arrays.copyOf(ciphertextAndTag, ciphertextLength);
             byte[] tag = java.util.Arrays.copyOfRange(
                     ciphertextAndTag, ciphertextLength, ciphertextAndTag.length);
+
             return new SamlEncryptedIdentityHandoff(
-                    handoffCodeDigest, tenantId, providerId, providerVersion,
-                    browserCorrelationDigest, keyId, wrappedKey, nonce, tag,
-                    ciphertext, createdAt, expiresAt);
+                    handoffCodeDigest,
+                    transaction.tenantId(),
+                    transaction.providerId(),
+                    transaction.providerVersion(),
+                    transaction.requestId(),
+                    transaction.spEntityId(),
+                    transaction.acsUrl(),
+                    browserCorrelationDigest,
+                    keyId,
+                    wrappedKey,
+                    nonce,
+                    tag,
+                    ciphertext,
+                    createdAt,
+                    expiresAt);
         } catch (GeneralSecurityException failure) {
             throw new IllegalStateException("Unable to encrypt SAML identity handoff", failure);
         } finally {
@@ -113,8 +132,14 @@ public final class AesGcmSamlIdentityEnvelopeCipher implements SamlIdentityEnvel
             cipher.init(Cipher.DECRYPT_MODE, new SecretKeySpec(dataKey, "AES"),
                     new GCMParameterSpec(TAG_BITS, handoff.encryptionNonce()));
             cipher.updateAAD(associatedData(
-                    handoff.handoffCodeDigest(), handoff.tenantId(), handoff.providerId(),
-                    handoff.providerVersion(), handoff.browserCorrelationDigest(),
+                    handoff.handoffCodeDigest(),
+                    handoff.tenantId(),
+                    handoff.providerId(),
+                    handoff.providerVersion(),
+                    handoff.authnRequestId(),
+                    handoff.spEntityId(),
+                    handoff.acsUrl().toString(),
+                    handoff.browserCorrelationDigest(),
                     handoff.encryptionKeyId()));
             return cipher.doFinal(ciphertextAndTag);
         } catch (GeneralSecurityException failure) {
@@ -128,19 +153,24 @@ public final class AesGcmSamlIdentityEnvelopeCipher implements SamlIdentityEnvel
 
     private static byte[] associatedData(
             String handoffDigest,
-            SamlAuthenticationTransaction transaction,
+            String tenantId,
+            String providerId,
+            long providerVersion,
+            String authnRequestId,
+            String spEntityId,
+            String acsUrl,
             String browserCorrelationDigest,
             String keyId) {
         try {
             ByteArrayOutputStream bytes = new ByteArrayOutputStream();
             try (DataOutputStream output = new DataOutputStream(bytes)) {
                 writeField(output, handoffDigest);
-                writeField(output, transaction.tenantId());
-                writeField(output, transaction.providerId());
-                output.writeLong(transaction.providerVersion());
-                writeField(output, transaction.requestId());
-                writeField(output, transaction.spEntityId());
-                writeField(output, transaction.acsUrl().toString());
+                writeField(output, tenantId);
+                writeField(output, providerId);
+                output.writeLong(providerVersion);
+                writeField(output, authnRequestId);
+                writeField(output, spEntityId);
+                writeField(output, acsUrl);
                 writeField(output, browserCorrelationDigest);
                 writeField(output, keyId);
             }
