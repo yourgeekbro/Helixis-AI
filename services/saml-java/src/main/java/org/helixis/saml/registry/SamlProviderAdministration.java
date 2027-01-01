@@ -127,7 +127,8 @@ public interface SamlProviderAdministration {
             }
             try {
                 URI uri = URI.create(value);
-                if (!uri.isAbsolute() || uri.getUserInfo() != null) {
+                if (!uri.isAbsolute() || uri.getUserInfo() != null
+                        || !Set.of("http", "https", "urn").contains(uri.getScheme().toLowerCase(java.util.Locale.ROOT))) {
                     throw new IllegalArgumentException(field + " must be an absolute URI without userinfo");
                 }
             } catch (IllegalArgumentException invalidUri) {
