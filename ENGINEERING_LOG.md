@@ -2635,3 +2635,8 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - Built-in fixed data-only source artifact, SHA-256 payload/artifact identity, exact source mapping into V1 clinical evidence and deterministic proof. No network, external artifact execution, or arbitrary inputs.
 - Trusted operator-only import requires active exact single-facility SANDBOX registration and current authorization, fixed capability and no-credential reference. Under existing lifecycle locks, one pinned transaction writes P77 receipt/event chain, publishes normalized evidence and proof and links the exact committed import via migration 0040. Exact replay verified; no retroactive provenance; rollback on failure.
 - Authorized clinical page displays immutable import metadata only, with no web raw integration grants. No P76 external attestation/certification, live clinical activation, automatic staging provisioning or institutional release. See [synthetic source import](docs/synthetic-source-import.md).
+
+## Synthetic encounter preparation
+
+- Group unresolved medication evidence, ordered source records, exact coverage requirements, stored proof and permitted reviewer history in one read-only view.
+- Recheck clinical.encounter.prepare in the application and in the same database statement as the case grant. Preserve discrepancies after assessment. No additional grants, migrations, patient data or external calls.

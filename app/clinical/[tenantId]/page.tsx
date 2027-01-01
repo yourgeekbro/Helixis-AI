@@ -55,6 +55,7 @@ export default async function ClinicalWorkspacePage({ params, searchParams }: {
         <h2>Medication reconciliation demonstration</h2>
         <p>Fabricated case <code>{result.cases[0].subjectRef}</code></p>
         {!result.reconciliation ? <div className="auth-blocked"><strong>{result.evidenceState === "UNPUBLISHED" ? "Synthetic evidence not published" : "Evidence access not granted"}</strong><span>{result.evidenceState === "UNPUBLISHED" ? "An authorized staging operator must publish this fabricated case before evidence is displayed." : "The case grant alone does not provide the clinical evidence-read permission."}</span></div> : <>
+          {result.encounterAllowed && <Link className="portal-button" href={"/clinical/"+encodeURIComponent(tenantId)+"/encounter?facilityId="+encodeURIComponent(facilityId)+"&subjectRef="+encodeURIComponent(result.cases[0].subjectRef)}>Open encounter brief</Link>}
           <p>Server-computed from the published synthetic evidence snapshot, evaluated at {result.reconciliation.evaluatedAt}. This is evidence reconciliation, not a prescribing decision.</p>
           {result.importProvenance ? <article className="synthetic-evidence-group">
             <h3>Local synthetic import provenance</h3>

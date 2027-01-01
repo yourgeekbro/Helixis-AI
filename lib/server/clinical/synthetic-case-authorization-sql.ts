@@ -10,6 +10,10 @@ export const syntheticCaseAuthorizationSql = `WITH eligible AS (
             EXISTS (SELECT 1 FROM public.helixis_membership_roles mr
               JOIN public.helixis_organization_roles r ON r.tenant_id=mr.tenant_id AND r.role_id=mr.role_id
               WHERE mr.tenant_id=m.tenant_id AND mr.membership_id=m.membership_id
+                AND r.status='ACTIVE' AND 'clinical.encounter.prepare'=ANY(r.permissions)) AS can_prepare,
+            EXISTS (SELECT 1 FROM public.helixis_membership_roles mr
+              JOIN public.helixis_organization_roles r ON r.tenant_id=mr.tenant_id AND r.role_id=mr.role_id
+              WHERE mr.tenant_id=m.tenant_id AND mr.membership_id=m.membership_id
                 AND r.status='ACTIVE' AND 'clinical.evidence.review'=ANY(r.permissions)) AS can_review,
             EXISTS (SELECT 1 FROM public.helixis_membership_roles mr
               JOIN public.helixis_organization_roles r ON r.tenant_id=mr.tenant_id AND r.role_id=mr.role_id

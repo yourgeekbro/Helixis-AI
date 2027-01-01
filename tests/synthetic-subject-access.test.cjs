@@ -103,3 +103,31 @@ test("audit history is independently permission-gated and stripped from case obj
   const denied=await resolveSyntheticClinicalWorkspace(mfa,cookie,input,harness({rows:[selected]}).dependencies,()=>now);
   assert.equal(denied.reviewAllowed,false);assert.equal(denied.alreadyReviewed,false);assert.equal(denied.reviewHistory,null);
 });
+
+test("encounter requires an exact selected case and both permission checks",async()=>{
+  const selected={...input,purpose:"ENCOUNTER"};
+  const permissions=["clinical.patient_context.read","clinical.evidence.read","clinical.encounter.prepare"];
+  const run=(h,i=selected)=>resolveSyntheticClinicalWorkspace(session,cookie,i,h.dependencies,()=>now);
+  for(const opts of [{},{permissions:permissions.slice(1)},{permissions:[permissions[0],permissions[2]]}]) {
+    const h=harness(opts);
+    assert.deepEqual(await run(h),{ok:false,reason:"DENIED"});
+    assert.equal(h.calls.length,0);
+  }
+  assert.deepEqual(await run(harness({permissions})),{ok:false,reason:"DENIED"});
+  assert.deepEqual(await run(harness({permissions}),{...selected,subjectRef:undefined}),{ok:false,reason:"DENIED"});
+  const allowed={...row,canPrepare:true};
+  const h=harness({permissions,rows:[allowed]});
+  const r=await run(h);
+  assert.equal(h.calls[0].requireEncounter,true);
+  assert.equal(r.encounter.conflicts.length,1);
+  assert.equal(r.encounter.claimSupported,false);
+  assert.equal(r.encounter.missingCoverage,2);
+  assert.deepEqual(r.encounter.coverage.map(v=>v.records[0]?.completeness??"MISSING"),["MISSING","PARTIAL"]);
+  assert.deepEqual(r.encounter.timeline.map(v=>v.assertedStatus),["STOPPED","ACTIVE"]);
+  assert.equal(r.reviewHistory,null);
+  assert.equal((await run(h,input)).encounter,null);
+  assert.equal((await run(harness({permissions,rows:[{...allowed,publication:undefined}]}))).encounter,null);
+  const malformed=expectedSyntheticPublication();
+  malformed.proof.status="PROVEN";
+  assert.deepEqual(await run(harness({permissions,rows:[{...allowed,publication:malformed}]})),{ok:false,reason:"UNAVAILABLE"});
+});

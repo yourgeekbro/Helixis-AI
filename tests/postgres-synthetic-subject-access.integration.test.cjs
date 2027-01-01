@@ -174,12 +174,14 @@ test("synthetic subject grants are exact to tenant, facility, identity and live 
     await client.query("SET LOCAL ROLE "+operator);
     await assert.rejects(()=>importSyntheticSource(atomicDb,importInput),/CONNECTION_DENIED/);
     await setRuntime();
+    const encounterQuery={...query,subjectRef:active,includeEvidence:true,requireEncounter:true};
+    assert.deepEqual(await subjects.readAuthorizedCases(encounterQuery),[]);
     const reviewBody={facilityId:facility,subjectRef:active,requestId:randomUUID(),outcome:"ACKNOWLEDGED",rationaleCode:"CONFLICTING_SOURCES"};
     const reviewInput={...query,...reviewBody};
     const reviewDeps={memberships:repo,roles:repo,reviews};
     assert.equal(await reviews.appendAuthorized(reviewInput),"DENIED");
     await setAdmin();
-    const permissions=["clinical.patient_context.read","clinical.evidence.read","clinical.evidence.review","clinical.audit.read"];
+    const permissions=["clinical.patient_context.read","clinical.evidence.read","clinical.evidence.review","clinical.audit.read","clinical.encounter.prepare"];
     await client.query("UPDATE helixis_organization_roles SET permissions=$2 WHERE tenant_id=$1 AND role_id='clinician'",[tenant,permissions]);
     await setRuntime();
     assert.equal(await reviews.appendAuthorized(reviewInput),"DENIED"); // no MFA
@@ -203,6 +205,17 @@ test("synthetic subject grants are exact to tenant, facility, identity and live 
     assert.equal(checked.ok,true);assert.equal(checked.alreadyReviewed,true);assert.equal(checked.reviewHistory.length,1);
     assert.equal(checked.reviewHistory[0].actorDisplayName,"Synthetic person");assert.equal(checked.reviewHistory[0].requestId,reviewBody.requestId);
     assert.equal(checked.proof.status,"CONFLICTED");
+    const prepare=(facilityId,subjectRef)=>resolveSyntheticClinicalWorkspace(mfaSession,cookie,
+      {tenantId:tenant,facilityId,subjectRef,purpose:"ENCOUNTER"},{memberships:repo,roles:repo,subjects});
+    const brief=await prepare(facility,active);
+    assert.equal(brief.encounter.conflicts.length,1);
+    assert.equal(brief.alreadyReviewed,true);
+    assert.equal(brief.reviewHistory.length,1);
+    assert.equal(brief.importProvenance,null);
+    const sourceBrief=await prepare(otherFacility,elsewhere);
+    assert.equal(sourceBrief.importProvenance.receiptId,imported.receiptId);
+    assert.equal(sourceBrief.encounter.claimSupported,false);
+    assert.deepEqual(await prepare(facility,elsewhere),{ok:false,reason:"DENIED"});
     assert.equal((await subjects.readAuthorizedCases({...query,subjectRef:active,includeEvidence:true,includeAudit:false}))[0].reviewHistory,undefined);
     await client.query("SELECT set_config('helixis.tenant_id',$1,true)",[otherTenant]);
     assert.equal((await client.query("SELECT * FROM helixis_synthetic_review_events")).rowCount,0);
@@ -215,6 +228,8 @@ test("synthetic subject grants are exact to tenant, facility, identity and live 
     await client.query("ROLLBACK TO SAVEPOINT immutable_review");
     await client.query("UPDATE helixis_organization_roles SET permissions=$2 WHERE tenant_id=$1 AND role_id='clinician'",[tenant,permissions.slice(0,3)]);
     await setRuntime();
+    assert.deepEqual(await subjects.readAuthorizedCases(encounterQuery),[]);
+    assert.deepEqual(await prepare(facility,active),{ok:false,reason:"DENIED"});
     assert.equal((await subjects.readAuthorizedCases({...query,subjectRef:active,includeEvidence:true,includeAudit:true}))[0].reviewHistory,undefined);
     await setAdmin();
     await client.query("UPDATE helixis_organization_roles SET permissions=$2 WHERE tenant_id=$1 AND role_id='clinician'",[tenant,["clinical.patient_context.read"]]);
