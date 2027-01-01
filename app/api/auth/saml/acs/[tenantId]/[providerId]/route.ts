@@ -1,0 +1,147 @@
+import { NextRequest, NextResponse } from "next/server";
+import {
+  consumeSamlHandoff,
+  validateSamlResponse,
+} from "../../../../../../lib/server/auth/saml-protocol-service-client";
+import type { VerifiedIdentity } from "../../../../../../lib/server/auth/contracts";
+import { getPostgresAuthRepository } from "../../../../../../lib/server/auth/postgres-auth-runtime";
+import { loadOidcInfrastructureConfiguration } from "../../../../../../lib/server/auth/oidc-runtime-config";
+import { HELIXIS_SESSION_COOKIE } from "../../../../../../lib/server/auth/require-current-session";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+const CORRELATION_COOKIE = "__Host-helixis-saml-init";
+const MAX_FORM_BYTES = 256 * 1024;
+
+interface RouteContext {
+  params: Promise<{ tenantId: string; providerId: string }>;
+}
+
+function validScope(tenantId: string, providerId: string): boolean {
+  return /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(tenantId)
+    && /^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$/.test(providerId);
+}
+
+function clearCorrelation(response: NextResponse): NextResponse {
+  response.cookies.set(CORRELATION_COOKIE, "", {
+    httpOnly: true, secure: true, sameSite: "none", path: "/", maxAge: 0,
+  });
+  response.headers.set("Cache-Control", "no-store");
+  response.headers.set("Pragma", "no-cache");
+  response.headers.set("Referrer-Policy", "no-referrer");
+  response.headers.set("X-Content-Type-Options", "nosniff");
+  return response;
+}
+
+function failed(origin: string): NextResponse {
+  return clearCorrelation(
+    NextResponse.redirect(new URL("/sign-in?authError=unavailable", origin), { status: 303 }),
+  );
+}
+
+function parseIdentityEnvelope(encoded: string): {
+  tenantId: string; providerId: string; providerVersion: number;
+  spEntityId: string; acsUrl: string; identity: VerifiedIdentity;
+} {
+  if (!/^[A-Za-z0-9+/]+={0,2}$/.test(encoded) || encoded.length > 24 * 1024) {
+    throw new Error("SAML_HANDOFF_INVALID");
+  }
+  const bytes = Buffer.from(encoded, "base64");
+  if (bytes.length === 0 || bytes.length > 16 * 1024) throw new Error("SAML_HANDOFF_INVALID");
+  const value = JSON.parse(bytes.toString("utf8")) as Record<string, unknown>;
+  const identity = value.identity as Record<string, unknown> | undefined;
+  const requiredText = (item: unknown): item is string =>
+    typeof item === "string" && item.length > 0 && item.length <= 2048;
+  if (value.schemaVersion !== 1 || !requiredText(value.tenantId) ||
+      !requiredText(value.providerId) || !Number.isSafeInteger(value.providerVersion) ||
+      !requiredText(value.spEntityId) || !requiredText(value.acsUrl) ||
+      !identity || !requiredText(identity.issuer) || !requiredText(identity.subject) ||
+      !requiredText(identity.displayName) || !requiredText(identity.authenticatedAt) ||
+      !requiredText(identity.expiresAt) ||
+      (identity.assuranceLevel !== undefined && !requiredText(identity.assuranceLevel))) {
+    throw new Error("SAML_HANDOFF_INVALID");
+  }
+  const authenticatedAt = Date.parse(identity.authenticatedAt as string);
+  const expiresAt = Date.parse(identity.expiresAt as string);
+  const now = Date.now();
+  if (!Number.isFinite(authenticatedAt) || !Number.isFinite(expiresAt) ||
+      authenticatedAt > now + 60_000 || expiresAt <= now || expiresAt <= authenticatedAt) {
+    throw new Error("SAML_HANDOFF_INVALID");
+  }
+  return {
+    tenantId: value.tenantId,
+    providerId: value.providerId,
+    providerVersion: value.providerVersion as number,
+    spEntityId: value.spEntityId,
+    acsUrl: value.acsUrl,
+    identity: {
+      issuer: identity.issuer,
+      subject: identity.subject,
+      displayName: identity.displayName,
+      authenticatedAt: new Date(authenticatedAt).toISOString(),
+      expiresAt: new Date(expiresAt).toISOString(),
+      ...(typeof identity.assuranceLevel === "string"
+        ? { assuranceLevel: identity.assuranceLevel } : {}),
+    },
+  };
+}
+
+export async function POST(request: NextRequest, context: RouteContext) {
+  let origin: string;
+  try {
+    const infrastructure = loadOidcInfrastructureConfiguration();
+    origin = infrastructure.appOrigin;
+    const { tenantId, providerId } = await context.params;
+    if (!validScope(tenantId, providerId)) return failed(origin);
+
+    const browserCorrelationValue = request.cookies.get(CORRELATION_COOKIE)?.value;
+    if (!browserCorrelationValue || !/^[A-Za-z0-9_-]{43}$/.test(browserCorrelationValue)) {
+      return failed(origin);
+    }
+    const contentType = request.headers.get("content-type")?.split(";")[0].trim().toLowerCase();
+    if (contentType !== "application/x-www-form-urlencoded") return failed(origin);
+    const declaredLength = Number(request.headers.get("content-length") ?? "0");
+    if (Number.isFinite(declaredLength) && declaredLength > MAX_FORM_BYTES) return failed(origin);
+    const rawFormBody = Buffer.from(await request.arrayBuffer());
+    if (rawFormBody.length === 0 || rawFormBody.length > MAX_FORM_BYTES) return failed(origin);
+
+    const validated = await validateSamlResponse({
+      tenantId, providerId, browserCorrelationValue, rawFormBody,
+    });
+    if (!/^[A-Za-z0-9_-]{43}$/.test(validated.handoffCode)) return failed(origin);
+
+    const consumed = await consumeSamlHandoff({
+      tenantId, providerId, providerVersion: 1,
+      handoffCode: validated.handoffCode, browserCorrelationValue,
+    });
+    const envelope = parseIdentityEnvelope(consumed.identityEnvelopeJson);
+    if (consumed.tenantId !== tenantId || consumed.providerId !== providerId ||
+        consumed.providerVersion !== envelope.providerVersion ||
+        consumed.authnRequestId.length === 0 ||
+        consumed.spEntityId !== envelope.spEntityId || consumed.acsUrl !== envelope.acsUrl ||
+        envelope.tenantId !== tenantId || envelope.providerId !== providerId) {
+      return failed(origin);
+    }
+
+    const repository = getPostgresAuthRepository(infrastructure);
+    const issued = await repository.createSession(envelope.identity, infrastructure.sessionTtlSeconds);
+    const response = NextResponse.redirect(new URL("/dashboard", origin), { status: 303 });
+    response.cookies.set(HELIXIS_SESSION_COOKIE, issued.cookieValue, {
+      httpOnly: true, secure: true, sameSite: "lax", path: "/",
+      expires: new Date(issued.session.expiresAt),
+      maxAge: Math.max(0, Math.floor((Date.parse(issued.session.expiresAt) - Date.now()) / 1000)),
+    });
+    return clearCorrelation(response);
+  } catch {
+    try {
+      const infrastructure = loadOidcInfrastructureConfiguration();
+      return failed(infrastructure.appOrigin);
+    } catch {
+      return clearCorrelation(NextResponse.json(
+        { error: "IDENTITY_PROVIDER_UNAVAILABLE" },
+        { status: 503 },
+      ));
+    }
+  }
+}
