@@ -131,3 +131,22 @@ test("encounter requires an exact selected case and both permission checks",asyn
   malformed.proof.status="PROVEN";
   assert.deepEqual(await run(harness({permissions,rows:[{...allowed,publication:malformed}]})),{ok:false,reason:"UNAVAILABLE"});
 });
+
+test("directory projects progress only for permitted readers and reviewers",async()=>{
+  const list={tenantId:input.tenantId,facilityId:input.facilityId};
+  for(const [permissions,expected] of [
+    [["clinical.patient_context.read"],undefined],
+    [["clinical.patient_context.read","clinical.evidence.read"],"Published"],
+    [["clinical.patient_context.read","clinical.evidence.read","clinical.evidence.review"],"Reviewed"],
+  ]){
+    const h=harness({permissions,rows:[{...row,progress:"Reviewed",reviewHistory:[{}],privateValue:true}]});
+    const result=await resolveSyntheticClinicalWorkspace(session,cookie,list,h.dependencies,()=>now);
+    assert.equal(result.ok,true);
+    assert.equal(result.cases[0].progress,expected);
+    assert.equal(result.cases[0].publication,undefined);
+    assert.equal(result.cases[0].privateValue,undefined);
+    assert.equal(result.cases[0].reviewHistory,undefined);
+    assert.equal(h.calls[0].includeEvidence,false);
+    assert.equal(h.calls[0].listEvidence,permissions.includes("clinical.evidence.read"));
+  }
+});
