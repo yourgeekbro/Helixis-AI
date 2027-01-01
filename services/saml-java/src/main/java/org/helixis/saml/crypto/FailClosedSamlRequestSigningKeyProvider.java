@@ -1,14 +1,9 @@
 package org.helixis.saml.crypto;
 
-import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
-import org.springframework.stereotype.Component;
-
 /**
- * Explicit default used when no institution-approved signing backend is
- * configured. It never generates or loads an application-held private key.
+ * Explicit no-backend default. It never generates, loads or returns private
+ * key material; absent approved signing infrastructure rejects the request.
  */
-@Component
-@ConditionalOnMissingBean(SamlRequestSigningKeyProvider.class)
 public final class FailClosedSamlRequestSigningKeyProvider implements SamlRequestSigningKeyProvider {
 
     @Override
