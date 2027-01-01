@@ -44,22 +44,21 @@ public final class SamlResponseSemanticValidator {
             "urn:oasis:names:tc:SAML:2.0:nameid-format:entity";
 
     public SamlVerifiedIdentity validate(
-            Response response,
+            VerifiedSamlResponse verifiedResponse,
             SamlProviderConfiguration provider,
             SamlAuthenticationTransaction transaction,
             Instant now) {
-        Objects.requireNonNull(response, "response");
+        Objects.requireNonNull(verifiedResponse, "verifiedResponse");
         Objects.requireNonNull(provider, "provider");
         Objects.requireNonNull(transaction, "transaction");
         Objects.requireNonNull(now, "now");
 
+        // Response-envelope fields are consistency checks. Identity extraction
+        // is restricted to the exact Assertion reference returned by the verifier.
+        Response response = verifiedResponse.responseEnvelope();
+        Assertion assertion = verifiedResponse.verifiedAssertion();
         requireTransactionBinding(provider, transaction, now);
         requireResponseEnvelopeConsistency(response, provider, transaction, now);
-
-        if (response.getAssertions().size() != 1) {
-            throw invalid("Exactly one Assertion is required");
-        }
-        Assertion assertion = response.getAssertions().getFirst();
         requireAssertionIssuer(assertion, provider);
         requireAssertionTimes(assertion, transaction, now);
 
