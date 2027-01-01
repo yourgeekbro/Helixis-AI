@@ -14,6 +14,7 @@ import java.util.Optional;
 
 import javax.sql.DataSource;
 
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.dao.EmptyResultDataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
@@ -53,8 +54,9 @@ public final class JdbcSamlProviderRegistry implements SamlProviderRegistry {
     private final JdbcTemplate jdbc;
     private final TransactionTemplate transactions;
 
-    public JdbcSamlProviderRegistry(DataSource dataSource,
-                                    TransactionTemplate transactions) {
+    public JdbcSamlProviderRegistry(
+            @Qualifier("samlRegistryDataSource") DataSource dataSource,
+            @Qualifier("samlRegistryTransactionTemplate") TransactionTemplate transactions) {
         this.jdbc = new JdbcTemplate(dataSource);
         this.transactions = transactions;
     }
