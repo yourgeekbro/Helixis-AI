@@ -93,18 +93,18 @@ class SamlProtocolControllerOrchestrationTest {
         String handoffCode = jsonString(validated, "handoffCode");
         assertTrue(handoffCode.matches("[A-Za-z0-9_-]{43}"));
         assertEquals(harness.provider.version(), jsonLong(validated, "providerVersion"));
+        assertEquals(started.requestId(), outstanding.requestId());
+        assertEquals(harness.provider.version(), started.providerVersion());
 
-        MvcResult wrongBrowser = harness.mvc.perform(post("/internal/v1/saml/handoffs/consume")
+        harness.mvc.perform(post("/internal/v1/saml/handoffs/consume")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(consumeBody(handoffCode, "c".repeat(43), harness.provider.version())))
-                .andExpect(status().isUnauthorized())
-                .andReturn();
+                .andExpect(status().isUnauthorized());
 
-        MvcResult wrongVersion = harness.mvc.perform(post("/internal/v1/saml/handoffs/consume")
+        harness.mvc.perform(post("/internal/v1/saml/handoffs/consume")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(consumeBody(handoffCode, BROWSER, harness.provider.version() + 1)))
-                .andExpect(status().isUnauthorized())
-                .andReturn();
+                .andExpect(status().isUnauthorized());
 
         MvcResult consumed = harness.mvc.perform(post("/internal/v1/saml/handoffs/consume")
                         .contentType(MediaType.APPLICATION_JSON)
