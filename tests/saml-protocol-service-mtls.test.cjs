@@ -201,14 +201,43 @@ test("Next.js SAML protocol client enforces mutual TLS and strict bounded JSON t
     });
     assert.equal(validated.handoffCode, "H".repeat(43));
 
-    const consumed = await protocol.consumeSamlHandoff({
-      tenantId: "tenant-a",
-      providerId: "hospital-a",
-      providerVersion: 7,
-      handoffCode: "H".repeat(43),
-      browserCorrelationValue: "C".repeat(43),
-    });
+    const originalConcat = Buffer.concat;
+    const originalFrom = Buffer.from;
+    const responseBodies = [];
+    const responseChunks = [];
+    const responseMarker = originalFrom("identityEnvelopeJson", "utf8");
+    Buffer.concat = function (...args) {
+      const value = originalConcat.apply(Buffer, args);
+      if (value.includes(responseMarker)) responseBodies.push(value);
+      return value;
+    };
+    Buffer.from = function (...args) {
+      const value = originalFrom.apply(Buffer, args);
+      if (Buffer.isBuffer(args[0]) && args[0].includes(responseMarker)) responseChunks.push(value);
+      return value;
+    };
+    let consumed;
+    try {
+      consumed = await protocol.consumeSamlHandoff({
+        tenantId: "tenant-a",
+        providerId: "hospital-a",
+        providerVersion: 7,
+        handoffCode: "H".repeat(43),
+        browserCorrelationValue: "C".repeat(43),
+      });
+    } finally {
+      Buffer.concat = originalConcat;
+      Buffer.from = originalFrom;
+    }
     assert.equal(consumed.identityEnvelopeJson, "synthetic-encrypted-envelope");
+    assert.equal(responseBodies.length, 1, "the response reader should assemble exactly one owned body buffer");
+    assert.deepEqual(responseBodies[0], Buffer.alloc(responseBodies[0].length),
+      "the assembled response body buffer must be cleared after JSON parsing");
+    assert.ok(responseChunks.length >= 1, "the response reader should own at least one chunk copy");
+    for (const chunk of responseChunks) {
+      assert.deepEqual(chunk, Buffer.alloc(chunk.length),
+        "owned HTTP response chunk copies must be cleared after parsing");
+    }
 
     assert.deepEqual(observed.map((entry) => entry.path), [
       "/internal/v1/saml/requests",
