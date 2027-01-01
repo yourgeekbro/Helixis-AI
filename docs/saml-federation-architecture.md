@@ -162,3 +162,22 @@ This addendum corrects prior cross-layer drift and is authoritative for the SAML
 - **Key material:** independently test missing, malformed/invalid, expired, wrong-version and unreachable signing/verification/wrapping key material; each must reject without fallback.
 
 These suites are separate by responsibility. They are required before launch; no test execution or pass status is asserted by this architecture addendum. OIDC remains unchanged, SAML remains production-disabled, and independent security review remains a release gate.
+
+
+## P89.5 — provider-neutral cryptographic key boundary — 2027-01-01
+
+The SAML runtime exposes narrow cryptographic ports only:
+- `SamlRequestSigningKeyProvider` signs the exact Redirect binding input for the exact tenant/provider/configuration version; private key bytes never enter the service.
+- `SamlVerificationKeyProvider` resolves institution-approved IdP verification certificates from trusted server-side configuration. The runtime validates certificate status, current validity, RSA strength, digital-signature key usage, validity metadata and SHA-256 fingerprint before signature verification.
+- `SamlKmsKeyWrapper` wraps and unwraps per-handoff AES-256 data keys. The application never persists plaintext data keys or substitutes a local/static key.
+
+Missing signing, verification or wrapping backends; unreachable providers; empty key sets; expired/revoked certificates; malformed certificates; fingerprint/validity mismatches; and unknown provider versions must reject the relevant authentication or handoff operation. No software, environment-variable, bundled-certificate or static-key fallback is permitted. The verification registry adapter is only a provider-neutral read of institution-approved pinned public IdP certificates; it does not select a KMS vendor.
+
+No AWS KMS SDK, AWS IAM policy/role assumption, ARN, GCP Cloud KMS SDK, Azure Key Vault SDK, or vendor-specific configuration is part of this decision. Vendor selection remains deferred until a deployment target or hospital security requirement is known. Keycloak and Microsoft Entra ID remain federation IdPs; neither choice determines the KMS/HSM.
+
+Test responsibilities remain distinct:
+1. SAML protocol tests use synthetic/mocked IdP metadata and certificates for signature/assertion validation, correlation, replay and one-time handoff.
+2. Helixis authorization tests independently exercise current tenant membership, facility scope, role and granular permission checks after identity handoff.
+3. Key-material tests independently prove missing, invalid, expired, revoked, wrong-version and unreachable key material rejects without fallback.
+
+This addendum records the implementation boundary; it is not a test-pass claim, deployment approval or independent security approval.
