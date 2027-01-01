@@ -2,7 +2,7 @@ import { request as httpsRequest } from "node:https";
 import type { IncomingMessage } from "node:http";
 
 const MAX_REQUEST_BYTES = 48 * 1024;
-const MAX_RESPONSE_BYTES = 64 * 1024;
+const MAX_RESPONSE_BYTES = 512 * 1024;
 const REQUEST_TIMEOUT_MS = 5_000;
 
 export type SamlAdminServiceResult =
