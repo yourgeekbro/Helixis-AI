@@ -165,36 +165,38 @@ class SamlNextJsSpringPostgresMtlsIntegrationTest {
     }
 
     private static ConfigurableApplicationContext startService(DatabaseFixture database, TlsFixtures tls) {
+        // Command-line properties have higher precedence than application.yml;
+        // this is essential here because the normal service defaults bind HTTP
+        // to port 8081 and leave TLS disabled.
         return new SpringApplicationBuilder(SamlServiceApplication.class, SyntheticHandoffKeyConfiguration.class)
-                .properties(
-                        "spring.main.banner-mode=off",
-                        "spring.datasource.url=" + database.jdbcUrl,
-                        "spring.datasource.username=" + database.registryRole,
-                        "spring.datasource.password=" + database.registryPassword,
-                        "HELIXIS_SAML_STATE_DB_URL=" + database.jdbcUrl,
-                        "HELIXIS_SAML_STATE_DB_USERNAME=" + database.stateRole,
-                        "HELIXIS_SAML_STATE_DB_PASSWORD=" + database.statePassword,
-                        "server.address=127.0.0.1",
-                        "server.port=0",
-                        "server.ssl.enabled=true",
-                        "server.ssl.key-store=" + tls.serverKeyStore().toUri(),
-                        "server.ssl.key-store-password=" + KEYSTORE_PASSWORD,
-                        "server.ssl.key-store-type=PKCS12",
-                        "server.ssl.trust-store=" + tls.trustStore().toUri(),
-                        "server.ssl.trust-store-password=" + KEYSTORE_PASSWORD,
-                        "server.ssl.trust-store-type=PKCS12",
-                        "server.ssl.client-auth=need",
-                        "helixis.saml.enabled=true",
-                        "helixis.saml.protocol-api.enabled=true",
-                        "helixis.saml.protocol-api.mtls-enabled=true",
-                        "helixis.saml.protocol-api.expected-client-uri-san=" + CLIENT_URI_SAN,
-                        "helixis.saml.protocol-api.max-form-body-bytes=262144",
-                        "helixis.saml.crypto.enabled=false",
-                        "helixis.saml.max-form-body-bytes=262144",
-                        "helixis.saml.max-xml-bytes=196608",
-                        "helixis.saml.transaction-ttl=PT5M",
-                        "helixis.saml.handoff-ttl=PT60S")
-                .run();
+                .run(
+                        "--spring.main.banner-mode=off",
+                        "--spring.datasource.url=" + database.jdbcUrl,
+                        "--spring.datasource.username=" + database.registryRole,
+                        "--spring.datasource.password=" + database.registryPassword,
+                        "--HELIXIS_SAML_STATE_DB_URL=" + database.jdbcUrl,
+                        "--HELIXIS_SAML_STATE_DB_USERNAME=" + database.stateRole,
+                        "--HELIXIS_SAML_STATE_DB_PASSWORD=" + database.statePassword,
+                        "--server.address=127.0.0.1",
+                        "--server.port=0",
+                        "--server.ssl.enabled=true",
+                        "--server.ssl.key-store=" + tls.serverKeyStore().toUri(),
+                        "--server.ssl.key-store-password=" + KEYSTORE_PASSWORD,
+                        "--server.ssl.key-store-type=PKCS12",
+                        "--server.ssl.trust-store=" + tls.trustStore().toUri(),
+                        "--server.ssl.trust-store-password=" + KEYSTORE_PASSWORD,
+                        "--server.ssl.trust-store-type=PKCS12",
+                        "--server.ssl.client-auth=need",
+                        "--helixis.saml.enabled=true",
+                        "--helixis.saml.protocol-api.enabled=true",
+                        "--helixis.saml.protocol-api.mtls-enabled=true",
+                        "--helixis.saml.protocol-api.expected-client-uri-san=" + CLIENT_URI_SAN,
+                        "--helixis.saml.protocol-api.max-form-body-bytes=262144",
+                        "--helixis.saml.crypto.enabled=false",
+                        "--helixis.saml.max-form-body-bytes=262144",
+                        "--helixis.saml.max-xml-bytes=196608",
+                        "--helixis.saml.transaction-ttl=PT5M",
+                        "--helixis.saml.handoff-ttl=PT60S");
     }
 
     @Configuration(proxyBeanMethods = false)
