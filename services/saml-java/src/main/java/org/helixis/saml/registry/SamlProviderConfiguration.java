@@ -81,7 +81,8 @@ public record SamlProviderConfiguration(
         }
         try {
             URI entityId = URI.create(value);
-            if (!entityId.isAbsolute() || entityId.getUserInfo() != null) {
+            if (!entityId.isAbsolute() || entityId.getUserInfo() != null
+                    || !Set.of("http", "https", "urn").contains(entityId.getScheme().toLowerCase(java.util.Locale.ROOT))) {
                 throw new IllegalArgumentException(field + " must be an absolute URI without userinfo");
             }
         } catch (IllegalArgumentException invalidUri) {
