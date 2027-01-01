@@ -6,7 +6,7 @@
 - **Product statement:** An intelligence layer to help clinicians eliminate consultant blindness.
 - **Repository:** https://github.com/yourgeekbro/Helixis-AI
 - **Log started:** 2026-12-29
-- **Current phase:** P93 end-to-end SAML protocol, mTLS, PostgreSQL replay/handoff and existing-session assurance is implemented and merged; SAML remains disabled. P94.1 hardens the vendor-neutral, tenant/provider/version/purpose-scoped data-key wrapping boundary. Institutional key-custody decisions and independent human security review remain pre-launch gates.
+- **Current phase:** P93 end-to-end SAML protocol, mTLS, PostgreSQL replay/handoff and existing-session assurance is implemented and merged; P94.1–P94.5 strengthen the vendor-neutral key-wrap boundary and Java plaintext-buffer handling. SAML remains disabled. Institutional key-custody decisions and independent human security review remain pre-launch gates.
 - **Current baseline:** Initial workspace PR #1 merged into `main`; governance milestones P31–P35 subsequently merged externally. See the milestone entries below for exact PRs and CI evidence.
 
 ---
@@ -2531,3 +2531,13 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - Added tests proving wrap-input clearing on both successful and exceptional provider calls and unwrap-output clearing after successful decrypt and authentication failure.
 - Explicitly limited the claim: application array clearing reduces avoidable copies but does not prove complete JVM/JCE, garbage collector, crash-dump, diagnostic or hardware zeroization. Future adapter reviews must assess the exact implementation/runtime and internal key-material handling.
 - No provider/backend, key material, vendor, SDK, cloud/IAM/ARN/endpoint/secret, migration, new key purpose or deployment topology is added. P94.2 institutional decisions remain unresolved; SAML/protocol API/handoff crypto remain disabled by default; OIDC and Helixis-owned authorization remain unchanged. Exact-head CI is required before this work is considered validated.
+
+
+## P94.5 — SAML plaintext identity-envelope buffer lifetime — 2027-01-01
+
+- The Java handoff service now treats the cipher's decrypted identity-envelope byte array as a temporary owned buffer. It makes the defensive ConsumedHandoff snapshot and clears the original decrypt-result array in a finally block.
+- ConsumedHandoff continues returning defensive copies and now exposes an idempotent clear operation for its service-owned snapshot.
+- The private protocol controller copies the payload once into the existing response DTO and clears the service-owned snapshot in a finally block after transfer.
+- Added service-level coverage for preserving the payload in the defensive snapshot while clearing the cipher-returned array, plus HTTP-controller coverage asserting the service-owned snapshot is cleared while the serialized response remains byte-for-byte compatible.
+- The response DTO remains live until framework serialization. Jackson/JVM/transport internals, garbage collection, diagnostics and the receiving Next.js process can hold independent copies; this work does not claim complete runtime or hardware zeroization. The Next.js consumer's own plaintext lifecycle remains a separate review item.
+- No API/schema/DB changes, key-provider/backend/vendor/SDK/KMS/HSM/cloud/IAM/ARN/secret configuration, new key purpose, production key, SAML activation or authorization change. SAML remains disabled by default; OIDC and Helixis-owned authorization remain unchanged. Exact-head CI is required before validation is recorded.
