@@ -61,6 +61,9 @@ public final class OpenSamlAuthenticationRequestFactory {
         Objects.requireNonNull(provider, "provider");
         Objects.requireNonNull(transaction, "transaction");
         requireTransactionBinding(provider, transaction);
+        if (provider.idpSsoBinding() != SamlProviderConfiguration.Binding.HTTP_REDIRECT) {
+            throw new IllegalArgumentException("P88 supports only HTTP-Redirect AuthnRequest binding");
+        }
 
         try {
             AuthnRequest request = new AuthnRequestBuilder().buildObject();
