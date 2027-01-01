@@ -1,7 +1,5 @@
 package org.helixis.saml.crypto;
 
-import java.util.List;
-
 import org.helixis.saml.registry.SamlProviderConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.stereotype.Component;
@@ -10,10 +8,8 @@ import org.springframework.stereotype.Component;
 @Component
 @ConditionalOnMissingBean(SamlVerificationKeyProvider.class)
 public final class FailClosedSamlVerificationKeyProvider implements SamlVerificationKeyProvider {
-
     @Override
-    public List<SamlProviderConfiguration.TrustedSigningCertificate> resolveTrustedSigningCertificates(
-            SamlProviderConfiguration provider) {
+    public SamlVerificationKeySet resolveTrustedSigningKeys(SamlProviderConfiguration provider) {
         throw new IllegalStateException("SAML_VERIFICATION_KEY_BACKEND_UNAVAILABLE");
     }
 }
