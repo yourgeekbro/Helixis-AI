@@ -317,10 +317,19 @@ final class SyntheticSamlFixtures {
         authnStatement.appendChild(authnContext);
         assertion.appendChild(authnStatement);
 
-        if (signatureMode == SignatureMode.ASSERTION || signatureMode == SignatureMode.BOTH) {
+        if (signatureMode == SignatureMode.ASSERTION || signatureMode == SignatureMode.BOTH
+                || signatureMode == SignatureMode.BOTH_WITH_INVALID_ASSERTION) {
             sign(assertion, subject, "_assertion-fixture-1");
         }
-        if (signatureMode == SignatureMode.RESPONSE || signatureMode == SignatureMode.BOTH) {
+        if (signatureMode == SignatureMode.BOTH_WITH_INVALID_ASSERTION) {
+            var assertionSignatures = assertion.getElementsByTagNameNS(DSIG_NS, "SignatureValue");
+            if (assertionSignatures.getLength() != 1) {
+                throw new IllegalStateException("Expected one assertion SignatureValue in synthetic fixture");
+            }
+            assertionSignatures.item(0).setTextContent("A".repeat(344));
+        }
+        if (signatureMode == SignatureMode.RESPONSE || signatureMode == SignatureMode.BOTH
+                || signatureMode == SignatureMode.BOTH_WITH_INVALID_ASSERTION) {
             sign(response, status, "_response-fixture-1");
         }
 
@@ -366,6 +375,7 @@ final class SyntheticSamlFixtures {
         NONE,
         ASSERTION,
         RESPONSE,
-        BOTH
+        BOTH,
+        BOTH_WITH_INVALID_ASSERTION
     }
 }
