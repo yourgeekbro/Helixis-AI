@@ -112,5 +112,10 @@ public final class SamlResponseProcessingService {
                 throw new IllegalArgumentException("One-time SAML handoff code is invalid");
             }
         }
+
+        @Override
+        public String toString() {
+            return "ProcessingResult[oneTimeHandoffCode=<redacted>]";
+        }
     }
 }
