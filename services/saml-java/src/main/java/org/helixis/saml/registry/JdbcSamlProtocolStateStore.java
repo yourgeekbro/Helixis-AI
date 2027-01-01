@@ -205,6 +205,11 @@ public final class JdbcSamlProtocolStateStore implements SamlProtocolStateStore 
 
         return Optional.ofNullable(transactions.execute(status -> {
             setTenant(tenantId);
+            // Serialize concurrent consumes for this digest across all service instances.
+            // Hash collisions only cause harmless extra lock contention.
+            jdbc.query("SELECT pg_advisory_xact_lock(hashtextextended(?, 0))",
+                    rs -> { while (rs.next()) { /* acquire transaction-scoped lock */ } return null; },
+                    handoffCodeDigest);
             List<SamlEncryptedIdentityHandoff> matches = jdbc.query("""
                     SELECT handoff_code_digest,tenant_id,provider_id,provider_version,authn_request_id,
                            sp_entity_id,acs_url,browser_correlation_digest,encryption_key_id,
@@ -218,7 +223,6 @@ public final class JdbcSamlProtocolStateStore implements SamlProtocolStateStore 
                         WHERE p.tenant_id=? AND p.provider_id=? AND p.version=?
                           AND p.status='ENABLED'
                       )
-                    FOR UPDATE
                     """, (rs, rowNum) -> new SamlEncryptedIdentityHandoff(
                             rs.getString("handoff_code_digest"),
                             rs.getString("tenant_id"),
