@@ -2590,3 +2590,11 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - Node TLS/socket/kernel internals may retain outbound copies; JS strings and object values are immutable and runtime-managed. This reduces application-owned byte-buffer lifetime only and does not claim complete Node/V8/transport/hardware zeroization.
 - No API/schema/session/database/key-provider/backend/vendor/SDK/KMS/HSM/cloud/IAM/ARN/secret configuration, new key purpose, production key or SAML activation. OIDC unchanged; strict SAML validation, mTLS, one-time handoff, existing Helixis session and Helixis-owned authorization semantics remain unchanged. Exact-head CI is required.
 - Follow-up regression coverage verifies early success and rejection, timeout/write failure, premature close and synchronous end failure. Five targeted tests and the synthetic mTLS test passed locally on Node 24; repository exact-head CI and candidate review remain required. Independent human security approval is not claimed.
+
+- P94.7 merged in [PR #139](https://github.com/yourgeekbro/Helixis-AI/pull/139) at `d01e376aa72aa727f46db96cf674c68cea034d48`. Exact head `f165fab742f74e8b8e27660e8fbb4ff38a2e6652` passed [CI](https://github.com/yourgeekbro/Helixis-AI/actions/runs/53163215618) and [candidate review](https://github.com/yourgeekbro/Helixis-AI/actions/runs/53163215435). SAML remains disabled; independent human approval remains outstanding.
+
+## Dashboard — session-bound organization discovery — 2027-01-01
+
+- Implement a bounded directory projection from the current verified web session and original cookie digest. Active membership and organization status are rechecked by the database. Existing tenant selection and product authorization remain independent.
+- Add migration 0036 and a dedicated non-login, non-member, non-BYPASSRLS executor with minimal column grants, fixed search path and explicit active-row policies. No ordinary runtime cross-tenant table grants. Explicit environment-specific EXECUTE grant required; PUBLIC denied. No environment applied or activated.
+- Add migration verification and synthetic negative/positive repository integration tests. Two local directory unit tests passed; exact-head full CI is required. No production data or live clinical access.

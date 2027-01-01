@@ -313,6 +313,15 @@
         "0033_saml_provider_admin_lifecycle.sql",
         "0034_saml_protocol_state.sql"
       ]
+    },
+    {
+      "id": "0036_session_organization_directory.sql",
+      "filename": "0036_session_organization_directory.sql",
+      "sequence": 38,
+      "dependsOn": [
+        "0008_oidc_sessions.sql",
+        "0009_tenant_authorization.sql"
+      ]
     }
   ]
 }
