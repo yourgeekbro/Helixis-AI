@@ -77,10 +77,13 @@ public final class OpenSamlAuthenticationRequestFactory {
             issuer.setValue(provider.spEntityId());
             request.setIssuer(issuer);
 
-            String nameIdFormat = provider.allowedNameIdFormats().stream()
-                    .sorted()
-                    .findFirst()
-                    .orElseThrow(() -> new IllegalStateException("No approved NameID format is configured"));
+            String persistentNameId = "urn:oasis:names:tc:SAML:2.0:nameid-format:persistent";
+            String unspecifiedNameId = "urn:oasis:names:tc:SAML:1.1:nameid-format:unspecified";
+            String nameIdFormat = provider.allowedNameIdFormats().contains(persistentNameId)
+                    ? persistentNameId
+                    : provider.allowedNameIdFormats().contains(unspecifiedNameId)
+                            ? unspecifiedNameId
+                            : throwUnsupportedNameIdFormat();
             NameIDPolicy nameIdPolicy = new NameIDPolicyBuilder().buildObject();
             nameIdPolicy.setFormat(nameIdFormat);
             nameIdPolicy.setAllowCreate(Boolean.TRUE);
@@ -128,6 +131,10 @@ public final class OpenSamlAuthenticationRequestFactory {
         }
     }
 
+    private static String throwUnsupportedNameIdFormat() {
+        throw new IllegalStateException("No supported stable NameID format is configured");
+    }
+
     private PrivateKey resolveSigningKey(SamlProviderConfiguration provider) {
         SamlRequestSigningKeyProvider keyProvider = signingKeyProviders.getIfAvailable();
         if (keyProvider == null) {
@@ -162,6 +169,9 @@ public final class OpenSamlAuthenticationRequestFactory {
         String rawQuery = destination.getRawQuery();
         if (rawQuery == null || rawQuery.isBlank()) {
             return;
+        }
+        if (rawQuery.contains(";")) {
+            throw new IllegalArgumentException("Configured IdP SSO URL uses unsupported query separators");
         }
         for (String pair : rawQuery.split("&")) {
             String rawName = pair.contains("=") ? pair.substring(0, pair.indexOf('=')) : pair;
