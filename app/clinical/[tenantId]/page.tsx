@@ -56,6 +56,13 @@ export default async function ClinicalWorkspacePage({ params, searchParams }: {
         <p>Fabricated case <code>{result.cases[0].subjectRef}</code></p>
         {!result.reconciliation ? <div className="auth-blocked"><strong>{result.evidenceState === "UNPUBLISHED" ? "Synthetic evidence not published" : "Evidence access not granted"}</strong><span>{result.evidenceState === "UNPUBLISHED" ? "An authorized staging operator must publish this fabricated case before evidence is displayed." : "The case grant alone does not provide the clinical evidence-read permission."}</span></div> : <>
           <p>Server-computed from the published synthetic evidence snapshot, evaluated at {result.reconciliation.evaluatedAt}. This is evidence reconciliation, not a prescribing decision.</p>
+          {result.importProvenance ? <article className="synthetic-evidence-group">
+            <h3>Local synthetic import provenance</h3>
+            <p>Committed offline import through the source receipt and event ledger. Not an external EHR connection.</p>
+            <p>Receipt <code>{result.importProvenance.receiptId}</code></p>
+            <p>Import <code>{result.importProvenance.importId}</code></p>
+            <p>Payload digest <code>{result.importProvenance.payloadDigest}</code></p>
+          </article> : <p>Direct fixture publication; no source import receipt is linked.</p>}
           {result.reconciliation.groups.map(group => <article className="synthetic-evidence-group" key={group.groupKey}>
             <h3>{group.medication.display} {group.medication.strength}</h3>
             <p><strong>Evidence state: {group.assessment.state}</strong> · Evidence review requirement: {group.review.coverage.replaceAll("_", " ")}</p>

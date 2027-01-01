@@ -2628,3 +2628,10 @@ Keep this log factual. Distinguish implemented behavior from plans, and syntheti
 - Migration 0039 adds a subject/publication/proof-bound append-only ledger; single immutable acknowledgement/defer assessment per reviewer, fixed reason codes, idempotent replay, no arbitrary clinical content or claim mutation.
 - Shared authorization predicate checks exact live session, tenant, facility, membership and grant. Writes also require evidence review and recent MFA at the application and INSERT boundaries; audit history separately requires audit plus evidence/context read. The UI and bounded same-origin API are synthetic only.
 - No legacy review table grants needed. Operational provisioning, full security audit, supersession policy, independent institutional review and live clinical activation remain outstanding. See [synthetic review events](docs/synthetic-review-events.md).
+
+## Controlled synthetic healthcare integration — offline source import — 2027-01-01
+
+- PR #147 merged at `c0d96b7f7be5595e8e2ed6dbdffc5599066c4e12`; [post-merge CI](https://github.com/yourgeekbro/Helixis-AI/actions/runs/53167865731) passed.
+- Built-in fixed data-only source artifact, SHA-256 payload/artifact identity, exact source mapping into V1 clinical evidence and deterministic proof. No network, external artifact execution, or arbitrary inputs.
+- Trusted operator-only import requires active exact single-facility SANDBOX registration and current authorization, fixed capability and no-credential reference. Under existing lifecycle locks, one pinned transaction writes P77 receipt/event chain, publishes normalized evidence and proof and links the exact committed import via migration 0040. Exact replay verified; no retroactive provenance; rollback on failure.
+- Authorized clinical page displays immutable import metadata only, with no web raw integration grants. No P76 external attestation/certification, live clinical activation, automatic staging provisioning or institutional release. See [synthetic source import](docs/synthetic-source-import.md).

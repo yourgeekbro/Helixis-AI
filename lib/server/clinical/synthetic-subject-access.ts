@@ -1,5 +1,6 @@
 import { authorizeSessionPermission, type VerifiedWebSession } from "../auth/session-security";
 import type { SyntheticReviewHistoryEntry } from "./synthetic-review";
+import { validateSyntheticImportProvenance, type SyntheticImportProvenance } from "../integration/synthetic-source-artifact";
 import type { ProductAccessDependencies } from "../auth/product-access";
 import { authorizeClinicalWorkspace } from "../auth/product-access";
 import { reconcileMedicationEvidence } from "../../domain/clinical/reconciliation";
@@ -13,7 +14,7 @@ export const syntheticSubjectRef = (value: unknown): value is string =>
 const scopeId = (value: unknown): value is string =>
   typeof value === "string" && /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(value);
 
-export type SyntheticSubject = { subjectRef: string; facilityId: string; caseCode: typeof syntheticCaseCode; canReadEvidence: boolean; publication?: SyntheticEvidencePublication; reviewAllowed?: boolean; alreadyReviewed?: boolean; reviewHistory?: SyntheticReviewHistoryEntry[] };
+export type SyntheticSubject = { subjectRef: string; facilityId: string; caseCode: typeof syntheticCaseCode; canReadEvidence: boolean; publication?: SyntheticEvidencePublication; reviewAllowed?: boolean; alreadyReviewed?: boolean; reviewHistory?: SyntheticReviewHistoryEntry[]; importProvenance?: SyntheticImportProvenance };
 export interface SyntheticSubjectQuery {
   tenantId: string; facilityId: string; membershipId: string;
   issuer: string; subject: string; sessionRef: string; opaqueCookie: string;
@@ -24,7 +25,7 @@ export interface SyntheticSubjectRepository {
 }
 export type SyntheticWorkspaceResult =
   | { ok: false; reason: "DENIED" | "UNAVAILABLE" }
-  | { ok: true; cases: SyntheticSubject[]; truncated: boolean; reconciliation: MedicationReconciliationResult | null; evidenceState: "NOT_REQUESTED" | "DENIED" | "UNPUBLISHED" | "PUBLISHED"; proof: ClaimProof | null; proofId: string | null; reviewAllowed: boolean; alreadyReviewed: boolean; reviewHistory: SyntheticReviewHistoryEntry[] | null };
+  | { ok: true; cases: SyntheticSubject[]; truncated: boolean; reconciliation: MedicationReconciliationResult | null; evidenceState: "NOT_REQUESTED" | "DENIED" | "UNPUBLISHED" | "PUBLISHED"; proof: ClaimProof | null; proofId: string | null; reviewAllowed: boolean; alreadyReviewed: boolean; reviewHistory: SyntheticReviewHistoryEntry[] | null; importProvenance: SyntheticImportProvenance | null };
 
 /** The session/cookie must come from the authenticated server request. No real
  * subject mapping, raw evidence table reads, or clinical decision writes occur here. */
@@ -69,13 +70,14 @@ export async function resolveSyntheticClinicalWorkspace(
       policy: {asOf: syntheticEvaluationTime, staleAfterMs: syntheticStaleAfterMs},
     }) : null;
     // Never return a raw publication in the case listing or denied result.
-    const safeCases = cases.slice(0,100).map(({publication: _publication,reviewAllowed: _reviewAllowed,alreadyReviewed: _alreadyReviewed,reviewHistory: _reviewHistory,...item}) => item);
+    const safeCases = cases.slice(0,100).map(({publication: _publication,reviewAllowed: _reviewAllowed,alreadyReviewed: _alreadyReviewed,reviewHistory: _reviewHistory,importProvenance: _importProvenance,...item}) => item);
     const reviewer = publication !== null && access.access.permissions.has("clinical.evidence.review");
     const reviewAllowed = reviewer && cases[0].reviewAllowed === true && authorizeSessionPermission(session,"clinical.evidence.review",now()).allowed;
     const alreadyReviewed = reviewer && cases[0].alreadyReviewed === true;
     const reviewHistory = publication && access.access.permissions.has("clinical.audit.read") ? cases[0].reviewHistory ?? null : null;
     return {ok:true,cases:safeCases,truncated:cases.length>100,reconciliation,evidenceState,
-      proof:publication?.proof ?? null,proofId:publication ? syntheticProofId : null,reviewAllowed,alreadyReviewed,reviewHistory};
+      proof:publication?.proof ?? null,proofId:publication ? syntheticProofId : null,reviewAllowed,alreadyReviewed,reviewHistory,
+      importProvenance:publication && cases[0].importProvenance ? validateSyntheticImportProvenance(cases[0].importProvenance) : null};
   } catch {
     return { ok: false, reason: "UNAVAILABLE" };
   }

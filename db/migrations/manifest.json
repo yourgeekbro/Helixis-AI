@@ -349,6 +349,15 @@
         "0001_review_decisions.sql",
         "0038_synthetic_evidence_publications.sql"
       ]
+    },
+    {
+      "id": "0040_synthetic_import_publications.sql",
+      "filename": "0040_synthetic_import_publications.sql",
+      "sequence": 42,
+      "dependsOn": [
+        "0029_enforce_source_receipt_authorization_binding.sql",
+        "0038_synthetic_evidence_publications.sql"
+      ]
     }
   ]
 }

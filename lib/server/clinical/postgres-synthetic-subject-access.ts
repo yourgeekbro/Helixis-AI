@@ -3,6 +3,7 @@ import { validateSyntheticPublication } from "./synthetic-evidence-publication";
 import { syntheticCaseAuthorizationSql, syntheticCaseParameters } from "./synthetic-case-authorization-sql";
 import type { SyntheticSubject, SyntheticSubjectQuery, SyntheticSubjectRepository } from "./synthetic-subject-access";
 import { validateReviewHistory } from "./synthetic-review";
+import { validateSyntheticImportProvenance } from "../integration/synthetic-source-artifact";
 
 export class PostgresSyntheticSubjectAccessRepository implements SyntheticSubjectRepository {
   constructor(private readonly database: AuthTransactionalDatabase) {}
@@ -13,10 +14,10 @@ export class PostgresSyntheticSubjectAccessRepository implements SyntheticSubjec
       const result = await tx.query<{
         subject_ref: string; facility_id: string; case_code: SyntheticSubject["caseCode"];
         can_read_evidence: boolean; snapshot: unknown; review_allowed: boolean;
-        history: unknown; already_reviewed: boolean;
+        history: unknown; already_reviewed: boolean; receipt_id:string|null;import_id:string|null;payload_digest:string|null;
       }>(`
         ${syntheticCaseAuthorizationSql}
-        SELECT e.subject_ref,e.facility_id,e.case_code,e.can_read_evidence,p.snapshot,
+        SELECT e.subject_ref,e.facility_id,e.case_code,e.can_read_evidence,p.snapshot,i.receipt_id,i.import_id,i.payload_digest,
           (p.snapshot IS NOT NULL AND e.can_review AND e.recent_mfa AND $10::boolean) AS review_allowed,
           (p.snapshot IS NOT NULL AND $10::boolean AND e.can_review AND EXISTS (
             SELECT 1 FROM public.helixis_synthetic_review_events r
@@ -33,6 +34,7 @@ export class PostgresSyntheticSubjectAccessRepository implements SyntheticSubjec
         LEFT JOIN public.helixis_synthetic_evidence_publications p
           ON p.tenant_id=e.tenant_id AND p.subject_ref=e.subject_ref
             AND e.can_read_evidence AND $8::text IS NOT NULL AND $9::boolean
+        LEFT JOIN public.helixis_synthetic_import_publications i ON i.tenant_id=p.tenant_id AND i.subject_ref=p.subject_ref
         ORDER BY e.subject_ref LIMIT 101`,
         [...syntheticCaseParameters(input),input.includeEvidence === true,input.includeReview === true,input.includeAudit === true],
       );
@@ -43,6 +45,7 @@ export class PostgresSyntheticSubjectAccessRepository implements SyntheticSubjec
         ...(row.review_allowed ? {reviewAllowed:true} : {}),
         ...(row.already_reviewed ? {alreadyReviewed:true} : {}),
         ...(row.history != null ? {reviewHistory: validateReviewHistory(row.history)} : {}),
+        ...(row.receipt_id!==null && row.receipt_id!==undefined ? {importProvenance:validateSyntheticImportProvenance({receiptId:row.receipt_id,importId:row.import_id??"",payloadDigest:row.payload_digest??""})} : {}),
       }));
     });
   }

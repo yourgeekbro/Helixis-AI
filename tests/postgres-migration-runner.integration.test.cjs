@@ -125,6 +125,7 @@ test("migration runner validates, serializes and applies the complete PostgreSQL
       assert.ok(ledger.rows.some(row => row.migration_id === "0037_synthetic_clinical_subject_access.sql"));
       assert.ok(ledger.rows.some(row => row.migration_id === "0038_synthetic_evidence_publications.sql"));
       assert.ok(ledger.rows.some(row => row.migration_id === "0039_synthetic_review_events.sql"));
+      assert.ok(ledger.rows.some(row => row.migration_id === "0040_synthetic_import_publications.sql"));
       assert.equal(new Set(ledger.rows.map((row) => row.migration_id)).size, migrations.length);
       assert.equal(new Set(ledger.rows.map((row) => row.sequence)).size, migrations.length);
 
@@ -135,9 +136,9 @@ test("migration runner validates, serializes and applies the complete PostgreSQL
 
       const verification = await verifyDatabaseSchema(client, migrations);
       assert.deepEqual(verification.verifiedChecks, {
-        relations: 15,
+        relations: 16,
         columns: 28,
-        triggers: 8,
+        triggers: 10,
         hardenedExecutorRoles: 4,
         executorRolePrivilegesAndMemberships: true,
         oidcStorageFormatConstraint: true,

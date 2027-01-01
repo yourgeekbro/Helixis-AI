@@ -9,6 +9,8 @@ const { resolveSyntheticClinicalWorkspace } = require("../.test-dist/lib/server/
 const { provisionSyntheticEvidence } = require("../.test-dist/lib/server/clinical/postgres-synthetic-evidence-provisioner.js");
 const {PostgresSyntheticReviewRepository}=require("../.test-dist/lib/server/clinical/postgres-synthetic-review.js");
 const {submitSyntheticReview}=require("../.test-dist/lib/server/clinical/synthetic-review.js");
+const {importSyntheticSource}=require("../.test-dist/lib/server/integration/postgres-synthetic-source-import.js");
+const {syntheticSourceContract:contract}=require("../.test-dist/lib/server/integration/synthetic-source-artifact.js");
 const databaseUrl = process.env.HELIXIS_TEST_DATABASE_URL;
 
 test("synthetic subject grants are exact to tenant, facility, identity and live session; lifecycle revokes access", {skip:!databaseUrl}, async()=>{
@@ -42,11 +44,11 @@ test("synthetic subject grants are exact to tenant, facility, identity and live 
   await client.connect();
   try {
     await client.query("BEGIN");
-    for(const file of ["0001_review_decisions.sql","0002_clinical_evidence.sql","0003_claim_proofs.sql","0008_oidc_sessions.sql","0009_tenant_authorization.sql","0037_synthetic_clinical_subject_access.sql","0038_synthetic_evidence_publications.sql","0039_synthetic_review_events.sql"])
+    for(const file of ["0001_review_decisions.sql","0002_clinical_evidence.sql","0003_claim_proofs.sql","0008_oidc_sessions.sql","0009_tenant_authorization.sql","0037_synthetic_clinical_subject_access.sql","0038_synthetic_evidence_publications.sql","0039_synthetic_review_events.sql","0024_durable_integration_onboarding_registry.sql","0025_institutional_connection_authorization_persistence.sql","0026_durable_source_receipts_import_events.sql","0029_enforce_source_receipt_authorization_binding.sql","0040_synthetic_import_publications.sql"])
       await client.query(fs.readFileSync("db/migrations/"+file,"utf8"));
     await client.query("CREATE ROLE "+role+" NOLOGIN NOSUPERUSER NOCREATEROLE NOCREATEDB NOINHERIT NOREPLICATION NOBYPASSRLS");
     await client.query("GRANT USAGE ON SCHEMA public TO "+role);
-    await client.query("GRANT SELECT ON helixis_web_sessions,helixis_organizations,helixis_organization_facilities,helixis_organization_memberships,helixis_organization_roles,helixis_membership_roles,helixis_membership_facilities,helixis_synthetic_clinical_subjects,helixis_synthetic_clinical_subject_grants,helixis_synthetic_evidence_publications TO "+role);
+    await client.query("GRANT SELECT ON helixis_web_sessions,helixis_organizations,helixis_organization_facilities,helixis_organization_memberships,helixis_organization_roles,helixis_membership_roles,helixis_membership_facilities,helixis_synthetic_clinical_subjects,helixis_synthetic_clinical_subject_grants,helixis_synthetic_evidence_publications,helixis_synthetic_import_publications TO "+role);
     await client.query("GRANT SELECT, INSERT ON helixis_synthetic_review_events TO "+role);
     for(const t of [tenant,otherTenant]){
       await client.query("INSERT INTO helixis_organizations(tenant_id,name,organization_type,status,owner_issuer,owner_subject,created_at,updated_at) VALUES($1,'Synthetic','HOSPITAL','ACTIVE',$2,$3,$4,$4)",[t,issuer,subject,now]);
@@ -109,6 +111,69 @@ test("synthetic subject grants are exact to tenant, facility, identity and live 
     assert.equal(actual.evidenceState,"PUBLISHED");assert.equal(actual.proof.status,"CONFLICTED");
     assert.equal((await subjects.readAuthorizedCases({...query,subjectRef:unrelated,includeEvidence:true})).length,0);
     assert.equal((await subjects.readAuthorizedCases({...query,subjectRef:active,includeEvidence:false}))[0].publication,undefined);
+    // Import through the real P73/P74/P77 tables into the separately granted other-facility case.
+    await setAdmin();
+    const registrationId="synthetic-local-registration",authorizationId="synthetic-local-authorization";
+    await client.query("INSERT INTO helixis_integration_registrations VALUES($1,$2,$1,ARRAY[$3::text],$4,$5,$6,'SANDBOX',$7)",
+      [tenant,registrationId,otherFacility,contract.publisherRef,contract.integrationRef,contract.connectorVersion,earlier]);
+    await client.query("INSERT INTO helixis_integration_lifecycle_events VALUES($1,$2,'registered','REGISTERED',NULL,'REGISTERED',1,'synthetic-operator','register','fixture',$3,$4),($1,$2,'activated','ACTIVATE','REGISTERED','ACTIVE',2,'synthetic-operator','activate','fixture',$3,$4)",
+      [tenant,registrationId,"a".repeat(64),earlier]);
+    await client.query("INSERT INTO helixis_institution_connection_authorizations VALUES($1,$2,$3,$1,ARRAY[$4::text],$5,$6,$7,$8,'INSTITUTION_MANAGED',$9,$10,$11,$12,'synthetic-test-only','fixture','synthetic-operator',$11)",
+      [tenant,authorizationId,registrationId,otherFacility,contract.publisherRef,contract.integrationRef,contract.connectorVersion,contract.artifactDigest,contract.credentialReference,contract.credentialVersion,earlier,later]);
+    await client.query("INSERT INTO helixis_institution_connection_authorization_capabilities VALUES($1,$2,$3,ARRAY[$4::text],ARRAY[$5::text],ARRAY['INSTITUTION_MANAGED'])",
+      [tenant,authorizationId,contract.capabilityId,contract.scope,contract.resourceType]);
+    await client.query("INSERT INTO helixis_institution_connection_authorization_events VALUES($1,$2,'authorized','AUTHORIZED',NULL,'AUTHORIZED',1,'synthetic-operator','authorize','fixture',$3,$4)",
+      [tenant,authorizationId,"a".repeat(64),earlier]);
+    const operator=role+"_operator";
+    await client.query("CREATE ROLE "+operator+" NOLOGIN NOSUPERUSER NOCREATEROLE NOCREATEDB NOINHERIT NOREPLICATION NOBYPASSRLS");
+    await client.query("GRANT USAGE ON SCHEMA public TO "+operator);
+    await client.query("GRANT SELECT,UPDATE ON helixis_synthetic_clinical_subjects TO "+operator);
+    await client.query("GRANT SELECT ON helixis_organizations,helixis_organization_facilities,helixis_integration_registrations,helixis_integration_lifecycle_events,helixis_institution_connection_authorizations,helixis_institution_connection_authorization_capabilities,helixis_institution_connection_authorization_events TO "+operator);
+    await client.query("GRANT SELECT,INSERT ON helixis_evidence_sources,helixis_medication_assertions,helixis_evidence_coverage,helixis_claim_proofs,helixis_claim_proof_assertions,helixis_synthetic_evidence_publications,helixis_source_receipts,helixis_import_events,helixis_synthetic_import_publications TO "+operator);
+    const manual=ref(),rollbackCase=ref();
+    await makeCase(tenant,otherFacility,manual);await makeCase(tenant,otherFacility,rollbackCase);
+    await provisionSyntheticEvidence(db,{tenantId:tenant,subjectRef:manual,confirmation:"SYNTHETIC_ONLY"});
+    // Savepoint adapter provides rollback within the enclosing test transaction.
+    const atomicDb={query:tx.query,transaction:async work=>{await client.query("SAVEPOINT import_atomic");try{
+      const result=await work(tx);await client.query("RELEASE SAVEPOINT import_atomic");return result;
+    }catch(e){await client.query("ROLLBACK TO SAVEPOINT import_atomic");await client.query("RELEASE SAVEPOINT import_atomic");throw e;}}};
+    const importInput={tenantId:tenant,facilityId:otherFacility,subjectRef:elsewhere,registrationId,authorizationId,confirmation:"ISOLATED_SYNTHETIC_DATABASE"};
+    await client.query("SET LOCAL ROLE "+operator);
+    await assert.rejects(()=>importSyntheticSource(atomicDb,{...importInput,confirmation:"PRODUCTION"}),/SCOPE_INVALID/);
+    await assert.rejects(()=>importSyntheticSource(atomicDb,{...importInput,subjectRef:active}),/SUBJECT_DENIED/);
+    await assert.rejects(()=>importSyntheticSource(atomicDb,{...importInput,authorizationId:"unknown"}),/CONNECTION_DENIED/);
+    await assert.rejects(()=>importSyntheticSource(atomicDb,{...importInput,subjectRef:manual}),/PREEXISTING_DATA/);
+    const failingDb={...atomicDb,transaction:work=>atomicDb.transaction(t=>work({query:(sql,params)=>{
+      if(sql.startsWith("INSERT INTO public.helixis_synthetic_import_publications")) throw Error("injected link failure");
+      return t.query(sql,params);
+    }}))};
+    await assert.rejects(()=>importSyntheticSource(failingDb,{...importInput,subjectRef:rollbackCase}),/injected link failure/);
+    assert.equal((await client.query("SELECT count(*)::int AS n FROM helixis_source_receipts")).rows[0].n,0);
+    assert.equal((await client.query("SELECT count(*)::int AS n FROM helixis_synthetic_evidence_publications WHERE subject_ref=$1",[rollbackCase])).rows[0].n,0);
+    const imported=await importSyntheticSource(atomicDb,importInput);
+    assert.equal(imported.status,"IMPORTED");
+    assert.deepEqual(await importSyntheticSource(atomicDb,importInput),{...imported,status:"ALREADY_IMPORTED"});
+    assert.equal((await client.query("SELECT count(*)::int AS n FROM helixis_source_receipts")).rows[0].n,1);
+    assert.deepEqual((await client.query("SELECT event_type FROM helixis_import_events ORDER BY sequence")).rows.map(r=>r.event_type),["RECEIPT_RECORDED","TRANSPORT_VALIDATION_PASSED","IMPORT_COMMITTED"]);
+    await setAdmin();
+    await client.query("SAVEPOINT immutable_import");
+    await assert.rejects(()=>client.query("DELETE FROM helixis_synthetic_import_publications WHERE tenant_id=$1",[tenant]),/append-only/);
+    await client.query("ROLLBACK TO SAVEPOINT immutable_import");
+    for(const table of ["helixis_source_receipts","helixis_import_events","helixis_integration_registrations","helixis_institution_connection_authorizations"]) {
+      assert.equal((await client.query("SELECT has_table_privilege($1,$2,'SELECT') AS allowed",[role,table])).rows[0].allowed,false);
+    }
+    await setRuntime();
+    const importedCase=await resolveSyntheticClinicalWorkspace(session,cookie,{tenantId:tenant,facilityId:otherFacility,subjectRef:elsewhere},{memberships:repo,roles:repo,subjects});
+    assert.equal(importedCase.ok,true);assert.equal(importedCase.proof.status,"CONFLICTED");
+    assert.deepEqual(importedCase.importProvenance,{receiptId:imported.receiptId,importId:imported.importId,payloadDigest:imported.payloadDigest});
+    assert.equal(importedCase.cases[0].importProvenance,undefined);
+    assert.equal((await subjects.readAuthorizedCases({...query,facilityId:otherFacility,subjectRef:elsewhere,includeEvidence:false}))[0].importProvenance,undefined);
+    await setAdmin();
+    await client.query("INSERT INTO helixis_institution_connection_authorization_events VALUES($1,$2,'revoked','REVOKED','AUTHORIZED','REVOKED',2,'synthetic-operator','revoke','fixture',$3,$4)",
+      [tenant,authorizationId,"b".repeat(64),now]);
+    await client.query("SET LOCAL ROLE "+operator);
+    await assert.rejects(()=>importSyntheticSource(atomicDb,importInput),/CONNECTION_DENIED/);
+    await setRuntime();
     const reviewBody={facilityId:facility,subjectRef:active,requestId:randomUUID(),outcome:"ACKNOWLEDGED",rationaleCode:"CONFLICTING_SOURCES"};
     const reviewInput={...query,...reviewBody};
     const reviewDeps={memberships:repo,roles:repo,reviews};
