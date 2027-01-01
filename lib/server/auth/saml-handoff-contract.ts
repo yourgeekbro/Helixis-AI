@@ -84,7 +84,7 @@ function decodeCanonicalEnvelope(encoded: unknown): Record<string, unknown> {
 
   let json: string;
   try {
-    json = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+    json = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes);
   } catch {
     return invalid();
   }
@@ -155,6 +155,7 @@ export function parseVerifiedSamlHandoff(
 
   if (!requiredText(identity.issuer, MAX_ISSUER_CHARS)
       || !requiredText(identity.subject, MAX_SUBJECT_CHARS)
+      || !/^saml-nameid-v1:[A-Za-z0-9_-]{1,490}$/.test(identity.subject)
       || !requiredText(identity.displayName, MAX_DISPLAY_NAME_CHARS)
       || (identity.assuranceLevel !== undefined
           && !requiredText(identity.assuranceLevel, MAX_ASSURANCE_CHARS))) invalid();
