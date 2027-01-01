@@ -102,8 +102,7 @@ public record SamlProviderConfiguration(
     }
 
     public enum Binding {
-        HTTP_REDIRECT,
-        HTTP_POST
+        HTTP_REDIRECT
     }
 
     public record TrustedSigningCertificate(
