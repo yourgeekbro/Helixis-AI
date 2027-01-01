@@ -59,13 +59,16 @@ public final class SamlResponseValidationController {
             throw new ResponseStatusException(HttpStatus.PAYLOAD_TOO_LARGE);
         }
         byte[] rawFormBody = readBounded(request.getInputStream(), properties.maxFormBodyBytes());
-        var result = processor.processPostResponse(
-                tenantId, providerId, browserCorrelation, rawFormBody);
-        java.util.Arrays.fill(rawFormBody, (byte) 0);
-        return ResponseEntity.ok()
-                .cacheControl(CacheControl.noStore())
-                .header(HttpHeaders.PRAGMA, "no-cache")
-                .body(result);
+        try {
+            var result = processor.processPostResponse(
+                    tenantId, providerId, browserCorrelation, rawFormBody);
+            return ResponseEntity.ok()
+                    .cacheControl(CacheControl.noStore())
+                    .header(HttpHeaders.PRAGMA, "no-cache")
+                    .body(result);
+        } finally {
+            java.util.Arrays.fill(rawFormBody, (byte) 0);
+        }
     }
 
     private static void requireFormContentType(HttpServletRequest request) {
