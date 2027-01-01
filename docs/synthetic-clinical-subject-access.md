@@ -23,3 +23,7 @@ Before actual clinical data: institution-approved user-to-subject assignment pol
 ## Tests
 
 Synthetic unit tests verify the authorization ordering, separate evidence permission, malformed projection failures, and fixture conflict computation. PostgreSQL integration covers exact tenant, facility, membership, live session and subject binding, time-window/retired/revoked cases, role change, facility suspension and grant deletion on scope removal. Ordered migration verification checks both new forced-RLS relations and tenant policies.
+
+## P96 directory
+
+Search and filtering run locally on up to 100 assigned synthetic references in the chosen facility. The list query projects publication existence only with current evidence-read permission. Reviewers also see whether they have already submitted their own assessment. “To review” describes an outstanding assessment, not an MFA check or clinical priority. Every case, encounter and review action independently rechecks the relevant authorization.

@@ -6,7 +6,7 @@
 - **Product statement:** An intelligence layer to help clinicians eliminate consultant blindness.
 - **Repository:** https://github.com/yourgeekbro/Helixis-AI
 - **Log started:** 2026-12-29
-- **Current phase:** P95 synthetic beta regression and baseline reconciliation. SAML remains disabled.
+- **Current phase:** P96 authenticated clinical workspace. SAML remains disabled.
 - **Current baseline:** See [engineering status](docs/current-engineering-status.md) for shipped capabilities and outstanding gates.
 
 ---
@@ -2654,3 +2654,9 @@ Added a one-time isolated staging role script. The PostgreSQL console fixture us
 ## P95 — Permanent synthetic clinician regression
 
 Reconciled #150–157, including Chrome console coverage and the signed OIDC change. The temporary staging branches were closed without merging. The [clinical journey](docs/clinical-journey.md) now runs with an isolated fixture build, a synthetic TLS issuer, disposable PostgreSQL and Chrome. No test resolver or test identity is part of the application build.
+
+## P96 — Authenticated clinical workspace
+
+Shared navigation connects organization selection, active facilities, assigned case search, reconciliation, source details, claim proof, authorized review and encounter preparation. Directory results are limited to the first 100 authorized cases. Only the case reference and permitted progress label enter the search component. Review status is scoped to the current reviewer. Raw snapshots, provenance, history and MFA decisions remain on the server until a case is opened with the required permissions.
+
+The permanent journey now checks search, review progress, evidence disclosure and narrow-screen overflow. No new database grants, real patient identities or external services are required.

@@ -48,12 +48,12 @@ Use the dashboard facility link with integration.registry.read. The [console set
 | Integration | Registry, certification, institutional authorization, preflight, attestations, receipts, readiness evaluator | Operator tooling, external connector execution, synchronization runtime and identity mapping |
 | Governance | Versioned registers, approval lifecycle, audit chains and platform governance | Approved key custody, operational archive/checkpoints, telemetry, response procedures |
 | Database | 42 ordered migrations, checksum ledger, verification and restricted roles | Approved staging/production provisioning and DBM-007 operational recovery rehearsal |
-| UI | Public portal and administration pages, isolated synthetic workspaces | Unify the authenticated workflow, add authorized search and evaluate usability |
+| UI | Public portal and administration pages, isolated synthetic workspaces | Evaluate search, navigation and assessment usability across a larger case catalogue |
 
 ## Active work sequence
 
 1. P95 keeps permanent regression coverage and separates validation evidence from launch decisions.
-2. P96 unifies the authenticated clinician workspace while keeping the public demo isolated.
+2. P96 connects the authenticated dashboard, assigned-case search, review progress, evidence inspection and encounter brief. The public demo remains isolated. The worklist covers the first 100 granted cases.
 3. Expand synthetic case diversity and controlled grant provisioning. Verify coverage by source, scope and time before expanding medication groups.
 4. Extend encounter preparation, clinical review and adjudicated evaluation. Retain uncertainty and immutable evidence.
 5. Complete beta operations and a persistent synthetic deployment before inviting external users. Maintain the following gates before a live pilot.

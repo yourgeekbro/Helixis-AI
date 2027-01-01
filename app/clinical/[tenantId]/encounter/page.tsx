@@ -1,49 +1,31 @@
 import Link from "next/link";
-import { cookies } from "next/headers";
-import { requireCurrentSession, HELIXIS_SESSION_COOKIE } from "../../../../lib/server/auth/require-current-session";
-import { getPostgresAuthDatabase } from "../../../../lib/server/auth/postgres-auth-runtime";
-import { getPostgresOrganizationAccessRepository } from "../../../../lib/server/auth/postgres-authorization-runtime";
-import { PostgresSyntheticSubjectAccessRepository } from "../../../../lib/server/clinical/postgres-synthetic-subject-access";
-import { resolveSyntheticClinicalWorkspace, type SyntheticWorkspaceResult } from "../../../../lib/server/clinical/synthetic-subject-access";
-
+import { ClinicalShell } from "../../../../components/clinical/clinical-shell";
+import { loadClinicalPage, type ClinicalPageProps } from "../../../../lib/server/clinical/load-clinical-page";
+import styles from "../../../../components/clinical/clinical.module.css";
 export const dynamic = "force-dynamic";
 export const metadata = { referrer: "no-referrer" as const };
 
-export default async function EncounterPage({ params, searchParams }: {
-  params: Promise<{ tenantId: string }>;
-  searchParams: Promise<{ facilityId?: string | string[]; subjectRef?: string | string[] }>;
-}) {
-  const [session, { tenantId }, query] = await Promise.all([requireCurrentSession(), params, searchParams]);
-  const facilityId = typeof query.facilityId === "string" ? query.facilityId : "";
-  const subjectRef = typeof query.subjectRef === "string" ? query.subjectRef : undefined;
-  let result: SyntheticWorkspaceResult = { ok: false, reason: "DENIED" };
-  if (facilityId && subjectRef) {
-    try {
-      const membership = getPostgresOrganizationAccessRepository();
-      const cookie = (await cookies()).get(HELIXIS_SESSION_COOKIE)?.value;
-      result = await resolveSyntheticClinicalWorkspace(session, cookie, { tenantId, facilityId, subjectRef, purpose:"ENCOUNTER" }, {
-        memberships: membership, roles: membership,
-        subjects: new PostgresSyntheticSubjectAccessRepository(getPostgresAuthDatabase()),
-      });
-    } catch {
-      result = { ok: false, reason: "UNAVAILABLE" };
-    }
-  }
-  const facilityHref = "/clinical/" + encodeURIComponent(tenantId) + "?facilityId=" + encodeURIComponent(facilityId);
-  if (!result.ok || !result.encounter || !result.proof) return <main className="workspace-gate">
-    <h1>Encounter brief unavailable</h1>
-    <p role="status">{!result.ok && result.reason==="UNAVAILABLE" ? "The evidence could not be verified. Try again later." :
-      "Open a published case with encounter preparation and evidence access."}</p>
-    <Link href="/dashboard">Return to dashboard</Link>
-  </main>;
-  const brief = result.encounter;
-  const caseHref = facilityHref + "&subjectRef=" + encodeURIComponent(result.cases[0].subjectRef);
-  return <main className="workspace-gate clinical-synthetic-workspace" style={{overflowWrap:"anywhere"}}>
-    <Link href={caseHref}>Back to reconciliation and review</Link>
-    <div className="portal-eyebrow">SYNTHETIC CASE · GENERAL MEDICINE</div>
+export default async function EncounterPage(props:ClinicalPageProps) {
+  const {result,shell}=await loadClinicalPage(props,true);
+  if (!result.ok || !result.encounter || !result.proof || !shell.caseHref) return <ClinicalShell {...shell} current="Brief">
+    <section className={styles.empty}>
+      <h1>Encounter brief unavailable</h1>
+      <p role="status">{!result.ok && result.reason==="UNAVAILABLE" ? "The evidence could not be verified. Try again later." :
+        "Open a published case with encounter preparation and evidence access."}</p>
+      <Link href={shell.dashboard}>Return to dashboard</Link>
+    </section>
+  </ClinicalShell>;
+  const brief=result.encounter;
+  const caseHref=shell.caseHref;
+  return <ClinicalShell {...shell} current="Brief">
+    <Link href={caseHref} prefetch={false}>← Reconciliation and review</Link>
+    <div className={styles.kicker}>Synthetic case · General medicine</div>
     <h1>Encounter evidence brief</h1>
     <p>Medication history as of {brief.asOf} · Case <code>{result.cases[0].subjectRef}</code></p>
-    <section className="synthetic-case-panel">
+    <nav className={styles.tabs} aria-label="Brief sections">
+      <a href="#timeline">Timeline</a><a href="#coverage">Coverage</a><a href="#proof">Proof</a><a href="#assessments">Assessments</a>
+    </nav>
+    <section className={styles.panel}>
       <h2>Unresolved evidence</h2>
       {brief.conflicts.map(item => <article key={item.key}>
         <h3>{item.medication.display} {item.medication.strength} · Conflicting reports</h3>
@@ -53,7 +35,9 @@ export default async function EncounterPage({ params, searchParams }: {
       <p><a href="#coverage">{brief.missingCoverage} of {brief.coverage.length} required sources lack complete coverage</a></p>
       {brief.stale && <p>The evidence was stale at evaluation time.</p>}
       <p>Proposed status <strong>{brief.expectedStatus}</strong> · {brief.claimSupported ? "Supported by the stored proof" : "Unproven"} · <a href="#proof">{result.proof.status}</a></p>
-      <article className="synthetic-evidence-group">
+      </section>
+    <section className={styles.split}>
+      <article id="timeline" className={styles.panel}>
         <h2>Source timeline</h2>
         {brief.timeline.map(item => <div key={item.id} id={item.id}>
           <h3>{item.source.displayName} · {item.assertedStatus}</h3>
@@ -61,7 +45,7 @@ export default async function EncounterPage({ params, searchParams }: {
           <p>Source record <code>{item.source.sourceRecordId}</code></p>
         </div>)}
       </article>
-      <article id="coverage" className="synthetic-evidence-group">
+      <article id="coverage" className={styles.panel}>
         <h2>Coverage by source</h2>
         {brief.coverage.map(item => <div key={item.sourceId}>
           <h3>{item.name}</h3>
@@ -70,7 +54,7 @@ export default async function EncounterPage({ params, searchParams }: {
             item.records.map(record => <p key={record.id}>{record.completeness} · {record.limitations.join(" ")}</p>)}
         </div>)}
       </article>
-      <article id="proof" className="synthetic-evidence-group">
+      <article id="proof" className={styles.panel}>
         <h2>Claim proof · {result.proof.status}</h2>
         <p>{result.proofId} · Evaluated {result.proof.evaluatedAt}</p>
         <ul>{result.proof.reasons.map(reason => <li key={reason}>{reason}</li>)}</ul>
@@ -80,7 +64,7 @@ export default async function EncounterPage({ params, searchParams }: {
           <p>Payload digest <code>{result.importProvenance.payloadDigest}</code></p>
         </details> : <p>Direct fixture publication. No import receipt is linked.</p>}
       </article>
-      <article className="synthetic-evidence-group">
+      <article id="assessments" className={styles.panel}>
         <h2>Assessments</h2>
         {result.alreadyReviewed && <p>Your assessment is recorded.</p>}
         <p>Assessments leave the original evidence and conflicts unchanged.</p>
@@ -89,8 +73,8 @@ export default async function EncounterPage({ params, searchParams }: {
           <ul>{result.reviewHistory.slice(0,50).map(entry => <li key={entry.requestId}>{entry.actorDisplayName} · {entry.outcome} · {entry.rationaleCode.replaceAll("_"," ")} · {entry.recordedAt}</li>)}</ul>}
         {(result.reviewHistory?.length ?? 0)>50 && <p>Showing the latest 50 assessments.</p>}
       </article>
-      <p>This fabricated case supplies medication evidence only. Symptoms, diagnoses, allergies, vital signs, labs and treatment plans are outside its scope.</p>
     </section>
-    <Link href={caseHref}>Return to the case</Link>
-  </main>;
+    <p>This fabricated case supplies medication evidence only. Symptoms, diagnoses, allergies, vital signs, labs and treatment plans are outside its scope.</p>
+    <Link prefetch={false} href={caseHref}>Return to the case</Link>
+  </ClinicalShell>;
 }

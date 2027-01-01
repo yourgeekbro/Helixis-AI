@@ -1,3 +1,5 @@
+import { ClinicalShell } from "../../components/clinical/clinical-shell";
+import styles from "../../components/clinical/clinical.module.css";
 import Link from "next/link";
 import { cookies } from "next/headers";
 import { getPostgresAuthDatabase } from "../../lib/server/auth/postgres-auth-runtime";
@@ -32,46 +34,53 @@ export default async function DashboardPage({ searchParams }: {
       }
     }
   }
-  return <main className="workspace-gate">
-    <Link className="portal-brand" href="/">helixis<span>.</span></Link>
-    <div className="portal-eyebrow">SHARED ORGANIZATION DASHBOARD</div>
-    <h1>Welcome to Helixis</h1>
-    <p>Signed in as {session.principal.displayName}. Choose an organization from your active memberships, or enter an identifier supplied by your administrator. A selection never grants membership.</p>
-    <section aria-label="Your organizations">
-      <h2>Your organizations</h2>
-      {!directory.ok ? <p role="status">Organization directory unavailable. You can still enter a known identifier.</p> :
-        directory.organizations.length === 0 ? <p>No active organization memberships found. Contact your administrator to get access.</p> :
-        <ul className="workspace-links">{directory.organizations.map(org =>
-          <li key={org.tenantId}><Link href={"/dashboard?tenantId=" + encodeURIComponent(org.tenantId)}>{org.name}</Link></li>
-        )}</ul>}
-      {directory.ok && directory.truncated && <p>Showing the first 100 organizations. Enter a known identifier to open another.</p>}
-    </section>
-    <div className="workspace-links"><Link href="/accept-invitation">Accept an invitation</Link><Link href="/organization-onboarding">Request an organization</Link></div>
-    <form action="/dashboard" method="get" className="dashboard-organization-form">
-      <label htmlFor="tenant-id">Organization identifier</label>
-      <div><input id="tenant-id" name="tenantId" maxLength={128} required placeholder="Organization ID" defaultValue={selected?.ok ? selected.tenantId : ""} />
-        <button className="portal-button" type="submit">Open organization</button></div>
-    </form>
+  return <ClinicalShell name={session.principal.displayName} current="Dashboard">
+    <div className={styles.kicker}>Workspace overview</div>
+    <h1>{selected?.ok ? selected.name : "Your dashboard"}</h1>
+    <p>{selected?.ok ? "Choose an assigned facility to continue." : "Select an active organization or accept an invitation to get started."}</p>
     {selected && !selected.ok && <div className="auth-blocked" role="status">
-      <strong>{selected.reason === "UNAVAILABLE" ? "Organization directory unavailable" : "Organization access not available"}</strong>
-      <span>No organization information has been loaded. Check your identifier and contact your administrator if necessary.</span>
+      <strong>{selected.reason==="UNAVAILABLE" ? "Organization directory unavailable" : "Organization access not available"}</strong>
+      <span>Check the identifier or contact your administrator.</span>
     </div>}
-    {selected?.ok && <section className="dashboard-organization-result" aria-label="Selected organization">
-      <h2>{selected.name}</h2>
-      <p>Active membership verified. Access is checked again at each destination.</p>
-      <div className="workspace-links">
-        {selected.administration && <Link href={"/organizations/" + encodeURIComponent(selected.tenantId)}>Organization administration</Link>}
+    {selected?.ok && <section className={styles.panel} aria-label="Selected organization">
+      <div className={styles.actions}>
+        <h2>Assigned active facilities</h2>
+        {selected.administration && <Link href={"/organizations/"+encodeURIComponent(selected.tenantId)}>Organization administration</Link>}
       </div>
-      <h3>Assigned active facilities</h3>
-      {selected.facilities.length === 0 ? <p>No active facility assignments.</p> :
-        <ul>{selected.facilities.map(facility => <li key={facility.facilityId}>{facility.name}
-          {selected.integration && <Link href={"/integrations/" + encodeURIComponent(selected.tenantId) + "?facilityId=" + encodeURIComponent(facility.facilityId)}>Integration console</Link>}
-          {selected.clinical && <Link href={"/clinical/" + encodeURIComponent(selected.tenantId) + "?facilityId=" + encodeURIComponent(facility.facilityId)}>Synthetic clinical workspace</Link>}
-        </li>)}</ul>}
-      <div className="auth-blocked"><strong>Live data access remains disabled</strong><span>No live patient or integration data is exposed. Synthetic clinical cases require their own facility and case grants.</span></div>
+      {!selected.facilities.length && <p>No active facility assignments.</p>}
+      {selected.facilities.map(facility=>{
+        const scope=encodeURIComponent(selected.tenantId)+"?facilityId="+encodeURIComponent(facility.facilityId);
+        return <div key={facility.facilityId} className={styles.facility}>
+          <strong>{facility.name}</strong>
+          {selected.integration && <Link href={"/integrations/"+scope}>Integration console</Link>}
+          {selected.clinical && <Link prefetch={false} className={styles.primary} href={"/clinical/"+scope}>Synthetic clinical workspace</Link>}
+        </div>;
+      })}
     </section>}
-    <div className="workspace-links"><Link href="/sign-in">Account</Link><Link href="/demo">Synthetic clinical demo</Link>
-      <form action="/api/auth/logout" method="post"><button className="portal-button portal-button-outline" type="submit">Sign out</button></form>
+    <div className={styles.split}>
+      <section className={styles.panel}>
+        <h2>Your organizations</h2>
+        {!directory.ok ? <p role="status">Directory unavailable. Enter a known identifier below.</p> :
+          directory.organizations.length===0 ? <p>No active memberships found.</p> :
+          <ul className={styles.rows}>{directory.organizations.map(org=>
+            <li key={org.tenantId}><Link href={"/dashboard?tenantId="+encodeURIComponent(org.tenantId)}
+              aria-current={selected?.ok && selected.tenantId===org.tenantId?"true":undefined}>{org.name}<span>→</span></Link></li>
+          )}</ul>}
+        {directory.ok && directory.truncated && <p>Showing the first 100 organizations.</p>}
+        <details><summary>Open by organization identifier</summary>
+          <form action="/dashboard" method="get" className={styles.tools}>
+            <input aria-label="Organization identifier" name="tenantId" maxLength={128} required placeholder="Organization ID"/>
+            <button type="submit">Open</button>
+          </form>
+        </details>
+      </section>
+      <section className={styles.panel}>
+        <h2>Access and invitations</h2>
+        <p>Clinical cases require a separate assignment. Live data access remains disabled.</p>
+        <div className={styles.actions}><Link href="/accept-invitation">Accept an invitation</Link>
+          <Link href="/organization-onboarding">Request an organization</Link></div>
+      </section>
     </div>
-  </main>;
+    <div className={styles.actions}><Link href="/sign-in">Account</Link><Link href="/demo">Public synthetic demo ↗</Link></div>
+  </ClinicalShell>;
 }

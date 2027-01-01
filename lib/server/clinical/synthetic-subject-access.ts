@@ -15,11 +15,12 @@ export const syntheticSubjectRef = (value: unknown): value is string =>
 const scopeId = (value: unknown): value is string =>
   typeof value === "string" && /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(value);
 
-export type SyntheticSubject = { subjectRef: string; facilityId: string; caseCode: typeof syntheticCaseCode; canReadEvidence: boolean; canPrepare?:boolean; publication?: SyntheticEvidencePublication; reviewAllowed?: boolean; alreadyReviewed?: boolean; reviewHistory?: SyntheticReviewHistoryEntry[]; importProvenance?: SyntheticImportProvenance };
+export type CaseProgress = "Awaiting publication" | "Published" | "To review" | "Reviewed";
+export type SyntheticSubject = { progress?: CaseProgress; subjectRef: string; facilityId: string; caseCode: typeof syntheticCaseCode; canReadEvidence: boolean; canPrepare?:boolean; publication?: SyntheticEvidencePublication; reviewAllowed?: boolean; alreadyReviewed?: boolean; reviewHistory?: SyntheticReviewHistoryEntry[]; importProvenance?: SyntheticImportProvenance };
 export interface SyntheticSubjectQuery {
   tenantId: string; facilityId: string; membershipId: string;
   issuer: string; subject: string; sessionRef: string; opaqueCookie: string;
-  subjectRef?: string; includeEvidence?: boolean; includeReview?: boolean; includeAudit?: boolean; requireEncounter?:boolean;
+  subjectRef?: string; listEvidence?: boolean; listReviews?: boolean; includeEvidence?: boolean; includeReview?: boolean; includeAudit?: boolean; requireEncounter?:boolean;
 }
 export interface SyntheticSubjectRepository {
   readAuthorizedCases(input: SyntheticSubjectQuery): Promise<SyntheticSubject[]>;
@@ -55,6 +56,10 @@ export async function resolveSyntheticClinicalWorkspace(
       ...(requested ? {requireEncounter:true} : {}), membershipId: access.access.membership.membershipId,
       issuer: session.principal.issuer, subject: session.principal.subject,
       sessionRef: session.sessionRef, opaqueCookie,
+      ...(input.subjectRef === undefined ? {
+        listEvidence: access.access.permissions.has("clinical.evidence.read"),
+        listReviews: access.access.permissions.has("clinical.evidence.review"),
+      } : {}),
       includeEvidence: input.subjectRef !== undefined && access.access.permissions.has("clinical.evidence.read"),
       includeReview: input.subjectRef !== undefined && access.access.permissions.has("clinical.evidence.review"),
       includeAudit: input.subjectRef !== undefined && access.access.permissions.has("clinical.audit.read"),
@@ -77,7 +82,16 @@ export async function resolveSyntheticClinicalWorkspace(
       policy: {asOf: syntheticEvaluationTime, staleAfterMs: syntheticStaleAfterMs},
     }) : null;
     // Never return a raw publication in the case listing or denied result.
-    const safeCases = cases.slice(0,100).map(({canPrepare: _canPrepare,publication: _publication,reviewAllowed: _reviewAllowed,alreadyReviewed: _alreadyReviewed,reviewHistory: _reviewHistory,importProvenance: _importProvenance,...item}) => item);
+    const safeCases = cases.slice(0,100).map(item => {
+      const canReadEvidence = item.canReadEvidence && access.access.permissions.has("clinical.evidence.read");
+      const canReview = access.access.permissions.has("clinical.evidence.review");
+      const progress = item.progress === "Reviewed" || item.progress === "To review"
+        ? canReview ? item.progress : "Published" : item.progress;
+      return {
+        subjectRef:item.subjectRef, facilityId:item.facilityId, caseCode:item.caseCode, canReadEvidence,
+        ...(input.subjectRef === undefined && canReadEvidence && progress ? {progress} : {}),
+      };
+    });
     const reviewer = publication !== null && access.access.permissions.has("clinical.evidence.review");
     const reviewAllowed = reviewer && cases[0].reviewAllowed === true && authorizeSessionPermission(session,"clinical.evidence.review",now()).allowed;
     const alreadyReviewed = reviewer && cases[0].alreadyReviewed === true;
