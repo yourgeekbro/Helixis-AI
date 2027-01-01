@@ -60,8 +60,12 @@ public final class SamlRequestController {
                 .body(new StartResponse(
                         redirect.toASCIIString(),
                         provider.version(),
+                        provider.idpEntityId(),
+                        provider.idpSsoUrl().toString(),
                         provider.spEntityId(),
                         provider.assertionConsumerServiceUrl().toString(),
+                        Math.toIntExact(provider.maxAuthenticationAge().toSeconds()),
+                        provider.authnRequestsSigned(),
                         transaction.requestId()));
     }
 
@@ -82,14 +86,20 @@ public final class SamlRequestController {
     public record StartResponse(
             String redirectUri,
             long providerVersion,
+            String idpEntityId,
+            String idpSsoUrl,
             String spEntityId,
             String acsUrl,
+            int maxAuthenticationAgeSeconds,
+            boolean authnRequestsSigned,
             String authnRequestId) {
         @Override
         public String toString() {
             return "StartResponse[redirectUri=<redacted>, providerVersion=" + providerVersion
+                    + ", idpEntityId=" + idpEntityId + ", idpSsoUrl=<redacted>"
                     + ", spEntityId=" + spEntityId + ", acsUrl=" + acsUrl
                     + ", authnRequestId=" + authnRequestId + "]";
+
         }
     }
 }
