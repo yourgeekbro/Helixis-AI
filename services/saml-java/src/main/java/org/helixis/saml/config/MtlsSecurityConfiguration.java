@@ -22,10 +22,17 @@ public class MtlsSecurityConfiguration {
     }
 
     @Bean
+    SamlInternalRequestBodyLimitFilter samlInternalRequestBodyLimitFilter(
+            SamlServiceProperties properties) {
+        return new SamlInternalRequestBodyLimitFilter(properties);
+    }
+
+    @Bean
     @Order(1)
     SecurityFilterChain samlWorkloadSecurityFilterChain(
             HttpSecurity http,
-            WorkloadIdentityCertificateFilter workloadIdentityFilter) throws Exception {
+            WorkloadIdentityCertificateFilter workloadIdentityFilter,
+            SamlInternalRequestBodyLimitFilter bodyLimitFilter) throws Exception {
         http
             .securityMatcher("/internal/v1/saml/**")
             .csrf(csrf -> csrf.disable())
@@ -36,7 +43,8 @@ public class MtlsSecurityConfiguration {
             .logout(logout -> logout.disable())
             .authorizeHttpRequests(authorize -> authorize
                 .anyRequest().hasRole("SAML_WORKLOAD"))
-            .addFilterBefore(workloadIdentityFilter, AnonymousAuthenticationFilter.class);
+            .addFilterBefore(workloadIdentityFilter, AnonymousAuthenticationFilter.class)
+            .addFilterAfter(bodyLimitFilter, AnonymousAuthenticationFilter.class);
         return http.build();
     }
 }
