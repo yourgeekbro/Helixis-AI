@@ -1,4 +1,4 @@
--- P89.7: permit audited zero-downtime IdP signing-key rollover.
+-- P89.7: permit audited enabled-provider IdP signing-key overlap and rollover.
 -- Every trust-set mutation increments the provider version in the same
 -- transaction. The read-side registry uses REPEATABLE READ so provider
 -- configuration and its certificate set are observed from one snapshot.
