@@ -46,6 +46,46 @@ public final class JdbcSamlProtocolStateStore implements SamlProtocolStateStore 
         });
     }
 
+
+    @Override
+    public Optional<SamlAuthenticationTransaction> findOutstandingTransaction(
+            String tenantId,
+            String providerId,
+            long providerVersion,
+            String stateDigest,
+            String browserCorrelationDigest) {
+        requireTenant(tenantId);
+        requireProvider(providerId);
+        SamlAuthenticationTransaction.requireDigest(stateDigest, "stateDigest");
+        SamlAuthenticationTransaction.requireDigest(browserCorrelationDigest, "browserCorrelationDigest");
+        if (providerVersion < 1) {
+            throw new IllegalArgumentException("providerVersion must be positive");
+        }
+        return Optional.ofNullable(transactions.execute(status -> {
+            setTenant(tenantId);
+            List<SamlAuthenticationTransaction> matches = jdbc.query("""
+                    SELECT state_digest,tenant_id,provider_id,provider_version,request_id,
+                           sp_entity_id,acs_url,browser_correlation_digest,created_at,expires_at
+                    FROM public.helixis_saml_authentication_transactions
+                    WHERE state_digest=? AND tenant_id=? AND provider_id=?
+                      AND provider_version=? AND browser_correlation_digest=?
+                      AND expires_at > clock_timestamp()
+                    """, (rs, rowNum) -> new SamlAuthenticationTransaction(
+                            rs.getString("state_digest"),
+                            rs.getString("tenant_id"),
+                            rs.getString("provider_id"),
+                            rs.getLong("provider_version"),
+                            rs.getString("request_id"),
+                            rs.getString("sp_entity_id"),
+                            URI.create(rs.getString("acs_url")),
+                            rs.getString("browser_correlation_digest"),
+                            rs.getTimestamp("created_at").toInstant(),
+                            rs.getTimestamp("expires_at").toInstant()),
+                    stateDigest, tenantId, providerId, providerVersion, browserCorrelationDigest);
+            return matches.isEmpty() ? null : matches.getFirst();
+        }));
+    }
+
     @Override
     public Optional<SamlAuthenticationTransaction> consumeValidatedResponse(
             String tenantId,
