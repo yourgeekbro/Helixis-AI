@@ -332,6 +332,8 @@ async function verifyDatabaseSchema(client, migrations) {
     "helixis_institution_connection_authorizations",
     "helixis_source_receipts",
     "helixis_import_events",
+    "helixis_synthetic_clinical_subjects",
+    "helixis_synthetic_clinical_subject_grants",
   ];
   const relationResult = await client.query(
     "SELECT expected.name, to_regclass('public.' || quote_ident(expected.name))::text AS relation " +
@@ -533,6 +535,20 @@ async function verifyDatabaseSchema(client, migrations) {
     fail("MIGRATION_SCHEMA_CHECK_FAILED", "Session organization directory execution boundary is missing or unsafe.");
   }
 
+  const syntheticRls = await client.query(
+    "SELECT c.relname,c.relrowsecurity,c.relforcerowsecurity," +
+    "EXISTS (SELECT 1 FROM pg_policy p WHERE p.polrelid=c.oid AND p.polname=CASE " +
+    "WHEN c.relname='helixis_synthetic_clinical_subjects' THEN 'helixis_synthetic_subject_tenant' " +
+    "ELSE 'helixis_synthetic_subject_grant_tenant' END) AS tenant_policy " +
+    "FROM pg_class c JOIN pg_namespace n ON c.relnamespace=n.oid " +
+    "WHERE n.nspname='public' AND c.relname=ANY($1::text[])",
+    [["helixis_synthetic_clinical_subjects","helixis_synthetic_clinical_subject_grants"]],
+  );
+  if (syntheticRls.rows.length !== 2 || syntheticRls.rows.some(row =>
+    !row.relrowsecurity || !row.relforcerowsecurity || !row.tenant_policy)) {
+    fail("MIGRATION_SCHEMA_CHECK_FAILED", "Synthetic subject and grant tables must enforce tenant RLS.");
+  }
+
   const oidcConstraint = await client.query(
     "SELECT 1 FROM pg_constraint " +
     "WHERE conrelid='public.helixis_oidc_authorization_transactions'::regclass " +
@@ -553,6 +569,7 @@ async function verifyDatabaseSchema(client, migrations) {
       executorRolePrivilegesAndMemberships: true,
       oidcStorageFormatConstraint: true,
       sessionOrganizationDirectory: true,
+      syntheticSubjectRls: true,
       oidcProviderRegistryRls: true,
       oidcProviderAdminAudit: true,
       sourceReceiptAuthorizationBinding: true,

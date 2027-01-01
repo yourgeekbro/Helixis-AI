@@ -322,6 +322,15 @@
         "0008_oidc_sessions.sql",
         "0009_tenant_authorization.sql"
       ]
+    },
+    {
+      "id": "0037_synthetic_clinical_subject_access.sql",
+      "filename": "0037_synthetic_clinical_subject_access.sql",
+      "sequence": 39,
+      "dependsOn": [
+        "0009_tenant_authorization.sql",
+        "0036_session_organization_directory.sql"
+      ]
     }
   ]
 }

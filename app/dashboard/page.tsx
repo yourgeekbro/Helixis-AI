@@ -66,9 +66,9 @@ export default async function DashboardPage({ searchParams }: {
       <h3>Assigned active facilities</h3>
       {selected.facilities.length === 0 ? <p>No active facility assignments.</p> :
         <ul>{selected.facilities.map(facility => <li key={facility.facilityId}>{facility.name}
-          {selected.clinical && <Link href={"/clinical/" + encodeURIComponent(selected.tenantId) + "?facilityId=" + encodeURIComponent(facility.facilityId)}>Clinical workspace (not activated)</Link>}
+          {selected.clinical && <Link href={"/clinical/" + encodeURIComponent(selected.tenantId) + "?facilityId=" + encodeURIComponent(facility.facilityId)}>Synthetic clinical workspace</Link>}
         </li>)}</ul>}
-      <div className="auth-blocked"><strong>Product data access remains disabled</strong><span>No patient or integration data is exposed by this dashboard or the current product placeholder pages.</span></div>
+      <div className="auth-blocked"><strong>Live data access remains disabled</strong><span>No live patient or integration data is exposed. Synthetic clinical cases require their own facility and case grants.</span></div>
     </section>}
     <div className="workspace-links"><Link href="/sign-in">Account</Link><Link href="/demo">Synthetic clinical demo</Link>
       <form action="/api/auth/logout" method="post"><button className="portal-button portal-button-outline" type="submit">Sign out</button></form>
