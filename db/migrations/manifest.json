@@ -306,8 +306,8 @@
       ]
     },
     {
-      "id": "0035_saml_zero_downtime_key_rollover.sql",
-      "filename": "0035_saml_zero_downtime_key_rollover.sql",
+      "id": "0035_saml_enabled_provider_key_rollover.sql",
+      "filename": "0035_saml_enabled_provider_key_rollover.sql",
       "sequence": 37,
       "dependsOn": [
         "0033_saml_provider_admin_lifecycle.sql",
