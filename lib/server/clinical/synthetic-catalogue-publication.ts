@@ -74,6 +74,7 @@ export function expectedSyntheticCataloguePublication(caseCode: string): Synthet
 
   const reconciliation = reconcileMedicationEvidence({
     assertions: evidence.assertions, coverage: evidence.coverage,
+    coveragePlans:fixture.expectations.map(item=>({medication:item.claim.medication,requirements:item.claim.coverageRequirements})),
     policy: {asOf: syntheticCatalogueAsOf, staleAfterMs: syntheticCatalogueStaleAfterMs},
   });
   if (reconciliation.groups.length !== fixture.expectations.length) {

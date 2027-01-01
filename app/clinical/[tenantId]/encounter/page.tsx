@@ -29,10 +29,11 @@ export default async function EncounterPage(props:ClinicalPageProps) {
       <h2>Unresolved evidence</h2>
       {brief.conflicts.map(item => <article key={item.key}>
         <h3>{item.medication.display} {item.medication.strength} · Conflicting reports</h3>
-        <p>The sources disagree. The current medication status remains unresolved.</p>
+        {item.currentConflict && <p>The effective sources disagree. The current medication status remains unresolved.</p>}
+        {item.historicalConflict && <p>Earlier overlapping source reports disagree; historical uncertainty remains.</p>}
         {item.references.map(id => <p key={id}><a href={"#"+id}>{id}</a></p>)}
       </article>)}
-      <p><a href="#coverage">{brief.missingCoverage} of {brief.coverage.length} required sources lack complete coverage</a></p>
+      <p><a href="#coverage">{brief.missingCoverage} of {brief.coverage.length} required source windows lack current complete coverage</a></p>
       {brief.stale && <p>The evidence was stale at evaluation time.</p>}
       {result.proof && <p>Proposed status <strong>{brief.expectedStatus}</strong> · {brief.claimSupported ? "Supported by the stored proof" : "Unproven"} · <a href="#proof">{result.proof.status}</a></p>}
       {!result.proof && <p>Inspect each medication’s <a href="#proof">separate claim proof</a>. An unresolved report is not a treatment recommendation.</p>}
@@ -48,18 +49,21 @@ export default async function EncounterPage(props:ClinicalPageProps) {
       </article>
       <article id="coverage" className={styles.panel}>
         <h2>Coverage by source</h2>
-        {brief.coverage.map(item => <div key={item.sourceId}>
-          <h3>{item.name}</h3>
+        {brief.coverage.map((item,index) => <div key={item.sourceId+":"+index}>
+          <h3>{item.medication} · {item.name}</h3>
+          <p>{item.scope.replaceAll("_"," ")} · <strong>{item.state.replaceAll("_"," ")}</strong></p>
           <p>Required period from {item.from} to {item.to}</p>
+          {item.reasons.map(reason=><p key={reason}>{reason}</p>)}
           {item.records.length===0 ? <p>No matching coverage record.</p> :
-            item.records.map(record => <p key={record.id}>{record.completeness} · {record.limitations.join(" ")}</p>)}
+            item.records.map(record => <p key={record.id}>{record.completeness} · queried {record.queriedAt} · {record.limitations.join(" ")}</p>)}
         </div>)}
       </article>
       <article id="proof" className={styles.panel}>
-        {result.proofs.map(({proofId,proof})=><div key={proofId}>
+        {result.proofs.map(({proofId,proof,currentSupport})=><div key={proofId}>
           <h2>Claim proof · {proof.status}</h2>
           {!result.proof && <p>{proof.statement}</p>}
           <p>{proofId} · Evaluated {proof.evaluatedAt}</p>
+          <p>Scoped support: {currentSupport?"Established by supplied evidence":"Not established"}.</p>
           <ul>{proof.reasons.map(reason => <li key={reason}>{reason}</li>)}</ul>
         </div>)}
         {result.importProvenance ? <details><summary>Offline synthetic import</summary>

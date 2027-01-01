@@ -4,7 +4,7 @@ import type { SyntheticReviewHistoryEntry } from "./synthetic-review";
 import { validateSyntheticImportProvenance, type SyntheticImportProvenance } from "../integration/synthetic-source-artifact";
 import type { ProductAccessDependencies } from "../auth/product-access";
 import { authorizeClinicalWorkspace } from "../auth/product-access";
-import { reconcileMedicationEvidence } from "../../domain/clinical/reconciliation";
+import { isStoredClaimSupportCurrent, reconcileMedicationEvidence } from "../../domain/clinical/reconciliation";
 import { validateSyntheticPublication, syntheticEvaluationTime, syntheticStaleAfterMs, syntheticProofId, type SyntheticEvidencePublication } from "./synthetic-evidence-publication";
 import { catalogueProofId, isSyntheticCatalogueCaseCode, validateSyntheticCataloguePublication, type SyntheticCatalogueCaseCode, type SyntheticCataloguePublication } from "./synthetic-catalogue-publication";
 import { syntheticCatalogueStaleAfterMs } from "../../domain/clinical/fixtures/synthetic-case-catalogue";
@@ -29,7 +29,7 @@ export interface SyntheticSubjectRepository {
 }
 export type SyntheticWorkspaceResult =
   | { ok: false; reason: "DENIED" | "UNAVAILABLE" }
-  | { ok: true; encounterAllowed:boolean; encounter:ReturnType<typeof prepareEncounter>|ReturnType<typeof prepareCatalogueEncounter>|null; cases: SyntheticSubject[]; truncated: boolean; reconciliation: MedicationReconciliationResult | null; evidenceState: "NOT_REQUESTED" | "DENIED" | "UNPUBLISHED" | "PUBLISHED"; proof: ClaimProof | null; proofId: string | null; proofs: Array<{proofId:string;proof:ClaimProof}>; reviewAllowed: boolean; alreadyReviewed: boolean; reviewHistory: SyntheticReviewHistoryEntry[] | null; importProvenance: SyntheticImportProvenance | null };
+  | { ok: true; encounterAllowed:boolean; encounter:ReturnType<typeof prepareEncounter>|ReturnType<typeof prepareCatalogueEncounter>|null; cases: SyntheticSubject[]; truncated: boolean; reconciliation: MedicationReconciliationResult | null; evidenceState: "NOT_REQUESTED" | "DENIED" | "UNPUBLISHED" | "PUBLISHED"; proof: ClaimProof | null; proofId: string | null; proofs: Array<{proofId:string;proof:ClaimProof;currentSupport:boolean}>; reviewAllowed: boolean; alreadyReviewed: boolean; reviewHistory: SyntheticReviewHistoryEntry[] | null; importProvenance: SyntheticImportProvenance | null };
 
 /** The session/cookie must come from the authenticated server request. No real
  * subject mapping, raw evidence table reads, or clinical decision writes occur here. */
@@ -86,6 +86,9 @@ export async function resolveSyntheticClinicalWorkspace(
     const evidenceState = !input.subjectRef ? "NOT_REQUESTED" : !permitted ? "DENIED" : !evidence ? "UNPUBLISHED" : "PUBLISHED";
     const reconciliation = evidence ? reconcileMedicationEvidence({
       assertions: evidence.assertions, coverage: evidence.coverage,
+      coveragePlans: (catalogue?.claims.map(item=>item.claim) ?? (publication?[publication.claim]:[])).map(claim=>({
+        medication:claim.medication,requirements:claim.coverageRequirements,
+      })),
       policy: catalogue ? {asOf:catalogue.evaluatedAt,staleAfterMs:syntheticCatalogueStaleAfterMs}
         : {asOf:syntheticEvaluationTime,staleAfterMs:syntheticStaleAfterMs},
     }) : null;
@@ -107,8 +110,9 @@ export async function resolveSyntheticClinicalWorkspace(
     const encounter = requested && reconciliation
       ? catalogue ? prepareCatalogueEncounter(catalogue,reconciliation)
         : publication ? prepareEncounter(publication,reconciliation) : null : null;
-    const proofs=publication ? [{proofId:syntheticProofId,proof:publication.proof}]
+    const stored=publication ? [{proofId:syntheticProofId,proof:publication.proof}]
       : catalogue ? catalogue.claims.map(item=>({proofId:catalogueProofId(item.claim.id),proof:item.proof})) : [];
+    const proofs=stored.map(item=>({...item,currentSupport:!!reconciliation&&isStoredClaimSupportCurrent(item.proof,reconciliation)}));
     return {ok:true,encounter,encounterAllowed:encounterAllowed && !!evidence,cases:safeCases,truncated:cases.length>100,reconciliation,evidenceState,
       proof:publication?.proof ?? null,proofId:publication ? syntheticProofId : null,proofs,reviewAllowed,alreadyReviewed,reviewHistory,
       importProvenance:publication && cases[0].importProvenance ? validateSyntheticImportProvenance(cases[0].importProvenance) : null};

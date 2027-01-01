@@ -1,5 +1,4 @@
 import {
-  assessMedicationEvidence,
   type AssessmentPolicy,
   type ClinicalState,
   type CoverageRecord,
@@ -7,6 +6,8 @@ import {
   type MedicationAssertion,
   type ReconciliationDecision,
 } from "./medication";
+import { assessScopedMedicationEvidence, type ScopedMedicationAssessment } from "./scoped-medication-assessment";
+import type { CoverageRequirement } from "./claim-proof";
 
 export type MedicationIdentity = {
   conceptId?: string;
@@ -31,6 +32,7 @@ export interface MedicationReconciliationGroup {
   /** Original source assertions, in deterministic order; never deduplicated or rewritten. */
   assertions: MedicationAssertion[];
   assessment: EvidenceAssessment;
+  evidenceInspection: Omit<ScopedMedicationAssessment,"assessment">;
   duplicateClusters: DuplicateAssertionCluster[];
   review: {
     coverage: ReviewCoverage;
@@ -154,8 +156,13 @@ export function reconcileMedicationEvidence(args: {
   assertions: MedicationAssertion[];
   coverage: CoverageRecord[];
   decisions?: ReconciliationDecision[];
+  coveragePlans?: Array<{medication:MedicationIdentity; requirements:CoverageRequirement[]}>;
   policy: AssessmentPolicy;
 }): MedicationReconciliationResult {
+  if(new Set(args.assertions.map(a=>a.id)).size!==args.assertions.length)
+    throw Error("Duplicate assertion identifiers across reconciliation input.");
+  if(new Set(args.coverage.map(c=>c.id)).size!==args.coverage.length)
+    throw Error("Duplicate coverage identifiers across reconciliation input.");
   const grouped = new Map<string, MedicationAssertion[]>();
   for (const assertion of args.assertions) {
     const key = medicationIdentityKey({
@@ -167,6 +174,13 @@ export function reconcileMedicationEvidence(args: {
     const members = grouped.get(key) ?? [];
     members.push(assertion);
     grouped.set(key, members);
+  }
+
+  const plans=new Map<string,CoverageRequirement[]>();
+  for(const plan of args.coveragePlans??[]) {
+    const key=medicationIdentityKey(plan.medication);
+    if(plans.has(key)) throw Error("Multiple coverage plans for one medication identity.");
+    plans.set(key,plan.requirements);
   }
 
   const decisions = args.decisions ?? [];
@@ -210,14 +224,15 @@ export function reconcileMedicationEvidence(args: {
         ...(firstMedication.form ? { form: firstMedication.form } : {}),
       };
 
+      const {assessment,...evidenceInspection}=assessScopedMedicationEvidence({
+        assertions,coverage:args.coverage,policy:args.policy,
+        ...(args.coveragePlans!==undefined?{requirements:plans.get(groupKey)??[]}:{}),
+      });
       return {
         groupKey,
         medication,
         assertions,
-        assessment: assessMedicationEvidence(
-          { assertions, coverage: args.coverage },
-          args.policy,
-        ),
+        assessment,evidenceInspection,
         duplicateClusters: findDuplicateClusters(assertions, groupKey),
         review: {
           coverage: reviewCoverage,
@@ -255,4 +270,25 @@ export function reconciliationAttentionLabel(
   if (state === "STALE") return "Evidence may be out of date";
   if (reviewCoverage !== "REVIEWED") return "Human review required";
   return "Evidence aligned; review recorded";
+}
+
+/** A frozen proof never overrides a more conservative current assessment.
+ * This comparison does not rewrite the proof or assert clinical truth. */
+export function isStoredClaimSupportCurrent(
+  proof:import("./claim-proof").ClaimProof,
+  result:MedicationReconciliationResult,
+):boolean {
+  if (proof.status!=="PROVEN" || Object.keys(proof.checks).length!==7 || !Object.values(proof.checks).every(value=>value===true) ||
+      proof.evaluatedAt!==result.evaluatedAt || !proof.evidenceAssertionIds.length) return false;
+  const cited=new Set(proof.evidenceAssertionIds);
+  if(cited.size!==proof.evidenceAssertionIds.length) return false;
+  const group=result.groups.find(item=>item.assertions.length===cited.size&&item.assertions.every(a=>cited.has(a.id)));
+  if(group?.assessment.state!=="SUPPORTED" || proof.evidenceSources.length!==cited.size ||
+     new Set(proof.evidenceSources.map(source=>source.assertionId)).size!==cited.size) return false;
+  return group.assertions.every(assertion=>proof.evidenceSources.some(source=>
+    source.assertionId===assertion.id&&source.sourceId===assertion.source.id&&
+    source.sourceRecordId===assertion.source.sourceRecordId&&source.sourceDisplayName===assertion.source.displayName&&
+    source.sourceKind===assertion.source.kind&&source.capturedAt===assertion.source.capturedAt&&
+    source.assertedStatus===assertion.assertedStatus&&source.effectiveFrom===assertion.temporal.effectiveFrom&&
+    source.effectiveTo===assertion.temporal.effectiveTo&&source.recordedAt===assertion.temporal.recordedAt));
 }
