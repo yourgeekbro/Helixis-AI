@@ -165,7 +165,7 @@ final class SyntheticSamlFixtures {
             throw new IllegalArgumentException("Synthetic IdP metadata certificate does not match the generated test key");
         }
         String pem = "-----BEGIN CERTIFICATE-----\n"
-                + Base64.getMimeEncoder(64, new byte[]{'\\n'}).encodeToString(encodedCertificate)
+                + Base64.getMimeEncoder(64, new byte[]{'\n'}).encodeToString(encodedCertificate)
                 + "\n-----END CERTIFICATE-----\n";
         String fingerprint = HexFormat.of().formatHex(
                 MessageDigest.getInstance("SHA-256").digest(metadataCertificate.getEncoded()));
