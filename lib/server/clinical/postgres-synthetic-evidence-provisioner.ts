@@ -2,7 +2,7 @@ import type { AuthTransactionalDatabase } from "../auth/postgres-auth-repository
 import { PostgresMedicationEvidenceRepository } from "../../domain/clinical/postgres-evidence-repository";
 import { PostgresClaimProofRepository } from "../../domain/clinical/postgres-claim-proof-repository";
 import { PostgresClaimProofReadRepository } from "../../domain/clinical/postgres-claim-proof-read-repository";
-import { expectedSyntheticPublication, syntheticProofId, validateSyntheticPublication } from "./synthetic-evidence-publication";
+import { expectedSyntheticPublication, syntheticProofId, validateSyntheticPublication, type SyntheticEvidencePublication } from "./synthetic-evidence-publication";
 import { syntheticCaseCode, syntheticSubjectRef } from "./synthetic-subject-access";
 
 /** Trusted synthetic staging operator only; never expose as a web handler.
@@ -11,11 +11,13 @@ import { syntheticCaseCode, syntheticSubjectRef } from "./synthetic-subject-acce
 export async function provisionSyntheticEvidence(
   database: AuthTransactionalDatabase,
   input: { tenantId: string; subjectRef: string; confirmation: "SYNTHETIC_ONLY" },
+  importedPublication?: SyntheticEvidencePublication,
 ): Promise<"PUBLISHED" | "ALREADY_PUBLISHED"> {
   if (input.confirmation !== "SYNTHETIC_ONLY" || !syntheticSubjectRef(input.subjectRef) ||
       !/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(input.tenantId)) {
     throw new Error("Explicit synthetic scope and confirmation are required.");
   }
+  const expected = validateSyntheticPublication(importedPublication ?? expectedSyntheticPublication());
   const scope = {tenantId: input.tenantId, subjectRef: input.subjectRef};
   return database.transaction(async tx => {
     await tx.query("SELECT set_config('helixis.tenant_id',$1,true)", [scope.tenantId]);
@@ -42,7 +44,6 @@ export async function provisionSyntheticEvidence(
         (await proofRead.list({...scope, limit: 1})).length) {
       throw new Error("Unpublished case contains existing clinical data.");
     }
-    const expected = expectedSyntheticPublication();
     for (const source of expected.evidence.sources) {
       await evidenceRepo.append({...scope,source,
         assertions: expected.evidence.assertions.filter(item => item.source.id === source.id),

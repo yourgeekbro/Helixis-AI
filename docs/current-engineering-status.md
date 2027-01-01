@@ -22,6 +22,8 @@ Helixis supports the development of a verification-first clinical intelligence a
 
 - [PR #146](https://github.com/yourgeekbro/Helixis-AI/pull/146) merged at `cea703b24a29dd753bdb8a68a81c161ef82fbb70`; [post-merge CI](https://github.com/yourgeekbro/Helixis-AI/actions/runs/53167004897) passed. This candidate adds a synthetic-only review ledger with recent MFA, one immutable assessment per reviewer/publication and separately authorized history. No live clinical decisions or production MFA provider activation.
 
+- [PR #147](https://github.com/yourgeekbro/Helixis-AI/pull/147) merged at `c0d96b7f7be5595e8e2ed6dbdffc5599066c4e12`; [post-merge CI](https://github.com/yourgeekbro/Helixis-AI/actions/runs/53167865731) passed. This candidate introduces an offline, fixed synthetic source import with explicit sandbox scope, existing receipt/event persistence and an immutable clinical provenance link. No external runner or live connector is enabled.
+
 ## Capability register
 
 | Area | Repository implementation | Remaining work |
@@ -29,9 +31,9 @@ Helixis supports the development of a verification-first clinical intelligence a
 | Identity | OIDC runtime, sessions, organization/facility authorization, administrative APIs and consoles | Verify onboarding and invitation UI; approved environment configuration, delivery and operational controls |
 | SAML | Private Java protocol adapter, PostgreSQL replay/state, mTLS and handoff tests | Institutional key decisions and independent approval |
 | Clinical domain | Typed evidence, medication reconciliation, deterministic claim proof, narrative reconciliation, review services and persistence | Verify published synthetic evidence, proof and review ledger; real subject mapping, encounter composition and clinical validation |
-| Integration | Registry, certification, institutional authorization, preflight, attestations, receipts, readiness evaluator | Synthetic adapter, execution and synchronization runtime, identity mapping and operational UI |
+| Integration | Registry, certification, institutional authorization, preflight, attestations, receipts, readiness evaluator | Verify offline synthetic import; external connector execution and synchronization runtime, identity mapping and operational UI |
 | Governance | Versioned registers, approval lifecycle, audit chains and platform governance | Approved key custody, operational archive/checkpoints, telemetry, response procedures |
-| Database | 41 ordered migrations, checksum ledger, verification and restricted roles | Approved staging/production provisioning and DBM-007 operational recovery rehearsal |
+| Database | 42 ordered migrations, checksum ledger, verification and restricted roles | Approved staging/production provisioning and DBM-007 operational recovery rehearsal |
 | UI | Public portal and administration pages, isolated synthetic workspaces | Complete organization dashboard and permissions-based navigation; synthetic clinical workspace verification; durable clinical and integration product UI |
 
 ## Active work sequence
