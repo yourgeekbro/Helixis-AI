@@ -41,7 +41,7 @@ import org.springframework.web.bind.annotation.RestController;
 @Validated
 @ConditionalOnProperty(prefix = "helixis.saml", name = "enabled", havingValue = "true")
 @ConditionalOnProperty(prefix = "helixis.saml.protocol-api", name = "enabled", havingValue = "true")
-public final class SamlProtocolController {
+public class SamlProtocolController {
 
     private static final String CORRELATION_HEADER = "X-Helixis-SAML-Browser-Correlation";
 
