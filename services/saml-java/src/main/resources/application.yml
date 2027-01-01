@@ -1,0 +1,29 @@
+spring:
+  application:
+    name: helixis-saml-service
+  main:
+    banner-mode: "off"
+
+server:
+  address: "${HELIXIS_SAML_BIND_ADDRESS:127.0.0.1}"
+  port: "${HELIXIS_SAML_PORT:8081}"
+  shutdown: graceful
+  max-http-request-header-size: 16KB
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never
+      show-components: never
+
+helixis:
+  saml:
+    enabled: false
+    max-form-body-bytes: 262144
+    max-xml-bytes: 196608
+    transaction-ttl: PT5M
+    handoff-ttl: PT60S

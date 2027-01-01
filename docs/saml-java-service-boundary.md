@@ -137,3 +137,12 @@ No implementation should begin until the candidate review addresses the service/
 This proposal does not implement or approve IdP-initiated SSO, Artifact/SOAP/ECP, POST-SimpleSign, Single Logout, encrypted assertions, JIT provisioning, email-based account linking, SAML group-to-role mapping, live institutional IdP access, clinical data access or production enablement.
 
 OIDC behavior and the current application OIDC routes remain unchanged.
+
+
+## 12. Owner authorization and implementation status
+
+**Status:** OWNER-AUTHORIZED FOR IMPLEMENTATION — SECURITY VALIDATION PENDING
+
+The project owner has authorized implementation of the planned Java SAML service and superseded prior candidate NO-GO/NOT-APPROVED dispositions as implementation blockers. Consolidated testing is scheduled after implementation completion; independent testing/review remains required before launch.
+
+This authorization changes project priority and delivery sequence. It does not claim that unperformed validation has passed. The Java service remains a protocol adapter and must not create Helixis sessions or authorization grants. Next.js remains responsible for consuming the authenticated handoff and creating the existing Helixis session. Existing OIDC behavior remains unchanged.
