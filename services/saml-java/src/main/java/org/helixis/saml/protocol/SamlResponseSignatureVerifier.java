@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Objects;
 
 import org.helixis.saml.registry.SamlProviderConfiguration;
+import org.helixis.saml.crypto.SamlVerificationCertificateResolver;
 import org.opensaml.saml.saml2.core.Assertion;
 import org.opensaml.saml.saml2.core.Response;
 import org.opensaml.security.x509.BasicX509Credential;
@@ -23,6 +24,12 @@ import org.w3c.dom.Node;
  */
 @Component
 public final class SamlResponseSignatureVerifier {
+
+    private final SamlVerificationCertificateResolver verificationKeys;
+
+    public SamlResponseSignatureVerifier(SamlVerificationCertificateResolver verificationKeys) {
+        this.verificationKeys = Objects.requireNonNull(verificationKeys, "verificationKeys");
+    }
 
     private static final String DSIG_NS = "http://www.w3.org/2000/09/xmldsig#";
     private static final String RSA_SHA256 = "http://www.w3.org/2001/04/xmldsig-more#rsa-sha256";
@@ -66,11 +73,13 @@ public final class SamlResponseSignatureVerifier {
             throw new IllegalArgumentException("SAML XML contains an unexpected or misplaced XML Signature");
         }
 
+        List<X509Certificate> trustedCertificates =
+                verificationKeys.resolveActiveCertificates(provider, Instant.now());
         if (responseSigned) {
-            verifyOne(responseSignature, responseElement, response.getID(), provider);
+            verifyOne(responseSignature, responseElement, response.getID(), trustedCertificates);
         }
         if (assertionSigned) {
-            verifyOne(assertionSignature, assertionElement, assertion.getID(), provider);
+            verifyOne(assertionSignature, assertionElement, assertion.getID(), trustedCertificates);
         }
 
         VerifiedSamlResponse.SignatureCoverage coverage;
@@ -88,7 +97,7 @@ public final class SamlResponseSignatureVerifier {
             Signature signature,
             Element signedElement,
             String signedElementId,
-            SamlProviderConfiguration provider) {
+            List<X509Certificate> trustedCertificates) {
         if (signedElementId == null || signedElementId.isBlank()
                 || signature.getDOM() == null
                 || signature.getDOM().getParentNode() != signedElement) {
@@ -101,20 +110,13 @@ public final class SamlResponseSignatureVerifier {
 
         validateSignatureShape(signature.getDOM(), signedElementId);
         boolean valid = false;
-        Instant now = Instant.now();
-        for (SamlProviderConfiguration.TrustedSigningCertificate trusted
-                : provider.signingCertificates()) {
-            if (trusted.status() == SamlProviderConfiguration.CertificateStatus.REVOKED
-                    || now.isBefore(trusted.notBefore()) || !now.isBefore(trusted.notAfter())) {
-                continue;
-            }
-            X509Certificate certificate = parseAndValidateCertificate(trusted, now);
+        for (X509Certificate certificate : trustedCertificates) {
             try {
                 SignatureValidator.validate(signature, new BasicX509Credential(certificate));
                 valid = true;
                 break;
             } catch (org.opensaml.xmlsec.signature.support.SignatureException invalidForThisCertificate) {
-                // Try remaining active institution-pinned rollover certificates.
+                // Try the remaining active institution-pinned rollover certificates.
             }
         }
         if (!valid) {

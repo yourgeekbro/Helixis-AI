@@ -44,22 +44,25 @@ public final class SamlResponseSemanticValidator {
             "urn:oasis:names:tc:SAML:2.0:nameid-format:entity";
 
     public SamlVerifiedIdentity validate(
-            Response response,
+            VerifiedSamlResponse verified,
             SamlProviderConfiguration provider,
             SamlAuthenticationTransaction transaction,
             Instant now) {
-        Objects.requireNonNull(response, "response");
+        Objects.requireNonNull(verified, "verified");
         Objects.requireNonNull(provider, "provider");
         Objects.requireNonNull(transaction, "transaction");
         Objects.requireNonNull(now, "now");
 
-        requireTransactionBinding(provider, transaction, now);
-        requireResponseEnvelopeConsistency(response, provider, transaction, now);
-
-        if (response.getAssertions().size() != 1) {
-            throw invalid("Exactly one Assertion is required");
+        Response response = verified.responseEnvelope();
+        Assertion assertion = verified.verifiedAssertion();
+        if (response.getAssertions().size() != 1 || response.getAssertions().getFirst() != assertion) {
+            throw invalid("Verified Assertion is not the exact single Assertion in the Response");
         }
-        Assertion assertion = response.getAssertions().getFirst();
+        requireTransactionBinding(provider, transaction, now);
+        // In Assertion-only mode these Response fields are rejection-only
+        // consistency checks. A matching unsigned envelope never establishes
+        // identity or request correlation.
+        requireResponseEnvelopeConsistency(response, provider, transaction, now);
         requireAssertionIssuer(assertion, provider);
         requireAssertionTimes(assertion, transaction, now);
 
