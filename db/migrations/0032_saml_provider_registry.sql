@@ -17,8 +17,8 @@ CREATE TABLE public.helixis_saml_provider_registrations (
   sp_entity_id TEXT NOT NULL CHECK (length(trim(sp_entity_id)) BETWEEN 1 AND 2048),
   acs_url TEXT NOT NULL CHECK (length(trim(acs_url)) BETWEEN 9 AND 2048)
     CHECK (acs_url ~ '^https://') CHECK (position('#' IN acs_url) = 0),
-  want_assertions_signed BOOLEAN NOT NULL DEFAULT TRUE CHECK (want_assertions_signed),
-  want_response_signed BOOLEAN NOT NULL DEFAULT TRUE CHECK (want_response_signed),
+  allow_assertion_signature BOOLEAN NOT NULL DEFAULT TRUE,
+  allow_response_signature BOOLEAN NOT NULL DEFAULT TRUE,
   authn_requests_signed BOOLEAN NOT NULL DEFAULT TRUE,
   allowed_name_id_formats TEXT[] NOT NULL DEFAULT ARRAY[
     'urn:oasis:names:tc:SAML:1.1:nameid-format:unspecified'
@@ -31,6 +31,7 @@ CREATE TABLE public.helixis_saml_provider_registrations (
   UNIQUE (tenant_id, idp_entity_id),
   UNIQUE (tenant_id, sp_entity_id),
   FOREIGN KEY (tenant_id) REFERENCES public.helixis_organizations (tenant_id),
+  CHECK (allow_assertion_signature OR allow_response_signature),
   CHECK (updated_at >= created_at)
 );
 
