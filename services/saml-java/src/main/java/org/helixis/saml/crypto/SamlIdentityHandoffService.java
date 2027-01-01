@@ -104,14 +104,21 @@ public final class SamlIdentityHandoffService {
         return stateStore.consumeHandoff(
                         tenantId, providerId, providerVersion,
                         handoffDigest, correlationDigest)
-                .map(handoff -> new ConsumedHandoff(
-                        handoff.tenantId(),
-                        handoff.providerId(),
-                        handoff.providerVersion(),
-                        handoff.authnRequestId(),
-                        handoff.spEntityId(),
-                        handoff.acsUrl().toString(),
-                        envelopeCipher.decrypt(handoff)));
+                .map(handoff -> {
+                    byte[] plaintext = envelopeCipher.decrypt(handoff);
+                    try {
+                        return new ConsumedHandoff(
+                                handoff.tenantId(),
+                                handoff.providerId(),
+                                handoff.providerVersion(),
+                                handoff.authnRequestId(),
+                                handoff.spEntityId(),
+                                handoff.acsUrl().toString(),
+                                plaintext);
+                    } finally {
+                        java.util.Arrays.fill(plaintext, (byte) 0);
+                    }
+                });
     }
 
     private static String sha256(String value) {
