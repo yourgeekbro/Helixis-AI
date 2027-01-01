@@ -113,12 +113,18 @@ public class SamlProtocolController {
                     .cacheControl(CacheControl.noStore()).build();
         }
         var value = consumed.get();
+        ConsumeResponse response;
+        try {
+            response = new ConsumeResponse(value.tenantId(), value.providerId(),
+                    value.providerVersion(), value.authnRequestId(), value.spEntityId(),
+                    value.acsUrl(), value.identityEnvelopeJson());
+        } finally {
+            value.clearIdentityEnvelopeJson();
+        }
         return ResponseEntity.ok()
                 .cacheControl(CacheControl.noStore())
                 .header("Pragma", "no-cache")
-                .body(new ConsumeResponse(value.tenantId(), value.providerId(),
-                        value.providerVersion(), value.authnRequestId(), value.spEntityId(),
-                        value.acsUrl(), value.identityEnvelopeJson()));
+                .body(response);
     }
 
     private static byte[] readBoundedBody(HttpServletRequest request, int maximumBytes) throws IOException {
