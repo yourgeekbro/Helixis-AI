@@ -15,15 +15,11 @@ import javax.crypto.spec.GCMParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
 
 import org.helixis.saml.registry.SamlEncryptedIdentityHandoff;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
-import org.springframework.stereotype.Component;
 
 /**
  * AES-256-GCM envelope encryption. A fresh data key is generated for each
  * handoff and wrapped by the configured institution KMS/HSM adapter.
  */
-@Component
-@ConditionalOnBean(SamlKmsKeyWrapper.class)
 public final class AesGcmSamlIdentityEnvelopeCipher implements SamlIdentityEnvelopeCipher {
 
     private static final int AES_KEY_BITS = 256;
