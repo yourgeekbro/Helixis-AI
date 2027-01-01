@@ -30,7 +30,7 @@ import org.springframework.transaction.support.TransactionTemplate;
  * browser parameter. This adapter has no write methods.
  */
 @Repository
-public final class JdbcSamlProviderRegistry implements SamlProviderRegistry {
+public class JdbcSamlProviderRegistry implements SamlProviderRegistry {
 
     private static final String PROVIDER_SQL = """
             SELECT tenant_id, provider_id, version, idp_entity_id, idp_sso_url,
