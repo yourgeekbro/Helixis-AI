@@ -92,7 +92,10 @@ export async function GET(request: NextRequest, route: RouteContext) {
     origin = infrastructure.appOrigin;
 
     const fetchSite = request.headers.get("sec-fetch-site");
-    if (fetchSite && !["same-origin", "none"].includes(fetchSite)) return failed(origin);
+    const fetchMode = request.headers.get("sec-fetch-mode");
+    const fetchDestination = request.headers.get("sec-fetch-dest");
+    if (!fetchSite || !["same-origin", "none"].includes(fetchSite)
+        || fetchMode !== "navigate" || fetchDestination !== "document") return failed(origin);
     const requestOrigin = request.headers.get("origin");
     if (requestOrigin && requestOrigin !== origin) return failed(origin);
 
