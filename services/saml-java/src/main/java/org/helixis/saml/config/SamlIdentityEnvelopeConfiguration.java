@@ -5,6 +5,7 @@ import org.helixis.saml.crypto.SamlIdentityEnvelopeCipher;
 import org.helixis.saml.crypto.SamlIdentityHandoffService;
 import org.helixis.saml.crypto.SamlKmsKeyWrapper;
 import org.helixis.saml.registry.SamlProtocolStateStore;
+import org.helixis.saml.protocol.SamlVerifiedIdentitySerializer;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -26,7 +27,8 @@ public class SamlIdentityEnvelopeConfiguration {
     SamlIdentityHandoffService samlIdentityHandoffService(
             SamlProtocolStateStore stateStore,
             SamlIdentityEnvelopeCipher envelopeCipher,
+            SamlVerifiedIdentitySerializer serializer,
             SamlServiceProperties properties) {
-        return new SamlIdentityHandoffService(stateStore, envelopeCipher, properties);
+        return new SamlIdentityHandoffService(stateStore, envelopeCipher, serializer, properties);
     }
 }
