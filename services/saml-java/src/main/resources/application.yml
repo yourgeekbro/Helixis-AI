@@ -17,6 +17,15 @@ server:
   port: "${HELIXIS_SAML_PORT:8081}"
   shutdown: graceful
   max-http-request-header-size: 16KB
+  ssl:
+    enabled: ${HELIXIS_SAML_MTLS_ENABLED:false}
+    key-store: "${HELIXIS_SAML_SERVER_KEYSTORE:}"
+    key-store-password: "${HELIXIS_SAML_SERVER_KEYSTORE_PASSWORD:}"
+    key-store-type: PKCS12
+    trust-store: "${HELIXIS_SAML_CLIENT_TRUSTSTORE:}"
+    trust-store-password: "${HELIXIS_SAML_CLIENT_TRUSTSTORE_PASSWORD:}"
+    trust-store-type: PKCS12
+    client-auth: need
 
 management:
   endpoints:
@@ -33,6 +42,10 @@ helixis:
     enabled: false
     admin:
       enabled: false
+    admin-api:
+      enabled: false
+      mtls-enabled: ${HELIXIS_SAML_MTLS_ENABLED:false}
+      expected-client-uri-san: "${HELIXIS_SAML_ADMIN_CLIENT_URI_SAN:}"
     crypto:
       enabled: false
     max-form-body-bytes: 262144
