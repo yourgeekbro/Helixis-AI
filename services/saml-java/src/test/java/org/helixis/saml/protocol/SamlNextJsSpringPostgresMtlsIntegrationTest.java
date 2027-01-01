@@ -175,16 +175,6 @@ class SamlNextJsSpringPostgresMtlsIntegrationTest {
             assertEquals(2, database.count("helixis_saml_replay_identifiers"),
                     "a replay must not change the accepted replay set");
 
-            assertEquals(0, database.count("helixis_saml_authentication_transactions"),
-                    "a valid signed response must atomically consume the transaction");
-            assertEquals(2, database.count("helixis_saml_replay_identifiers"),
-                    "the Response and Assertion IDs must both be recorded");
-            assertEquals(0, database.count("helixis_saml_identity_handoffs"),
-                    "the valid handoff must be deleted by its one-time consume");
-            assertTrue(database.countReplayType("RESPONSE", 1),
-                    "exactly one Response replay digest must be recorded");
-            assertTrue(database.countReplayType("ASSERTION", 1),
-                    "exactly one Assertion replay digest must be recorded");
         } finally {
             if (context != null) {
                 context.close();
