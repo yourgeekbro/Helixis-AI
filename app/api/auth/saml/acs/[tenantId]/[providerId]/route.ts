@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import {
   consumeSamlHandoff,
   validateSamlResponse,
-} from "../../../../../../../../lib/server/auth/saml-protocol-service-client";
+} from "../../../../../../../lib/server/auth/saml-protocol-service-client";
 import type { VerifiedIdentity } from "../../../../../../../lib/server/auth/contracts";
 import { getPostgresAuthRepository } from "../../../../../../../lib/server/auth/postgres-auth-runtime";
 import { loadOidcInfrastructureConfiguration } from "../../../../../../../lib/server/auth/oidc-runtime-config";
@@ -62,23 +62,33 @@ function parseIdentityEnvelope(encoded: string): {
       (identity.assuranceLevel !== undefined && !requiredText(identity.assuranceLevel))) {
     throw new Error("SAML_HANDOFF_INVALID");
   }
-  const authenticatedAt = Date.parse(identity.authenticatedAt as string);
-  const expiresAt = Date.parse(identity.expiresAt as string);
+  const tenantId = value.tenantId as string;
+  const providerId = value.providerId as string;
+  const providerVersion = value.providerVersion as number;
+  const spEntityId = value.spEntityId as string;
+  const acsUrl = value.acsUrl as string;
+  const issuer = identity.issuer as string;
+  const subject = identity.subject as string;
+  const displayName = identity.displayName as string;
+  const authenticatedAtText = identity.authenticatedAt as string;
+  const expiresAtText = identity.expiresAt as string;
+  const authenticatedAt = Date.parse(authenticatedAtText);
+  const expiresAt = Date.parse(expiresAtText);
   const now = Date.now();
   if (!Number.isFinite(authenticatedAt) || !Number.isFinite(expiresAt) ||
       authenticatedAt > now + 60_000 || expiresAt <= now || expiresAt <= authenticatedAt) {
     throw new Error("SAML_HANDOFF_INVALID");
   }
   return {
-    tenantId: value.tenantId,
-    providerId: value.providerId,
-    providerVersion: value.providerVersion as number,
-    spEntityId: value.spEntityId,
-    acsUrl: value.acsUrl,
+    tenantId,
+    providerId,
+    providerVersion,
+    spEntityId,
+    acsUrl,
     identity: {
-      issuer: identity.issuer,
-      subject: identity.subject,
-      displayName: identity.displayName,
+      issuer,
+      subject,
+      displayName,
       authenticatedAt: new Date(authenticatedAt).toISOString(),
       expiresAt: new Date(expiresAt).toISOString(),
       ...(typeof identity.assuranceLevel === "string"
