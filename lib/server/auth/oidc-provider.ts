@@ -263,6 +263,12 @@ export async function validateOidcProviderMetadata(
 function clientCacheKey(config: OidcRuntimeConfiguration): string {
   return sha256([config.issuerUrl, config.clientId, config.clientAuthentication, config.clientSecret ?? ""].join("\0"));
 }
+/** Require the issuer's JWKS signature check in addition to token endpoint TLS. */
+export function requireSignedIdTokens(client: DiscoveredClient): DiscoveredClient {
+  oidc.enableNonRepudiationChecks(client);
+  return client;
+}
+
 async function getDiscoveredClient(config: OidcRuntimeConfiguration): Promise<DiscoveredClient> {
   const key = clientCacheKey(config);
   const cached = discoveredClients.get(key);
@@ -274,7 +280,7 @@ async function getDiscoveredClient(config: OidcRuntimeConfiguration): Promise<Di
       config,
     );
     if (!validation.ok) throw new Error("OIDC_PROVIDER_METADATA_INVALID:" + validation.issues.join(","));
-    return client;
+    return requireSignedIdTokens(client);
   })();
   discoveredClients.set(key, pending);
   try { return await pending; }
