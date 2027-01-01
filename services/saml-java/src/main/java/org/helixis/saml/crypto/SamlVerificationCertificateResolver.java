@@ -34,21 +34,15 @@ public final class SamlVerificationCertificateResolver {
         Objects.requireNonNull(provider, "provider");
         Objects.requireNonNull(now, "now");
 
-        SamlVerificationKeySet keySet = Objects.requireNonNull(
-                keyProvider.resolveTrustedSigningKeys(provider),
-                "SAML verification-key backend returned no key set");
-
-        if (!provider.tenantId().equals(keySet.tenantId())
-                || !provider.providerId().equals(keySet.providerId())
-                || provider.version() != keySet.providerVersion()) {
-            throw new IllegalStateException("SAML_VERIFICATION_KEY_SCOPE_OR_VERSION_MISMATCH");
-        }
-        if (keySet.certificates().isEmpty()) {
+        List<SamlProviderConfiguration.TrustedSigningCertificate> certificates = List.copyOf(
+                Objects.requireNonNull(keyProvider.resolveTrustedSigningCertificates(provider),
+                        "SAML verification-key backend returned no certificates"));
+        if (certificates.isEmpty()) {
             throw new IllegalStateException("SAML_VERIFICATION_KEY_MATERIAL_MISSING");
         }
 
         List<X509Certificate> active = new ArrayList<>();
-        for (SamlProviderConfiguration.TrustedSigningCertificate trusted : keySet.certificates()) {
+        for (SamlProviderConfiguration.TrustedSigningCertificate trusted : certificates) {
             if (trusted.status() == SamlProviderConfiguration.CertificateStatus.REVOKED
                     || now.isBefore(trusted.notBefore())
                     || !now.isBefore(trusted.notAfter())) {
