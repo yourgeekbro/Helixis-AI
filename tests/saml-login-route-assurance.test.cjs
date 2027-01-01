@@ -95,7 +95,12 @@ function installAcsStubs(options = {}) {
   const restore = [
     replace(oidcRuntime, "loadOidcInfrastructureConfiguration", () => infrastructure),
     replace(protocol, "validateSamlResponse", async (input) => {
-      calls.push({ stage: "validate", input });
+      calls.push({
+        stage: "validate",
+        input,
+        rawFormBodyAtInvocation: Buffer.isBuffer(input.rawFormBody)
+          ? Buffer.from(input.rawFormBody) : undefined,
+      });
       if (options.validateError) throw options.validateError;
       return options.validationResult || {
         handoffCode: HANDOFF_CODE,
@@ -198,6 +203,11 @@ test("ACS validates, consumes once, validates the bound handoff, then creates on
       browserCorrelationValue: CORRELATION,
       rawFormBody: Buffer.from("SAMLResponse=synthetic", "utf8"),
     });
+    assert.deepEqual(harness.calls[0].rawFormBodyAtInvocation,
+      Buffer.from("SAMLResponse=synthetic", "utf8"));
+    assert.deepEqual(harness.calls[0].input.rawFormBody,
+      Buffer.alloc(Buffer.byteLength("SAMLResponse=synthetic", "utf8")),
+      "ACS must clear its owned raw SAML POST buffer after forwarding");
     assert.deepEqual(harness.calls[1].input, {
       tenantId: TENANT,
       providerId: PROVIDER,
