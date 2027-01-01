@@ -171,20 +171,30 @@ test("synthetic subject grants are exact to tenant, facility, identity and live 
     await setAdmin();
     const {sandboxConsole}=require("../.test-dist/lib/server/integration/sandbox-console.js");
     const consoleRole=role+"_console";
-    await client.query("CREATE ROLE "+consoleRole+" NOLOGIN NOSUPERUSER NOINHERIT NOBYPASSRLS");
-    await client.query("GRANT USAGE ON SCHEMA public TO "+consoleRole);
-    await client.query("GRANT SELECT ON helixis_organizations,helixis_organization_facilities,helixis_organization_memberships,helixis_membership_facilities,helixis_membership_roles,helixis_organization_roles,helixis_web_sessions,helixis_integration_registrations,helixis_integration_lifecycle_events,helixis_institution_connection_authorization_events TO "+consoleRole);
-    await client.query("GRANT SELECT(tenant_id,registration_id,authorization_id,artifact_digest,effective_at,expires_at) ON helixis_institution_connection_authorizations TO "+consoleRole);
-    await client.query("GRANT SELECT(tenant_id,integration_registration_id,import_id,receipt_id,received_at,artifact_digest) ON helixis_source_receipts TO "+consoleRole);
-    await client.query("GRANT SELECT(tenant_id,import_id,receipt_id,sequence,event_type) ON helixis_import_events TO "+consoleRole);
-    await client.query("GRANT INSERT ON helixis_integration_lifecycle_events TO "+consoleRole);
+    const setup=fs.readFileSync("db/staging/sandbox-console.sql","utf8");
+    await client.query(setup.replaceAll("helixis_console",consoleRole));
+    const denied=await client.query(`
+      SELECT has_any_column_privilege($1,'helixis_synthetic_clinical_subjects','SELECT') AS subjects,
+             has_any_column_privilege($1,'helixis_medication_assertions','SELECT') AS medications,
+             has_column_privilege($1,'helixis_organization_memberships','invited_by_subject','SELECT') AS invitations,
+             has_any_column_privilege($1,'helixis_integration_lifecycle_events','UPDATE') AS edits,
+             has_table_privilege($1,'helixis_integration_lifecycle_events','DELETE') AS deletes
+    `,[consoleRole]);
+    assert.deepEqual(denied.rows[0],{subjects:false,medications:false,invitations:false,edits:false,deletes:false});
+    // Mirror separate auth and console pools inside the rollback-only fixture.
+    const consoleDb={transaction:work=>atomicDb.transaction(async connection=>{
+      await client.query("SET LOCAL ROLE "+consoleRole);
+      const result=await work(connection);
+      await setRuntime();
+      return result;
+    })};
     const rights=["integration.registry.read","integration.sync.read","integration.audit.read","integration.registry.manage"];
     async function asConsole(perms){
       await setAdmin();
       await client.query("UPDATE helixis_organization_roles SET permissions=$2 WHERE tenant_id=$1 AND role_id='clinician'",[tenant,perms]);
-      await client.query("SET LOCAL ROLE "+consoleRole);
+      await setRuntime();
     }
-    const runConsole=(cmd,f=otherFacility,token=cookie)=>sandboxConsole(session,token,tenant,f,{memberships:repo,roles:repo,database:atomicDb},cmd);
+    const runConsole=(cmd,f=otherFacility,token=cookie)=>sandboxConsole(session,token,tenant,f,{memberships:repo,roles:repo,database:consoleDb},cmd);
     const pause={action:"SUSPEND",registrationId,version:2,requestId:randomUUID()};
     await asConsole(["clinical.patient_context.read"]);
     assert.equal((await runConsole()).status,"DENIED");

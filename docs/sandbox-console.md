@@ -8,22 +8,12 @@ With integration.registry.manage, a manager may suspend an active registration o
 
 ## Isolated staging setup
 
-Set HELIXIS_INTEGRATION_CONSOLE_DATABASE_URL on the server for a separate non-owner, non-superuser, NOBYPASSRLS role on the same database. Use a trusted TLS configuration and a restricted search path. Keep the existing auth and clinical role grants unchanged. Missing configuration disables the console. Grant schema usage and the following privileges to the dedicated role only, substituting its approved name.
+Set HELIXIS_INTEGRATION_CONSOLE_DATABASE_URL on the server for a separate non-owner, non-superuser, NOBYPASSRLS role on the same database. Use a trusted TLS configuration and a restricted search path. Keep the existing auth and clinical role grants unchanged. Missing configuration disables the console. After migrations, run the [staging role script](../db/staging/sandbox-console.sql) once as an authorized administrator in an isolated synthetic database.
 
-```sql
-GRANT USAGE ON SCHEMA public TO helixis_console;
-GRANT SELECT (tenant_id,status) ON helixis_organizations TO helixis_console;
-GRANT SELECT (tenant_id,facility_id,status) ON helixis_organization_facilities TO helixis_console;
-GRANT SELECT (tenant_id,membership_id,issuer,subject,status) ON helixis_organization_memberships TO helixis_console;
-GRANT SELECT ON helixis_membership_facilities,helixis_membership_roles TO helixis_console;
-GRANT SELECT (tenant_id,role_id,permissions,status) ON helixis_organization_roles TO helixis_console;
-GRANT SELECT (session_ref,issuer,subject,session_token_digest,revoked_at,expires_at,token_expires_at) ON helixis_web_sessions TO helixis_console;
-GRANT SELECT ON helixis_integration_registrations,helixis_integration_lifecycle_events TO helixis_console;
-GRANT SELECT (tenant_id,authorization_id,to_status,state_version) ON helixis_institution_connection_authorization_events TO helixis_console;
-GRANT SELECT (tenant_id,registration_id,authorization_id,artifact_digest,effective_at,expires_at) ON helixis_institution_connection_authorizations TO helixis_console;
-GRANT SELECT (tenant_id,integration_registration_id,import_id,receipt_id,received_at,artifact_digest) ON helixis_source_receipts TO helixis_console;
-GRANT SELECT (tenant_id,import_id,receipt_id,sequence,event_type) ON helixis_import_events TO helixis_console;
-GRANT INSERT ON helixis_integration_lifecycle_events TO helixis_console;
+```sh
+psql -X --set=ON_ERROR_STOP=1 --single-transaction --file=db/staging/sandbox-console.sql
 ```
 
-The trusted server enforces the sandbox restriction. The INSERT privilege covers the lifecycle table, so keep this role confined to an isolated synthetic database. No clinical records, credentials or raw payload grants are needed. No migration, automated role provisioning or production deployment is performed.
+Confirm the target database before running. The script creates a NOLOGIN group and stops if that name exists. For a dedicated, otherwise unprivileged INHERIT login managed by your staging secret provider, grant membership with `GRANT helixis_console TO your_staging_login`. Restrict the login search path to pg_catalog and a trusted public schema. Check inherited and PUBLIC privileges before enabling the URL. To disable access, remove the URL, restart the service and revoke the membership. No passwords are stored in this script.
+
+The trusted server enforces the sandbox restriction. The INSERT privilege covers the lifecycle table, so keep this role confined to an isolated synthetic database. No clinical records, credentials or raw payload grants are needed. Application startup and migrations do not run this script.
