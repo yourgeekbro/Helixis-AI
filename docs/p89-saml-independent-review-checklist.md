@@ -115,3 +115,41 @@ The reviewer must issue a separate scoped decision for this exact Java candidate
 The project owner has authorized proceeding with implementation and has superseded prior candidate NO-GO/NOT-APPROVED dispositions as implementation blockers. The full SAML implementation may proceed. Consolidated validation is deferred until implementation completion, and independent testing/review is required before launch.
 
 The checklist remains the planned pre-launch independent validation scope. Its existence does not mean validation has already occurred. The implementation team must retain the P88 invariants and use this checklist to organize the final independent assessment.
+
+
+## P94.2 — institutional key-custody and lifecycle review
+
+Use the signed, versioned [P94.2 institutional key-custody decision record](saml-institutional-key-custody-decision-record.md) as the source of institution-specific answers. The reviewer must verify the institution completed the record; do not treat the uncompleted template or this checklist as approval.
+
+### Ownership and isolation
+
+- [ ] Named institutional key custodian, security approver, infrastructure operator, incident commander, audit/records owner and Helixis service/runtime owners are assigned with backups and escalation routes.
+- [ ] Requester, approver and executor separation is explicit; break-glass access has bounded authorization, alerting and retrospective review.
+- [ ] The institution selected and justified the isolation unit (service, institution, tenant, provider or layered) and defined cross-scope denial.
+- [ ] Institution-to-tenant/provider mapping is authoritative, access-controlled, auditable and independently tested where institution-level scope is selected.
+- [ ] The reviewer confirmed whether P94.1 context is sufficient. It currently carries tenant/provider/provider-version/IDENTITY_HANDOFF only and no institution ID; any required extension is a separately reviewed change.
+- [ ] Runtime principals have only scoped cryptographic use permissions; administration, export and audit read access are separated.
+
+### Asset lifecycle and operational controls
+
+- [ ] SP signing, IdP public verification certificates, handoff wrapping keys, transient DEKs and workload mTLS credentials have separate ownership, purpose and custody rules.
+- [ ] Provisioning/generation/import, activation, approval, validation and rollback runbooks are approved and evidenced.
+- [ ] Per-asset cryptoperiod, rotation triggers, overlap, immutable key-version references and historical unwrap policy are approved.
+- [ ] Rotation never substitutes a mutable alias/current key for a stored immutable key reference and does not silently make stale SAML transactions valid.
+- [ ] Revocation authority, emergency process, propagation, active transaction/handoff disposition, incident notifications and post-incident review are approved and tested.
+- [ ] Backup, restore, key recoverability, irrecoverability, RTO/RPO, deletion and crypto-erasure decisions are explicit; database restore is not assumed to restore key access.
+- [ ] Availability, bounded retries, outage fail-closed behavior, on-call ownership, monitoring and service objectives are approved.
+- [ ] Audit events, integrity controls, retention, legal hold, evidence access and prohibited log content are defined.
+- [ ] Residency, jurisdiction, contractual controls, support access, vendor exit and deletion attestations are reviewed by authorized institutional functions.
+
+### Implementation and activation gates
+
+- [ ] G0 institutional decision record is complete and signed by named institutional approvers.
+- [ ] G1 contract-fit review confirms the isolation and purpose choices are represented by P94.1 or a separately approved contract amendment.
+- [ ] G2 adapter design, threat model, permissions, errors, lifecycle integration and rollback have been reviewed.
+- [ ] G3 independent review includes adversarial scope, wrong-version, revoked-reference, outage, concurrent-use, rotation and recovery testing.
+- [ ] G4 production provisioning is performed using the approved institutional ceremony with evidence kept outside source control.
+- [ ] G5 rotation, revocation, recovery, outage and audit exercises have passed and are retained.
+- [ ] G6 the institution separately authorizes the exact deployment/configuration and SAML activation.
+
+No CI result, repository owner authorization, completed markdown template or PR merge can satisfy an institutional approval gate. Missing ownership, evidence or approval leaves the candidate BLOCKED. No vendor, KMS/HSM, cloud topology or SDK is to be inferred from the implementation.
