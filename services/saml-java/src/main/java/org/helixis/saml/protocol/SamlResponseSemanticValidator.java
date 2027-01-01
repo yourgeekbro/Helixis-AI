@@ -81,16 +81,18 @@ public final class SamlResponseSemanticValidator {
 
         requireBearerSubjectConfirmation(subject, provider, transaction, assertion.getConditions(), now);
         Instant authnInstant = validateAuthenticationStatement(assertion, provider, now);
-        Instant expiresAt = calculateIdentityExpiry(assertion, subject, now);
-        String assuranceLevel = validateAndReadAssurance(assertion);
+        Instant expiresAt = calculateIdentityExpiry(assertion, subject, provider, authnInstant, now);
+        validateAuthnContext(assertion);
 
+        // No institution-approved display-attribute mapping exists yet. Use the
+        // explicit stable fallback; NameID remains identity material, not a display claim.
         return new SamlVerifiedIdentity(
-                provider.idpEntityId(),
+                assertion.getIssuer().getValue(),
                 canonicalSubject(nameIdFormat, nameQualifier, spNameQualifier, spProvidedId, nameIdValue),
-                nameIdValue,
+                "Federated user",
                 authnInstant.toString(),
                 expiresAt.toString(),
-                assuranceLevel);
+                null);
     }
 
     private static void requireTransactionBinding(
@@ -226,7 +228,7 @@ public final class SamlResponseSemanticValidator {
         return authnInstant;
     }
 
-    private static String validateAndReadAssurance(Assertion assertion) {
+    private static void validateAuthnContext(Assertion assertion) {
         AuthnStatement statement = assertion.getAuthnStatements().getFirst();
         AuthnContext context = statement.getAuthnContext();
         if (context == null || context.getAuthnContextClassRefs().size() != 1
@@ -234,12 +236,17 @@ public final class SamlResponseSemanticValidator {
                 || context.getAuthnContextDeclRef() != null) {
             throw invalid("AuthnContext must contain exactly one AuthnContextClassRef");
         }
-        AuthnContextClassRef classRef = context.getAuthnContextClassRefs().getFirst();
-        return requireSafeValue(classRef.getURI(), "AuthnContextClassRef", 512);
+        requireSafeValue(context.getAuthnContextClassRefs().getFirst().getURI(),
+                "AuthnContextClassRef", 512);
+        // Assurance is omitted until an institution-approved class-ref mapping exists.
     }
 
     private static Instant calculateIdentityExpiry(
-            Assertion assertion, Subject subject, Instant now) {
+            Assertion assertion,
+            Subject subject,
+            SamlProviderConfiguration provider,
+            Instant authnInstant,
+            Instant now) {
         Instant expiry = assertion.getConditions().getNotOnOrAfter();
         Instant confirmationExpiry = subject.getSubjectConfirmations().getFirst()
                 .getSubjectConfirmationData().getNotOnOrAfter();
@@ -249,6 +256,10 @@ public final class SamlResponseSemanticValidator {
         Instant sessionExpiry = assertion.getAuthnStatements().getFirst().getSessionNotOnOrAfter();
         if (sessionExpiry != null && sessionExpiry.isBefore(expiry)) {
             expiry = sessionExpiry;
+        }
+        Instant maximumAuthenticationExpiry = authnInstant.plus(provider.maxAuthenticationAge());
+        if (maximumAuthenticationExpiry.isBefore(expiry)) {
+            expiry = maximumAuthenticationExpiry;
         }
         if (!expiry.isAfter(now)) {
             throw invalid("Validated SAML identity is already expired");
@@ -273,17 +284,21 @@ public final class SamlResponseSemanticValidator {
         try {
             ByteArrayOutputStream bytes = new ByteArrayOutputStream();
             try (DataOutputStream output = new DataOutputStream(bytes)) {
-                writeField(output, "helixis-saml-nameid-v1");
+                writeField(output, "saml-nameid-v1");
                 writeField(output, format);
                 writeField(output, nameQualifier);
                 writeField(output, spNameQualifier);
                 writeField(output, spProvidedId);
                 writeField(output, value);
             }
-            byte[] digest = MessageDigest.getInstance("SHA-256").digest(bytes.toByteArray());
-            return "saml:v1:" + Base64.getUrlEncoder().withoutPadding().encodeToString(digest);
-        } catch (Exception failure) {
-            throw new IllegalStateException("Unable to derive deterministic SAML subject", failure);
+            String subject = "saml-nameid-v1:"
+                    + Base64.getUrlEncoder().withoutPadding().encodeToString(bytes.toByteArray());
+            if (subject.length() > 512) {
+                throw invalid("Canonical NameID subject exceeds the Helixis identity limit");
+            }
+            return subject;
+        } catch (java.io.IOException impossible) {
+            throw new IllegalStateException("Unable to derive deterministic SAML subject", impossible);
         }
     }
 
