@@ -17,3 +17,8 @@ psql -X --set=ON_ERROR_STOP=1 --single-transaction --file=db/staging/sandbox-con
 Confirm the target database before running. The script creates a NOLOGIN group and stops if that name exists. For a dedicated, otherwise unprivileged INHERIT login managed by your staging secret provider, grant membership with `GRANT helixis_console TO your_staging_login`. Restrict the login search path to pg_catalog and a trusted public schema. Check inherited and PUBLIC privileges before enabling the URL. To disable access, remove the URL, restart the service and revoke the membership. No passwords are stored in this script.
 
 The trusted server enforces the sandbox restriction. The INSERT privilege covers the lifecycle table, so keep this role confined to an isolated synthetic database. No clinical records, credentials or raw payload grants are needed. Application startup and migrations do not run this script.
+
+
+## Browser regression test
+
+On Linux with matching Chrome and ChromeDriver installed, run `HELIXIS_BROWSER_TEST=1 node --test tests/sandbox-console-browser.test.cjs` after npm ci. GitHub Actions runs this during npm test. Keep loopback ports 39471 and 39472 available. The disposable Next.js app copies the console page, controls, POST route and bounded parser. Session and persistence modules use synthetic fixtures. PostgreSQL tests independently cover real grants and transitions. A deployed staging check still requires an authorized staging account and isolated database.
