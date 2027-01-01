@@ -5,6 +5,7 @@ const { randomUUID, randomBytes, createHash } = require("node:crypto");
 const { Client } = require("pg");
 const path = require("node:path");
 const {spawn, spawnSync} = require("node:child_process");
+const net = require("node:net");
 const {setTimeout: delay} = require("node:timers/promises");
 
 async function until(check) {
@@ -17,34 +18,80 @@ async function until(check) {
 }
 
 
-test("Synthetic OIDC through clinician review and grant revocation",{timeout:420000},async t=>{
+// Reserve distinct OS-selected loopback ports until each service starts. No shared
+// fixed ports and no non-loopback listener. A bind error fails this run.
+async function reservePort(){
+  const listener=net.createServer();
+  await new Promise((resolve,reject)=>{listener.once("error",reject);listener.listen(0,"127.0.0.1",resolve)});
+  const port=listener.address().port;
+  let closed=false;
+  return {port,release:async()=>{if(!closed){closed=true;await new Promise((resolve,reject)=>listener.close(e=>e?reject(e):resolve()))}}};
+}
+function bind(server,port){
+  return new Promise((resolve,reject)=>{server.once("error",reject);server.listen(port,"127.0.0.1",resolve)});
+}
+function closeServer(server){
+  return new Promise((resolve,reject)=>{
+    server.close(error=>error?reject(error):resolve());
+    server.closeAllConnections();
+  });
+}
+async function stopChild(child,group=false){
+  const exited=()=>child.exitCode!==null||child.signalCode!==null;
+  const send=signal=>{
+    if(!child.pid)return;
+    try{if(group)process.kill(-child.pid,signal);else if(!exited())child.kill(signal);}
+    catch(error){if(error.code!=="ESRCH")throw error;}
+  };
+  send("SIGTERM");
+  for(let i=0;i<50&&!exited();i++)await delay(100);
+  if(!exited()){send("SIGKILL");for(let i=0;i<30&&!exited();i++)await delay(100);}
+  assert.ok(!child.pid||exited(),"Temporary child process did not exit.");
+}
+
+test("Synthetic OIDC through all catalogue cases, clinician review, revocation and recovery",{timeout:420000},async t=>{
   const cleanup=[];
+  let evidence=null;
+  const started=Date.now();
   t.after(async()=>{
     let err;
     for(const fn of cleanup.reverse())try{await fn()}catch(e){err=e}
     if(err)throw err;
     console.log("Runner services stopped and temporary cluster removed");
+    if(evidence && process.env.HELIXIS_STAGING_EVIDENCE_PATH){
+      // Only fixed aggregate test results; never identifiers, payloads, backups,
+      // credentials, URLs, raw logs, or screenshots.
+      fs.writeFileSync(process.env.HELIXIS_STAGING_EVIDENCE_PATH,JSON.stringify({...evidence,
+        runCommit:/^[a-f0-9]{40}$/.test(process.env.GITHUB_SHA||"")?process.env.GITHUB_SHA:"local",
+        elapsedSeconds:Math.ceil((Date.now()-started)/1000),temporaryServicesCleaned:true},null,2)+"\n",{mode:0o600,flag:"wx"});
+    }
   });
   assert.equal(process.platform,"linux","Isolated Linux runner required");
   const {execFileSync:exec}=require("node:child_process");
   const dir=fs.mkdtempSync(path.join(require("node:os").tmpdir(),"helixis-"));
   cleanup.push(()=>fs.rmSync(dir,{recursive:true,force:true}));
   const server=require("./helpers/build-clinical-fixture.cjs")(dir);
+  const ports={};
+  for(const name of ["app","proxy","driver","db","idp"]){
+    ports[name]=await reservePort();
+    cleanup.push(()=>ports[name].release());
+  }
   const bin=exec("pg_config",["--bindir"],{encoding:"utf8"}).trim();
   const cert=dir+"/cert.pem",key=dir+"/key.pem",cluster=dir+"/pg";
   exec("openssl",["req","-x509","-newkey","rsa:2048","-nodes","-keyout",key,"-out",cert,"-days","1","-subj","/CN=localhost","-addext","subjectAltName=DNS:localhost,DNS:idp.test,IP:127.0.0.1"],{stdio:"ignore"});
   const pin=createHash("sha256").update(new (require("node:crypto").X509Certificate)(fs.readFileSync(cert)).publicKey.export({type:"spki",format:"der"})).digest("base64");
   exec(bin+"/initdb",["-D",cluster,"-U","postgres","--auth-local=trust","--auth-host=scram-sha-256"]);
-  exec(bin+"/pg_ctl",["-D",cluster,"-l",dir+"/pg.log","-o","-h 127.0.0.1 -p 39473 -k "+dir+" -c ssl=on -c ssl_cert_file="+cert+" -c ssl_key_file="+key,"-w","start"]);
+  await ports.db.release();
+  exec(bin+"/pg_ctl",["-D",cluster,"-l",dir+"/pg.log","-o","-h 127.0.0.1 -p "+ports.db.port+" -k "+dir+" -c ssl=on -c ssl_cert_file="+cert+" -c ssl_key_file="+key,"-w","start"]);
   cleanup.push(()=>exec(bin+"/pg_ctl",["-D",cluster,"-m","fast","stop"]));
-  const client=new Client({host:dir,port:39473,user:"postgres",database:"postgres"});
+  const client=new Client({host:dir,port:ports.db.port,user:"postgres",database:"postgres"});
 
   await client.connect();
   try {
     for(const m of require("../db/migrations/manifest.json").migrations)
       await client.query(fs.readFileSync("db/migrations/"+m.filename,"utf8"));
     console.log("Applied ordered migrations");
-    const origin="https://127.0.0.1:39471", issuer="https://idp.test:39474", redirect=origin+"/api/auth/oidc/callback";
+    const origin="https://127.0.0.1:"+ports.proxy.port, issuer="https://idp.test:"+ports.idp.port, redirect=origin+"/api/auth/oidc/callback";
     const password=randomBytes(24).toString("hex");
     await client.query("CREATE ROLE stageauth LOGIN PASSWORD '"+password+"'");
     await client.query("GRANT USAGE ON SCHEMA public TO stageauth");
@@ -61,7 +108,7 @@ test("Synthetic OIDC through clinician review and grant revocation",{timeout:420
     await client.query("GRANT SELECT ON helixis_synthetic_clinical_subjects,helixis_synthetic_clinical_subject_grants,helixis_synthetic_evidence_publications,helixis_synthetic_import_publications,helixis_synthetic_catalogue_publications TO stageauth");
     await client.query("GRANT SELECT,INSERT ON helixis_synthetic_review_events,helixis_synthetic_catalogue_review_events TO stageauth");
     await client.query("GRANT DELETE ON helixis_membership_roles TO stageauth");
-    const authUrl="postgres://stageauth:"+password+"@127.0.0.1:39473/postgres?sslmode=verify-full&sslrootcert="+encodeURIComponent(cert);
+    const authUrl="postgres://stageauth:"+password+"@127.0.0.1:"+ports.db.port+"/postgres?sslmode=verify-full&sslrootcert="+encodeURIComponent(cert);
     const crypto=require("node:crypto");
     const {privateKey,publicKey}=crypto.generateKeyPairSync("rsa",{modulusLength:2048});
     const unrelated=crypto.generateKeyPairSync("rsa",{modulusLength:2048}).privateKey;
@@ -97,33 +144,37 @@ test("Synthetic OIDC through clinician review and grant revocation",{timeout:420
       }
       res.writeHead(400);res.end();
     });
-    await new Promise(resolve=>idp.listen(39474,"127.0.0.1",resolve));
-    cleanup.push(()=>{idp.close();idp.closeAllConnections()});
+    await ports.idp.release();
+    await bind(idp,ports.idp.port);
+    cleanup.push(()=>closeServer(idp));
+    await ports.app.release();
     const app=spawn(process.execPath,[server],{stdio:"inherit",env:{
       PATH:process.env.PATH,HOME:process.env.HOME,NODE_ENV:"production",NEXT_TELEMETRY_DISABLED:"1",
-      HOSTNAME:"127.0.0.1",PORT:"39470",HELIXIS_APP_ORIGIN:origin,HELIXIS_DATABASE_URL:authUrl,
+      HOSTNAME:"127.0.0.1",PORT:String(ports.app.port),HELIXIS_APP_ORIGIN:origin,HELIXIS_DATABASE_URL:authUrl,
       HELIXIS_OIDC_MFA_AMR_VALUES:"otp",NODE_EXTRA_CA_CERTS:cert,HELIXIS_OIDC_ISSUER_URL:issuer,HELIXIS_OIDC_CLIENT_ID:"demo",HELIXIS_OIDC_CLIENT_AUTH_METHOD:"none",HELIXIS_OIDC_REDIRECT_URI:redirect,HELIXIS_OIDC_TRANSACTION_ENCRYPTION_KEY:randomBytes(32).toString("hex")}});
-    cleanup.push(()=>{app.kill('SIGTERM')});
-    await until(()=>fetch("http://127.0.0.1:39470/sign-in").then(r=>r.ok).catch(()=>false));
+    cleanup.push(()=>stopChild(app));
+    await until(()=>fetch("http://127.0.0.1:"+ports.app.port+"/sign-in").then(r=>r.ok).catch(()=>false));
     const proxy=require("node:https").createServer({key:fs.readFileSync(key),cert:fs.readFileSync(cert)},(req,res)=>{
-      const upstream=require("node:http").request({hostname:"127.0.0.1",port:39470,path:req.url,method:req.method,
-        headers:{...req.headers,"x-forwarded-proto":"https","x-forwarded-host":"127.0.0.1:39471","x-forwarded-port":"39471"}},response=>{
+      const upstream=require("node:http").request({hostname:"127.0.0.1",port:ports.app.port,path:req.url,method:req.method,
+        headers:{...req.headers,"x-forwarded-proto":"https","x-forwarded-host":"127.0.0.1:"+ports.proxy.port,"x-forwarded-port":String(ports.proxy.port)}},response=>{
           res.writeHead(response.statusCode,response.headers);
           response.pipe(res);
         });
       upstream.on("error",()=>{res.writeHead(502);res.end()});
       req.pipe(upstream);
     });
-    await new Promise(resolve=>proxy.listen(39471,"127.0.0.1",resolve));
-    cleanup.push(()=>{proxy.close();proxy.closeAllConnections()});
+    await ports.proxy.release();
+    await bind(proxy,ports.proxy.port);
+    cleanup.push(()=>closeServer(proxy));
     console.log("Standalone server ready behind loopback TLS proxy");
     function start(bin,args) {
     const child=spawn(bin,args,{stdio:"inherit",detached:true,env:{...process.env,NODE_ENV:"development",NEXT_TELEMETRY_DISABLED:"1"}});
-    cleanup.push(()=>{try{if(child.pid) process.kill(-child.pid,"SIGTERM");}catch{}});
+    cleanup.push(()=>stopChild(child,true));
   }
   assert.equal(spawnSync("chromedriver",["--version"]).status,0,"ChromeDriver required");
-  start("chromedriver",["--port=39472"]);
-  const driver="http://127.0.0.1:39472";
+  await ports.driver.release();
+  start("chromedriver",["--port="+ports.driver.port,"--allowed-ips=127.0.0.1"]);
+  const driver="http://127.0.0.1:"+ports.driver.port;
   async function request(url,body,method=body?"POST":"GET"){
     const response=await fetch(driver+url,{signal:AbortSignal.timeout(15000),method,headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
     const {value}=await response.json();
@@ -452,7 +503,97 @@ test("Synthetic OIDC through clinician review and grant revocation",{timeout:420
   assert.equal((await post(catalogueReviewPath,correction,403)).result,"DENIED");
   await open(v2Case);await see(/Clinical access not established/i);
   await open(v2Brief);await see(/Encounter brief unavailable/i);
-  await logout();
   console.log("V1 and V2 grant revocation blocked the case and encounter. The V2 evidence remained read-only.");
+
+  // All 30 independently specified fabricated cases must be visible only after
+  // explicit publication and assignment, with every proof and assessment rendered.
+  const {createSyntheticCaseCatalogue,syntheticCatalogueVersion}=require("../.test-dist/lib/domain/clinical/fixtures/synthetic-case-catalogue.js");
+  const catalogue=createSyntheticCaseCatalogue();
+  assert.equal(catalogue.length,30);
+  const assigned=[];
+  for(const fixture of catalogue){
+    const scope={...catalogueScope,subjectRef:fixture.id==="CAT-28"?v2Ref:"synthetic-"+randomUUID(),caseCode:syntheticCatalogueVersion+":"+fixture.id};
+    if(fixture.id!=="CAT-28")assert.equal(await provisionSyntheticCatalogueCase(db,scope),"PUBLISHED");
+    await assignSyntheticCatalogueCase(db,{...scope,membershipId:mid,expiresAt:new Date(Date.now()+3600000).toISOString()});
+    assigned.push({fixture,scope,href:list+"&subjectRef="+scope.subjectRef});
+  }
+  await open(list);
+  await see(/30 of 30 cases/);
+  assert.equal(await run("document.querySelectorAll('section[aria-label=\"Case worklist\"] li').length"),30);
+  assert.ok(!(await page()).includes("Metformin"));
+  assert.ok(!(await page()).includes(otherRef));
+  assert.ok(!(await page()).includes(subjectRef));
+  const search=await call("/element",{using:"css selector",value:"input[type=search]"});
+  await call("/element/"+search["element-6066-11e4-a52e-4f735466cecf"]+"/value",{text:"CAT-07"});
+  await until(async()=>/1 of 30 cases/.test(await page()));
+  await see(/CAT-07/);
+  const checkedClaims={};
+  for(const {fixture,href} of assigned){
+    await open(href);
+    await see(/Catalogue source evidence and stored claim proofs are immutable/i);
+    const expectedStates=fixture.expectations.map(x=>x.assessment).sort();
+    const expectedProofs=fixture.expectations.map(x=>x.proof).sort();
+    const renderedStates=await run("Array.from(document.querySelectorAll('#evidence strong[data-state]'),n=>n.dataset.state).sort()");
+    const renderedProofs=await run("Array.from(document.querySelectorAll('#proof article > h2'),n=>n.textContent.replace('Stored claim proof: ','')).sort()");
+    assert.deepEqual(renderedStates,expectedStates,fixture.id+" reconciliation assessment");
+    assert.deepEqual(renderedProofs,expectedProofs,fixture.id+" immutable stored proof");
+    assert.equal(await run("document.querySelectorAll('#evidence tbody tr').length"),fixture.assertions.length,fixture.id+" source assertion retention");
+    assert.equal(await run("document.querySelectorAll('[data-catalogue-review-form]').length"),fixture.expectations.length);
+    const narrow=["CAT-01","CAT-07","CAT-12","CAT-16","CAT-20","CAT-23","CAT-29"].includes(fixture.id);
+    if(narrow){await call("/window/rect",{width:390,height:844});await fits();}
+    await follow(href.replace("?","/encounter?"));
+    await see(/Encounter evidence brief/i);
+    await see(/Source timeline/i);
+    await see(/Coverage by source/i);
+    const briefProofs=await run("Array.from(document.querySelectorAll('#proof h2'),n=>n.textContent.replace('Claim proof · ','')).sort()");
+    assert.deepEqual(briefProofs,expectedProofs,fixture.id+" encounter proof");
+    if(narrow){await fits();await call("/window/rect",{width:1320,height:900});}
+    checkedClaims[fixture.scenario]=(checkedClaims[fixture.scenario]||0)+fixture.expectations.length;
+  }
+  await open(list);
+  await see(/30 of 30 cases/);
+  for(const {scope} of assigned)assert.equal(await revokeSyntheticCatalogueCase(db,{...scope,membershipId:mid}),"REVOKED");
+  await open(list);await see(/No active synthetic case grants/i);
+  await open(assigned[0].href);await see(/Clinical access not established/i);
+  await logout();
+  console.log("All 30 catalogue cases, every proof, responsive sample, encounter and grant revocations verified");
+
+  // Rehearse a logical database recovery entirely within this disposable cluster.
+  // No dump is published. Restored data must match the synthetic originals and
+  // preserve forced RLS/role boundaries; the restore DB is never served by Next.js.
+  const backup=path.join(dir,"synthetic-backup.dump"),connection=["-h",dir,"-p",String(ports.db.port),"-U","postgres"];
+  const countsSql="SELECT (SELECT count(*) FROM helixis_synthetic_catalogue_publications) AS publications,(SELECT count(*) FROM helixis_synthetic_catalogue_review_events) AS reviews,(SELECT count(*) FROM helixis_synthetic_catalogue_grant_events) AS grant_events";
+  const digestSql="SELECT md5(string_agg(snapshot::text,',' ORDER BY subject_ref)) AS digest FROM helixis_synthetic_catalogue_publications";
+  const originalCounts=(await client.query(countsSql)).rows[0];
+  const originalDigest=(await client.query(digestSql)).rows[0];
+  assert.equal(originalCounts.publications,"30");
+  assert.equal(originalCounts.reviews,"2");
+  assert.equal(originalCounts.grant_events,"62");
+  exec(bin+"/pg_dump",[...connection,"-Fc","-f",backup,"postgres"]);
+  await client.query("CREATE DATABASE helixis_recovery_rehearsal");
+  exec(bin+"/pg_restore",[...connection,"--exit-on-error","-d","helixis_recovery_rehearsal",backup]);
+  const restored=new Client({host:dir,port:ports.db.port,user:"postgres",database:"helixis_recovery_rehearsal"});
+  await restored.connect();
+  try{
+    assert.deepEqual((await restored.query(countsSql)).rows[0],originalCounts);
+    assert.deepEqual((await restored.query(digestSql)).rows[0],originalDigest);
+    const protections=(await restored.query("SELECT relname,relrowsecurity,relforcerowsecurity FROM pg_class WHERE relname IN ('helixis_synthetic_catalogue_publications','helixis_synthetic_catalogue_review_events','helixis_beta_mutation_limits','helixis_beta_onboarding_keys') ORDER BY relname")).rows;
+    assert.equal(protections.length,4);
+    assert.ok(protections.every(row=>row.relrowsecurity&&row.relforcerowsecurity));
+    assert.equal((await restored.query("SELECT has_table_privilege('stageauth','helixis_synthetic_catalogue_publications','INSERT') AS allowed")).rows[0].allowed,false);
+    await restored.query("BEGIN");
+    try{
+      await restored.query("SET LOCAL ROLE stageauth");
+      assert.equal((await restored.query("SELECT count(*) FROM helixis_synthetic_catalogue_publications")).rows[0].count,"0");
+    }finally{await restored.query("ROLLBACK")}
+  }finally{await restored.end()}
+  await client.query("DROP DATABASE helixis_recovery_rehearsal");
+  fs.unlinkSync(backup);
+  console.log("Isolated synthetic backup and restore verified; dump deleted");
+  evidence={schemaVersion:1,result:"PASSED",scope:"TEMPORARY_SYNTHETIC_CI_ONLY",catalogueCases:catalogue.length,
+    claimChecks:Object.values(checkedClaims).reduce((a,b)=>a+b,0),scenarios:checkedClaims,
+    tests:{identityAndOnboarding:true,reviewAndRevocation:true,allCatalogueCasesAndEncounterBriefs:true,
+      responsiveLayoutSample:true,isolatedLogicalBackupRestore:true,restoredRlsAndLeastPrivilege:true},
+    humanUsabilityValidated:false,realClinicalDataUsed:false,externalBetaReleased:false};
   }finally{await client.end()}
 });
