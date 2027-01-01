@@ -1,6 +1,7 @@
 package org.helixis.saml.api;
 
 import static org.hamcrest.Matchers.containsString;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -191,15 +192,16 @@ class SamlProtocolControllerHttpIntegrationTest {
     void handoffConsumeReturnsTheBoundEnvelopeOnlyAfterOneTimeServiceConsume() throws Exception {
         byte[] envelope = "{\"schemaVersion\":1,\"subject\":\"synthetic-subject\"}"
                 .getBytes(StandardCharsets.UTF_8);
+        var consumedHandoff = new SamlIdentityHandoffService.ConsumedHandoff(
+                TENANT,
+                PROVIDER,
+                7,
+                started.requestId(),
+                provider.spEntityId(),
+                provider.assertionConsumerServiceUrl().toString(),
+                envelope);
         when(handoffs.consume(TENANT, PROVIDER, 7, HANDOFF_CODE, CORRELATION))
-                .thenReturn(Optional.of(new SamlIdentityHandoffService.ConsumedHandoff(
-                        TENANT,
-                        PROVIDER,
-                        7,
-                        started.requestId(),
-                        provider.spEntityId(),
-                        provider.assertionConsumerServiceUrl().toString(),
-                        envelope)));
+                .thenReturn(Optional.of(consumedHandoff));
 
         mvc.perform(post("/internal/v1/saml/handoffs/consume")
                         .with(workloadCertificate(EXPECTED_SAN))
@@ -222,6 +224,8 @@ class SamlProtocolControllerHttpIntegrationTest {
                         java.util.Base64.getEncoder().encodeToString(envelope)));
 
         verify(handoffs).consume(TENANT, PROVIDER, 7, HANDOFF_CODE, CORRELATION);
+        assertArrayEquals(new byte[envelope.length], consumedHandoff.identityEnvelopeJson(),
+                "controller must clear the service-owned identity snapshot after response transfer");
     }
 
     @Test
