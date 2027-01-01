@@ -12,8 +12,9 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 /**
- * Activates identity handoff encryption only when the institution supplies an
- * explicit institution-approved data-key wrapping provider. No local or environment-key fallback is provided.
+ * Activates identity handoff encryption only when an institution-approved
+ * data-key wrapping provider is explicitly supplied. No local or environment-key
+ * fallback is provided.
  */
 @Configuration
 @ConditionalOnProperty(prefix = "helixis.saml.crypto", name = "enabled", havingValue = "true")
