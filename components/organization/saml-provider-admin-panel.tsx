@@ -109,6 +109,7 @@ export function SamlProviderAdminPanel({ tenantId }: { tenantId: string }) {
   const [certificateId, setCertificateId] = useState("");
   const [certificatePem, setCertificatePem] = useState("");
   const [fingerprint, setFingerprint] = useState("");
+  const detailsProvider = providers.find((provider) => provider.providerId === detailsId);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -348,7 +349,7 @@ export function SamlProviderAdminPanel({ tenantId }: { tenantId: string }) {
           <small>Valid {dateLabel(certificate.notBefore)} – {dateLabel(certificate.notAfter)}</small></div>
         <div className="org-row-actions">
           {certificate.status === "TRUSTED" && <button type="button" disabled={!!busy} onClick={() => void certificateAction(certificate, "retire")}>Retire</button>}
-          {certificate.status !== "REVOKED" && <button type="button" className="org-danger-link" disabled={!!busy} onClick={() => void certificateAction(certificate, "revoke")}>Revoke</button>}
+          {certificate.status !== "REVOKED" && <button type="button" className="org-danger-link" disabled={!!busy || detailsProvider?.status !== "DISABLED"} onClick={() => void certificateAction(certificate, "revoke")}>Revoke</button>}
         </div>
       </article>) : <div className="org-empty-state">No trusted signing certificates registered.</div>}
       <form className="org-facility-create-form" onSubmit={addCertificate}>
@@ -357,7 +358,8 @@ export function SamlProviderAdminPanel({ tenantId }: { tenantId: string }) {
         <label className="org-field"><span>PEM X.509 certificate</span><textarea required rows={6} value={certificatePem} onChange={(e) => setCertificatePem(e.target.value)} placeholder="-----BEGIN CERTIFICATE-----" /></label>
         <label className="org-field"><span>Expected SHA-256 fingerprint (lowercase hex)</span><input required pattern="[a-f0-9]{64}" minLength={64} maxLength={64} value={fingerprint} onChange={(e) => setFingerprint(e.target.value.toLowerCase())} /></label>
         <label className="org-field"><span>Administrative rationale</span><textarea required minLength={10} maxLength={2000} value={rationale} onChange={(e) => setRationale(e.target.value)} /></label>
-        <button className="org-primary-button" type="submit" disabled={!!busy}>{busy === "certificate" ? "Adding…" : "Add trusted certificate"}</button>
+        <button className="org-primary-button" type="submit" disabled={!!busy || detailsProvider?.status !== "DISABLED"}>{busy === "certificate" ? "Adding…" : "Add trusted certificate"}</button>
+        {detailsProvider?.status !== "DISABLED" && <small>Disable the provider before changing its signing-certificate set.</small>}
       </form>
       <h4>Provider lifecycle events</h4>
       {events.length ? <div className="org-event-list">{events.map((event) => <article className="org-event-row" key={event.eventId}>
