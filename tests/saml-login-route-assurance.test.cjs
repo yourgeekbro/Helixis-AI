@@ -201,7 +201,7 @@ test("ACS validates, consumes once, validates the bound handoff, then creates on
       tenantId: TENANT,
       providerId: PROVIDER,
       browserCorrelationValue: CORRELATION,
-      rawFormBody: Buffer.from("SAMLResponse=synthetic", "utf8"),
+      rawFormBody: harness.calls[0].rawFormBodyAtInvocation,
     });
     assert.deepEqual(harness.calls[0].rawFormBodyAtInvocation,
       Buffer.from("SAMLResponse=synthetic", "utf8"));
