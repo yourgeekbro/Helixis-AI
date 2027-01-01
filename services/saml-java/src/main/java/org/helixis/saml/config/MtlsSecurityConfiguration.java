@@ -1,6 +1,7 @@
 package org.helixis.saml.config;
 
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.beans.factory.annotation.Value;
@@ -19,6 +20,22 @@ public class MtlsSecurityConfiguration {
     WorkloadIdentityCertificateFilter workloadIdentityCertificateFilter(
             @Value("${helixis.saml.mtls.expected-workload-uri:}") String expectedWorkloadUri) {
         return new WorkloadIdentityCertificateFilter(expectedWorkloadUri);
+    }
+
+    @Bean
+    FilterRegistrationBean<WorkloadIdentityCertificateFilter> disableWorkloadFilterServletRegistration(
+            WorkloadIdentityCertificateFilter filter) {
+        FilterRegistrationBean<WorkloadIdentityCertificateFilter> registration = new FilterRegistrationBean<>(filter);
+        registration.setEnabled(false);
+        return registration;
+    }
+
+    @Bean
+    FilterRegistrationBean<SamlInternalRequestBodyLimitFilter> disableBodyLimitFilterServletRegistration(
+            SamlInternalRequestBodyLimitFilter filter) {
+        FilterRegistrationBean<SamlInternalRequestBodyLimitFilter> registration = new FilterRegistrationBean<>(filter);
+        registration.setEnabled(false);
+        return registration;
     }
 
     @Bean
