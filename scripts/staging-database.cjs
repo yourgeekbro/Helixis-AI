@@ -59,7 +59,7 @@ function connectionConfig(raw,ca,expectedRole) {
     (!expectedRole||user===expectedRole),"Invalid dedicated staging database URL or role.");
   required(typeof ca==="string"&&ca.includes("-----BEGIN CERTIFICATE-----")&&ca.length<=65536,"Approved TLS CA required.");
   return {host:u.hostname.replace(/^\[|\]$/g,""),port:Number(u.port||5432),database,user,password,
-    ssl:{ca,rejectUnauthorized:true},connectionTimeoutMillis:5000,options:"-c search_path=pg_catalog,public"};
+    ssl:{ca,rejectUnauthorized:true},connectionTimeoutMillis:5000,options:"-c search_path=public"};
 }
 function readCa(env) {
   const file=env.HELIXIS_STAGING_DATABASE_CA_FILE;
