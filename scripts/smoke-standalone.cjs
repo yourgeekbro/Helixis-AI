@@ -41,14 +41,14 @@ async function smoke() {
     assert.match(html,/Helixis|helixis/);
     // Regression checks for the public landing journey and its synthetic-only boundary.
     assert.match(html,/HELIXIS CLINICAL INTELLIGENCE WORKSPACE/);
-    assert.match(html,/Clarity in the record/);
+    assert.match(html,/Enter the evidence/);
     assert.match(html,/Invitation-only synthetic beta/);
     assert.match(html,/Public registration and live clinical data access are not enabled/);
-    assert.match(html,/Illustrative synthetic records, not a patient chart/);
-    assert.match(html,/INTERACTIVE SYNTHETIC WORKFLOW/);
-    assert.match(html,/CLINICIAN REVIEW/);
-    assert.match(html,/No medication change is recommended/);
-    for (const id of ["product", "workflow", "roadmap", "trust", "faq", "evidence-example"]) {
+    assert.match(html,/Synthetic evaluation only/);
+    assert.match(html,/SIMULATED DATA FLOW/);
+    assert.match(html,/Workflow stations/);
+    assert.match(html,/No patient data or clinical decisions/);
+    for (const id of ["world", "product", "roadmap", "trust", "faq", "evidence-example"]) {
       assert.ok(html.includes('href="#' + id + '"'), "Landing anchor missing: " + id);
       assert.ok(html.includes('id="' + id + '"'), "Landing section missing: " + id);
     }

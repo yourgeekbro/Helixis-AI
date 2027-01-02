@@ -1,29 +1,23 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import {
-  ArrowRight, ArrowUpRight, BookOpenCheck, CheckCircle2, ChevronDown, CircleHelp,
+  ArrowRight, ArrowUpRight, BookOpenCheck, ChevronDown, CircleHelp,
   ClipboardCheck, FileText, FlaskConical, History, Layers3, LockKeyhole, Network,
-  SearchCheck, ShieldCheck, Stethoscope, TriangleAlert,
+  SearchCheck, ShieldCheck, TriangleAlert,
 } from "lucide-react";
-import { EvidenceFlow } from "@/components/landing/evidence-flow";
+import { ClinicalWorld } from "@/components/landing/clinical-world";
 import styles from "./landing.module.css";
 
 export const metadata: Metadata = {
-  description: "Explore the Helixis verification-first clinical intelligence workspace through synthetic medication evidence, source inspection and clinician-led review.",
+  description: "Navigate the Helixis interactive 3D clinical evidence exhibition. Explore synthetic medication records, reconciliation, provenance and clinician-led review.",
 };
 
 const sections = [
   { href: "#product", label: "Product" },
-  { href: "#workflow", label: "How it works" },
+  { href: "#world", label: "Explore 3D" },
   { href: "#roadmap", label: "Roadmap" },
   { href: "#trust", label: "Trust" },
   { href: "#faq", label: "FAQ" },
-];
-
-const steps = [
-  { icon: SearchCheck, title: "Open a case", detail: "Start with an assigned synthetic case or explore the public demonstration." },
-  { icon: Layers3, title: "Inspect the evidence", detail: "Compare assertions, sources, dates and coverage. See what conflicts or remains unknown." },
-  { icon: ClipboardCheck, title: "Review or defer", detail: "Explore a clinician decision in the demo without writing to a patient chart." },
 ];
 
 const roadmap = [
@@ -94,32 +88,6 @@ function EvidenceDetail() {
   );
 }
 
-function WorkflowComparison() {
-  return (
-    <div className={styles.comparison} role="group" aria-label="Illustrative workflow comparison">
-      <div className={styles.comparisonColumn}>
-        <span className={styles.comparisonLabel}>FRAGMENTED RECORDS</span>
-        <div className={styles.fragmentStack}>
-          <div><FileText size={18} aria-hidden="true" /> Medication list <span>Active</span></div>
-          <div><FileText size={18} aria-hidden="true" /> Discharge summary <span>Stopped</span></div>
-          <div><CircleHelp size={18} aria-hidden="true" /> Other record <span>Unavailable</span></div>
-        </div>
-        <p>Find and compare separate records.</p>
-      </div>
-      <div className={styles.comparisonArrow}><ArrowRight size={23} aria-hidden="true" /></div>
-      <div className={styles.comparisonColumn + " " + styles.comparisonOrganized}>
-        <span className={styles.comparisonLabel}>HELIXIS REVIEW WORKSPACE</span>
-        <div className={styles.organizedRows}>
-          <div><Layers3 size={18} aria-hidden="true" /><span>Source-linked evidence</span><CheckCircle2 size={17} aria-hidden="true" /></div>
-          <div><TriangleAlert size={18} aria-hidden="true" /><span>Conflict kept visible</span><b>Review</b></div>
-          <div><CircleHelp size={18} aria-hidden="true" /><span>Missing coverage</span><b>Unknown</b></div>
-        </div>
-        <p>Compare assertions in one review view.</p>
-      </div>
-    </div>
-  );
-}
-
 export default function HomePage() {
   return (
     <div className={styles.landing} id="top">
@@ -138,21 +106,7 @@ export default function HomePage() {
       </header>
 
       <main id="main-content" tabIndex={-1}>
-        <section className={styles.hero} aria-labelledby="hero-heading">
-          <div className={styles.container + " " + styles.heroInner}>
-            <div className={styles.heroCopy}>
-              <div className={styles.eyebrow}><span aria-hidden="true" /> HELIXIS CLINICAL INTELLIGENCE WORKSPACE</div>
-              <h1 id="hero-heading">Clarity in the record.<br /><span>Confidence in the evidence.</span></h1>
-              <p className={styles.introduction}>From fragmented medication records to source-linked evidence and clinician-led review. See what agrees, what conflicts and what remains unknown.</p>
-              <div className={styles.actions}>
-                <Link className={styles.primaryButton} href="/demo">View synthetic product demo <ArrowRight size={18} aria-hidden="true" /></Link>
-                <Link className={styles.secondaryButton} href="/sign-up">How to get beta access</Link>
-              </div>
-              <div className={styles.heroNote}><CheckCircle2 size={17} aria-hidden="true" /> Synthetic evaluation only. No patient data or clinical decisions.</div>
-            </div>
-            <EvidenceFlow />
-          </div>
-        </section>
+        <ClinicalWorld />
 
         <div className={styles.container}>
           <aside className={styles.statusNotice} aria-labelledby="beta-status-heading">
@@ -161,14 +115,6 @@ export default function HomePage() {
             <Link href="/sign-up">Access information <ArrowRight size={16} aria-hidden="true" /></Link>
           </aside>
 
-          <section className={styles.problemSection} aria-labelledby="problem-heading">
-            <div className={styles.sectionIntro}>
-              <div><span className={styles.sectionLabel}>THE PROBLEM</span><h2 id="problem-heading">Less searching.<br />More evidence in view.</h2></div>
-              <p>Fragmented records create review work. Helixis is designed to bring the available evidence into one workspace while preserving uncertainty. Time and effort savings remain evaluation goals, not measured results.</p>
-            </div>
-            <WorkflowComparison />
-            <div className={styles.comparisonFoot}><span><CheckCircle2 size={17} aria-hidden="true" /> Organize the search, not the clinical decision.</span><span>Illustrative workflow · no measured time-saving claim</span></div>
-          </section>
         </div>
 
         <section id="product" className={styles.productSection} aria-labelledby="product-heading">
@@ -182,34 +128,12 @@ export default function HomePage() {
                 <li><TriangleAlert size={23} aria-hidden="true" /><div><strong>Conflicts, gaps and stale evidence</strong><span>Keep uncertainty explicit instead of treating missing facts as truth.</span></div></li>
                 <li><ClipboardCheck size={23} aria-hidden="true" /><div><strong>Human review</strong><span>Review, document or defer. No automatic clinical resolution.</span></div></li>
               </ul>
-              <Link className={styles.textLink} href="/demo">Explore the synthetic product demo <ArrowRight size={17} aria-hidden="true" /></Link>
+              <a className={styles.textLink} href="#evidence-example">Inspect fabricated source records <ArrowRight size={17} aria-hidden="true" /></a>
             </div>
             <EvidenceDetail />
           </div>
         </section>
 
-        <section id="workflow" className={styles.workflowSection} aria-labelledby="workflow-heading">
-          <div className={styles.container}>
-            <div className={styles.centerHeading}><span className={styles.sectionLabel}>HOW IT WORKS</span><h2 id="workflow-heading">One review journey. Three steps.</h2><p>Explore the intended clinician workflow with fabricated records.</p></div>
-            <ol className={styles.workflowSteps}>
-              {steps.map(({ icon: Icon, title, detail }, index) => (
-                <li key={title}><span className={styles.stepNumber}>0{index + 1}</span><div className={styles.stepVisual}><Icon size={32} aria-hidden="true" /></div><h3>{title}</h3><p>{detail}</p></li>
-              ))}
-            </ol>
-            <div className={styles.workflowAction}><Link className={styles.darkButton} href="/demo">Try the synthetic workflow <ArrowRight size={17} aria-hidden="true" /></Link><span>No account required for the public demo.</span></div>
-          </div>
-        </section>
-
-        <section className={styles.audienceSection} aria-labelledby="audience-heading">
-          <div className={styles.container + " " + styles.audienceInner}>
-            <div><span className={styles.eyebrow}>DESIGNED AROUND CLINICIANS</span><h2 id="audience-heading">Care teams first.<br />Institutions in the loop.</h2></div>
-            <div className={styles.audienceGroups}>
-              <article><Stethoscope size={27} aria-hidden="true" /><div><h3>Clinicians</h3><p>Evaluate clearer source inspection and review workflows.</p></div></article>
-              <article><ShieldCheck size={27} aria-hidden="true" /><div><h3>Institutional teams</h3><p>Evaluate scoped access, traceability and usability.</p></div></article>
-              <p>Intended evaluation goals, not validated clinical outcomes.</p>
-            </div>
-          </div>
-        </section>
 
         <section id="roadmap" className={styles.roadmapSection} aria-labelledby="roadmap-heading">
           <div className={styles.container}>
@@ -259,7 +183,7 @@ export default function HomePage() {
         <div className={styles.container}>
           <div className={styles.footerInner}>
             <div className={styles.footerBrand}><Brand /><p>Verification-first clinical intelligence.</p></div>
-            <nav className={styles.footerNav} aria-label="Product"><h2>Product</h2><a href="#product">Medication evidence</a><a href="#workflow">How it works</a><a href="#roadmap">Roadmap</a></nav>
+            <nav className={styles.footerNav} aria-label="Product"><h2>Product</h2><a href="#product">Medication evidence</a><a href="#world">Explore 3D workflow</a><a href="#roadmap">Roadmap</a></nav>
             <nav className={styles.footerNav} aria-label="Resources"><h2>Resources</h2><a href="#trust">Trust and limitations</a><a href="#faq">FAQ</a><Link href="/demo">Synthetic demo</Link></nav>
             <nav className={styles.footerNav} aria-label="Access"><h2>Access</h2><Link href="/sign-in">Sign in</Link><Link href="/sign-up">Beta access</Link><Link href="/accept-invitation">Accept invitation (sign-in required)</Link></nav>
           </div>
