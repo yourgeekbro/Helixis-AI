@@ -14,6 +14,45 @@ institution's DBA, security owner and clinical governance owner must approve
 the actual target, change window, backup/PITR method, restore test, role
 grants and operational smoke tests.
 
+## Disposable cross-cluster logical recovery (P107)
+
+The permanent browser acceptance job now takes a custom-format logical dump of
+the fully exercised synthetic database and a separate roles-only archive
+(`pg_dumpall --roles-only --no-role-passwords`) on an ephemeral PostgreSQL 16
+CI runner. It creates an independently initialized second cluster on loopback
+using a distinct bootstrap administrator, restores globals before restoring
+the database with its original name/ownership/ACL, and rejects any restore
+error. It does not restore role password hashes. Only a new disposable DBA
+credential is created for the verified-TLS read-only checks; the restore is
+never attached to the application.
+
+The CI assertions cover exact publication, review, grant and migration-ledger
+record digests; complete migration/schema verification; the web and catalogue
+operator grant profiles; forced RLS and mutation denial; and the restored
+cluster's independent system identifier. The original DBA admission cannot
+authorize the restored target, even when its name is identical and its new
+target confirmation is supplied. The ordinary DBA web-target planning command
+must reject that copied admission. No archive, identifier, password or digest
+of underlying data is retained in the aggregate artifact.
+
+This establishes a **logical recovery regression on disposable synthetic
+clusters only**, not DBM-007 completion for the future DBA server. In
+particular a physical clone/PITR can preserve cluster identity, so the logical
+clone's admission failure cannot be treated as a universal restore detector.
+Keep every recovered target isolated from service/ingress and operator access.
+The DBA and independent reviewer must reconcile actual cluster/endpoint,
+roles, admission and secrets; retire stale routes and admissions; revoke or
+invalidate sessions as appropriate; and independently approve a new route and
+release decision before any restored target may serve traffic. Do not delete
+or rewrite the copied admission to bypass the guard. If a new admission or
+recovery transition is needed, require a separately reviewed DBA change.
+The actual backup method, encryption/retention, WAL/PITR, time objectives,
+recovery validation, security review and permission to resume remain pending.
+
+See PostgreSQL 16's [pg_dumpall documentation](https://www.postgresql.org/docs/16/app-pg-dumpall.html)
+and [pg_restore documentation](https://www.postgresql.org/docs/16/app-pgrestore.html)
+for the logical tools' scope and limitations.
+
 ## Required owners and evidence
 
 Before scheduling the rehearsal, record:
@@ -224,7 +263,8 @@ results, smoke-test results, incident/rollback decisions, operator and
 approver sign-offs.
 
 **Current disposition:** the engineering implementation and disposable CI
-validation are complete for transactional application and failure rollback.
+validation cover transactional application, failure rollback and the cross-cluster
+logical rehearsal described above.
 The institution-specific backup/PITR, restore and lock/duration rehearsal
 remains **not performed** and is a hard blocker to any staging/production
 deployment.
