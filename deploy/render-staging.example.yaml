@@ -5,6 +5,8 @@ services:
   - type: pserv
     name: helixis-beta-app
     runtime: node
+    branch: main
+    numInstances: 1
     plan: starter
     autoDeployTrigger: "off"
     buildCommand: npm ci --include=dev --no-audit --no-fund && npm run staging:build
@@ -16,6 +18,10 @@ services:
         value: "0.0.0.0"
       - key: NODE_ENV
         value: production
+      - key: HELIXIS_RENDER_EXPECTED_SERVICE_ID
+        sync: false
+      - key: HELIXIS_STAGING_WEB_TARGET_SHA256
+        sync: false
       - key: HELIXIS_RELEASE_EXPECTED_COMMIT
         sync: false
       - key: HELIXIS_APP_ORIGIN

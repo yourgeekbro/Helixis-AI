@@ -6,6 +6,7 @@ const fs=require("node:fs");
 const path=require("node:path");
 const {spawnSync,execFileSync}=require("node:child_process");
 const stage=require("./staging-database.cjs");
+const {assertRenderPrivate}=require("./render-private-profile.cjs");
 const {loadMigrationManifest}=require("./migrate.cjs");
 const {prepareStandalone}=require("./prepare-standalone.cjs");
 const shaPattern=/^[0-9a-f]{40}$/;
@@ -22,6 +23,7 @@ function expectedRevision(env) {
   return expected;
 }
 function checkedRevision(env,root=process.cwd(),clean=true) {
+  assertRenderPrivate(env);
   const expected=expectedRevision(env);
   // A native Git checkout, when available, must agree with provider metadata.
   // Render may omit .git from the runtime checkout; only explicit provider

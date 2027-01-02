@@ -22,6 +22,7 @@
     "staging:build": "node scripts/staging-release.cjs build",
     "staging:check-release": "node scripts/staging-release.cjs check",
     "staging:probe": "node scripts/probe-hosted-staging.cjs",
+    "staging:render-review": "node scripts/validate-render-project.cjs",
     "staging:check-web": "node scripts/check-staging-web.cjs",
     "staging:database": "node scripts/staging-database.cjs",
     "staging:catalogue": "tsc --project tsconfig.test.json && node scripts/staging-catalogue.cjs"

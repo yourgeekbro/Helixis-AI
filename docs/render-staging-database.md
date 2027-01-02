@@ -14,7 +14,7 @@ and ordinary PostgreSQL maintenance/template databases are permitted. Naming
 and checks do not independently establish isolation; confirm infrastructure,
 private network, key custody, backups, access policy and approval out of band.
 
-Irtiza selected the existing DBA-managed isolated PostgreSQL 16 server for the beta and requested private Render service preparation only. Confirm the actual instance, database and private connectivity with the DBA; verify backups, PITR and restore plan. Render costs and ingress remain unapproved. No paid service, database, secret, public endpoint or gateway has been created.
+Irtiza selected the existing DBA-managed isolated PostgreSQL 16 server for the beta and requested private Render service preparation only. Confirm the actual instance, database and private connectivity with the DBA; verify backups, PITR and restore plan. The owner reports an existing approved private Render project and budget; actual project, plan and ingress are not independently verified. No paid service, database, secret, public endpoint or gateway has been created.
 
 ## DBA-controlled preparation
 
@@ -119,6 +119,8 @@ be silently renewed. Obtain a new approved target/expiry and independently
 reviewed DBA re-admission procedure. Do not edit the marker as the operator.
 
 ## Render application handoff
+
+First complete the [P105 Render configuration review and private web target binding](render-project-validation.md). The startup gate additionally requires the DBA-reviewed web target fingerprint and exact private Render service identity.
 
 [Private service example](../deploy/render-staging.example.yaml) is deliberately
 not the root Blueprint and is not auto-applied. Before provisioning, approve
