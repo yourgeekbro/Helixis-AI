@@ -39,6 +39,22 @@ async function smoke() {
       console.log("Exact candidate release marker verified on actual standalone server.");
     }
     assert.match(html,/Helixis|helixis/);
+    // Regression checks for the public landing journey and its synthetic-only boundary.
+    assert.match(html,/HELIXIS CLINICAL INTELLIGENCE WORKSPACE/);
+    assert.match(html,/Clarity in the record/);
+    assert.match(html,/Invitation-only synthetic beta/);
+    assert.match(html,/Public registration and live clinical data access are not enabled/);
+    assert.match(html,/Illustrative synthetic records, not a patient chart/);
+    for (const [route, expected] of [
+      ["/demo", /All patient records and activity shown are synthetic sample data/],
+      ["/sign-up", /Public registration is closed/],
+      ["/sign-in", /Welcome back/],
+    ]) {
+      assert.ok(html.includes('href="' + route + '"'), "Landing link missing: " + route);
+      const destination = await get(route);
+      assert.equal(destination.status, 200, "Landing destination must load: " + route);
+      assert.match(await destination.text(), expected, "Landing destination copy: " + route);
+    }
     const css = html.match(/href="(\/_next\/static\/[^"<>]+\.css)"/)?.[1];
     assert.ok(css,"Expected packaged static stylesheet");
     assert.equal((await get(css)).status,200);
