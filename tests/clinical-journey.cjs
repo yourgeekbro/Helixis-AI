@@ -638,42 +638,99 @@ test("Synthetic OIDC through all catalogue cases, clinician review, revocation a
   await logout();
   console.log("All 30 catalogue cases, every proof, responsive sample, encounter and grant revocations verified");
 
-  // Rehearse a logical database recovery entirely within this disposable cluster.
-  // No dump is published. Restored data must match the synthetic originals and
-  // preserve forced RLS/role boundaries; the restore DB is never served by Next.js.
-  const backup=path.join(dir,"synthetic-backup.dump"),connection=["-h",dir,"-p",String(ports.db.port),"-U","postgres"];
+  // Reconstruct the entire disposable logical database on a NEW PostgreSQL 16
+  // cluster, not merely another database with inherited globals. Never restore
+  // role passwords; the isolated recovery DBA receives a new runner-only secret.
+  // This does not exercise the future DBA's physical backup/PITR procedure.
+  const backup=path.join(dir,"synthetic-backup.dump"),roles=path.join(dir,"synthetic-roles.sql");
+  const connection=["-h",dir,"-p",String(ports.db.port),"-U","postgres","--no-password"];
   const countsSql="SELECT (SELECT count(*) FROM helixis_synthetic_catalogue_publications) AS publications,(SELECT count(*) FROM helixis_synthetic_catalogue_review_events) AS reviews,(SELECT count(*) FROM helixis_synthetic_catalogue_grant_events) AS grant_events";
-  const digestSql="SELECT md5(string_agg(snapshot::text,',' ORDER BY subject_ref)) AS digest FROM helixis_synthetic_catalogue_publications";
   const originalCounts=(await client.query(countsSql)).rows[0];
-  const originalDigest=(await client.query(digestSql)).rows[0];
   assert.equal(originalCounts.publications,"30");
   assert.equal(originalCounts.reviews,"2");
   assert.equal(originalCounts.grant_events,"62");
-  exec(bin+"/pg_dump",[...connection,"-Fc","-f",backup,database]);
-  await client.query("CREATE DATABASE helixis_recovery_rehearsal");
-  exec(bin+"/pg_restore",[...connection,"--exit-on-error","-d","helixis_recovery_rehearsal",backup]);
-  const restored=new Client({host:dir,port:ports.db.port,user:"postgres",database:"helixis_recovery_rehearsal"});
+  // Compare complete fabricated records, including review and grant history,
+  // not just row counts. Only digest comparisons leave the local query scope.
+  const recordDigests=async db=>{
+    const result=[];
+    for(const table of ["helixis_synthetic_catalogue_publications","helixis_synthetic_catalogue_review_events",
+      "helixis_synthetic_catalogue_grant_events","helixis_schema_migrations"]){
+      const {rows}=await db.query("SELECT to_jsonb(t)::text AS record FROM "+table+" t ORDER BY 1");
+      result.push(createHash("sha256").update(JSON.stringify(rows)).digest("hex"));
+    }
+    return result;
+  };
+  const roleSql="SELECT rolname,rolcanlogin,rolsuper,rolcreatedb,rolcreaterole,rolinherit,rolreplication,rolbypassrls,rolconfig FROM pg_roles WHERE left(rolname,8)='helixis_' ORDER BY rolname";
+  const originalDigests=await recordDigests(client);
+  const originalRoles=(await client.query(roleSql)).rows;
+  assert.ok(originalRoles.length>2);
+  const originalCluster=(await client.query("SELECT system_identifier::text AS id FROM pg_control_system()")).rows[0].id;
+  exec(bin+"/pg_dumpall",[...connection,"--database=postgres","--roles-only","--no-role-passwords","--file="+roles]);
+  exec(bin+"/pg_dump",[...connection,"--format=custom","--file="+backup,database]);
+  fs.chmodSync(roles,0o600);fs.chmodSync(backup,0o600);
+  const recoveryDir=path.join(dir,"recovery"),recoveryCluster=path.join(recoveryDir,"pg");
+  fs.mkdirSync(recoveryDir,{mode:0o700});
+  const recoveryPort=await reservePort();
+  cleanup.push(()=>recoveryPort.release());
+  // A distinct bootstrap name prevents a conflict when restoring the source
+  // cluster's postgres role. The original source role OIDs are not assumed.
+  const bootstrap="helixis_ci_recovery_bootstrap";
+  exec(bin+"/initdb",["-D",recoveryCluster,"-U",bootstrap,"--auth-local=trust","--auth-host=scram-sha-256"]);
+  await recoveryPort.release();
+  exec(bin+"/pg_ctl",["-D",recoveryCluster,"-l",recoveryDir+"/pg.log","-o","-h 127.0.0.1 -p "+recoveryPort.port+" -k "+recoveryDir+" -c ssl=on -c ssl_cert_file="+cert+" -c ssl_key_file="+key,"-w","start"]);
+  cleanup.push(()=>exec(bin+"/pg_ctl",["-D",recoveryCluster,"-m","fast","stop"]));
+  const recoveryConnection=["-h",recoveryDir,"-p",String(recoveryPort.port),"-U",bootstrap,"--no-password"];
+  exec(bin+"/psql",[...recoveryConnection,"-X","--set=ON_ERROR_STOP=1","--dbname=postgres","--file="+roles]);
+  // --create preserves database ownership/ACL and restores the original name.
+  exec(bin+"/pg_restore",[...recoveryConnection,"--exit-on-error","--create","--dbname=postgres",backup]);
+  const restored=new Client({host:recoveryDir,port:recoveryPort.port,user:bootstrap,database});
   await restored.connect();
   try{
+    assert.notEqual((await restored.query("SELECT system_identifier::text AS id FROM pg_control_system()")).rows[0].id,originalCluster);
     assert.deepEqual((await restored.query(countsSql)).rows[0],originalCounts);
-    assert.deepEqual((await restored.query(digestSql)).rows[0],originalDigest);
+    assert.deepEqual(await recordDigests(restored),originalDigests);
+    assert.deepEqual((await restored.query(roleSql)).rows.filter(r=>r.rolname!==bootstrap),originalRoles);
+    assert.equal((await restored.query("SELECT count(*) FROM pg_authid WHERE rolname NOT LIKE 'pg_%' AND rolpassword IS NOT NULL")).rows[0].count,"0");
     const protections=(await restored.query("SELECT relname,relrowsecurity,relforcerowsecurity FROM pg_class WHERE relname IN ('helixis_synthetic_catalogue_publications','helixis_synthetic_catalogue_review_events','helixis_beta_mutation_limits','helixis_beta_onboarding_keys') ORDER BY relname")).rows;
     assert.equal(protections.length,4);
     assert.ok(protections.every(row=>row.relrowsecurity&&row.relforcerowsecurity));
-    assert.equal((await restored.query("SELECT has_table_privilege('helixis_beta_web','helixis_synthetic_catalogue_publications','INSERT') AS allowed")).rows[0].allowed,false);
     await restored.query("BEGIN");
     try{
       await restored.query("SET LOCAL ROLE helixis_beta_web");
       assert.equal((await restored.query("SELECT count(*) FROM helixis_synthetic_catalogue_publications")).rows[0].count,"0");
+      await assert.rejects(restored.query("DELETE FROM helixis_synthetic_catalogue_publications"),error=>error.code==="42501");
     }finally{await restored.query("ROLLBACK")}
+    // A recovery copy is not an admitted deployment. Use a fresh credential
+    // solely for the read-only DBA verification over verified loopback TLS.
+    const recoveryPassword=randomBytes(24).toString("hex");
+    await restored.query("ALTER ROLE postgres PASSWORD '"+recoveryPassword+"'");
+    const restoredDba=new Client(stage.connectionConfig("postgres://postgres:"+recoveryPassword+"@127.0.0.1:"+recoveryPort.port+"/"+database,ca,"postgres"));
+    await restoredDba.connect();
+    try{
+      const recoveryPlan=await stage.dbaPlan(restoredDba,migrations);
+      assert.equal(recoveryPlan.pending,0);
+      assert.notEqual(recoveryPlan.clusterId,originalCluster);
+      await require("../scripts/migrate.cjs").verifyDatabaseSchema(restoredDba,migrations);
+      await stage.verifyProfile(restoredDba,stage.WEB,stage.WEB_GRANTS);
+      await stage.verifyProfile(restoredDba,stage.OPERATOR,stage.OPERATOR_GRANTS);
+      await stage.verifyAdmissionPrivileges(restoredDba);
+      // Even if the new target is explicitly named, copied admission is not
+      // valid for it; the normal DBA web target planning path must fail.
+      await assert.rejects(stage.planWebTarget(restoredDba,migrations,{
+        HELIXIS_STAGING_CONFIRM_TARGET:recoveryPlan.confirmation,
+        HELIXIS_STAGING_ADMISSION_ID:admissionId,
+        HELIXIS_STAGING_DBA_WEB_ROUTE_HOST:"127.0.0.1",
+        HELIXIS_STAGING_DBA_WEB_ROUTE_PORT:String(recoveryPort.port),
+        HELIXIS_STAGING_DBA_WEB_ROUTE_CA_FILE:cert,
+      }),/No matching active DBA-issued admission/);
+    }finally{await restoredDba.end()}
   }finally{await restored.end()}
-  await client.query("DROP DATABASE helixis_recovery_rehearsal");
-  fs.unlinkSync(backup);
-  console.log("Isolated synthetic backup and restore verified; dump deleted");
-  evidence={schemaVersion:3,result:"PASSED",scope:"TEMPORARY_SYNTHETIC_CI_ONLY",catalogueCases:catalogue.length,
+  fs.unlinkSync(backup);fs.unlinkSync(roles);
+  console.log("Cross-cluster synthetic logical recovery, restored schema/role profiles and stale admission rejection verified; backup and role archive deleted");
+  evidence={schemaVersion:4,result:"PASSED",scope:"TEMPORARY_SYNTHETIC_CI_ONLY",catalogueCases:catalogue.length,
     claimChecks:Object.values(checkedClaims).reduce((a,b)=>a+b,0),scenarios:checkedClaims,
     tests:{identityAndOnboarding:true,reviewAndRevocation:true,allCatalogueCasesAndEncounterBriefs:true,
-      responsiveLayoutSample:true,keyboardNavigationSample:true,dedicatedStagingDatabaseProfile:true,stagingOperatorManifest:true,restrictedWebRuntimePreflight:true,isolatedLogicalBackupRestore:true,restoredRlsAndLeastPrivilege:true},
+      responsiveLayoutSample:true,keyboardNavigationSample:true,dedicatedStagingDatabaseProfile:true,stagingOperatorManifest:true,restrictedWebRuntimePreflight:true,isolatedLogicalBackupRestore:true,restoredRlsAndLeastPrivilege:true,crossClusterRoleRestore:true,restoredMigrationIntegrity:true,copiedAdmissionRejected:true,rolePasswordsExcluded:true},
     humanUsabilityValidated:false,realClinicalDataUsed:false,externalBetaReleased:false};
   }finally{await client.end()}
 });
