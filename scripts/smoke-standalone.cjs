@@ -45,8 +45,16 @@ async function smoke() {
     assert.match(html,/Invitation-only synthetic beta/);
     assert.match(html,/Public registration and live clinical data access are not enabled/);
     assert.match(html,/Illustrative synthetic records, not a patient chart/);
+    assert.match(html,/INTERACTIVE SYNTHETIC WORKFLOW/);
+    assert.match(html,/CLINICIAN REVIEW/);
+    assert.match(html,/No medication change is recommended/);
+    for (const id of ["product", "workflow", "roadmap", "trust", "faq", "evidence-example"]) {
+      assert.ok(html.includes('href="#' + id + '"'), "Landing anchor missing: " + id);
+      assert.ok(html.includes('id="' + id + '"'), "Landing section missing: " + id);
+    }
     for (const [route, expected] of [
       ["/demo", /All patient records and activity shown are synthetic sample data/],
+      ["/demo/workspace/reconciliation", /Nothing is written back to the chart/],
       ["/sign-up", /Public registration is closed/],
       ["/sign-in", /Welcome back/],
     ]) {
@@ -58,7 +66,7 @@ async function smoke() {
     const css = html.match(/href="(\/_next\/static\/[^"<>]+\.css)"/)?.[1];
     assert.ok(css,"Expected packaged static stylesheet");
     assert.equal((await get(css)).status,200);
-    for (const route of ["/dashboard","/organization-onboarding","/clinical/synthetic-smoke?facilityId=fixture"]) {
+    for (const route of ["/dashboard","/organization-onboarding","/accept-invitation","/clinical/synthetic-smoke?facilityId=fixture"]) {
       const denied=await get(route);
       const location=denied.headers.get("location");
       assert.ok(location && new URL(location,origin).pathname==="/sign-in",
