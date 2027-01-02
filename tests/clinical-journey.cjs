@@ -167,12 +167,18 @@ test("Synthetic OIDC through all catalogue cases, clinician review, revocation a
       PATH:process.env.PATH,HOME:process.env.HOME,NODE_ENV:"production",NEXT_TELEMETRY_DISABLED:"1",
       HOSTNAME:"127.0.0.1",PORT:String(ports.app.port),HELIXIS_APP_ORIGIN:origin,HELIXIS_DATABASE_URL:authUrl,
       HELIXIS_OIDC_MFA_AMR_VALUES:"otp",NODE_EXTRA_CA_CERTS:cert,HELIXIS_OIDC_ISSUER_URL:issuer,HELIXIS_OIDC_CLIENT_ID:"demo",HELIXIS_OIDC_CLIENT_AUTH_METHOD:"none",HELIXIS_OIDC_REDIRECT_URI:redirect,HELIXIS_OIDC_TRANSACTION_ENCRYPTION_KEY:randomBytes(32).toString("hex"),HELIXIS_STAGING_DATABASE_CA_FILE:cert};
-    const {checkWeb}=require("../scripts/check-staging-web.cjs");
+    const {checkWeb,planWeb}=require("../scripts/check-staging-web.cjs");
+    const webPlan=await planWeb(runtimeEnv);
+    assert.equal(webPlan.status,"PLAN_ONLY");
+    assert.match(webPlan.targetSha256,/^[a-f0-9]{64}$/);
+    runtimeEnv.HELIXIS_STAGING_WEB_TARGET_SHA256=webPlan.targetSha256;
     await checkWeb(runtimeEnv);
+    await assert.rejects(checkWeb({...runtimeEnv,HELIXIS_STAGING_WEB_TARGET_SHA256:"0".repeat(64)}),/target/);
+    await assert.rejects(checkWeb({...runtimeEnv,HELIXIS_STAGING_WEB_TARGET_SHA256:undefined}),/target/);
     await assert.rejects(checkWeb({...runtimeEnv,HELIXIS_STAGING_DBA_DATABASE_URL:dbaUrl}),/Privileged/);
     await assert.rejects(checkWeb({...runtimeEnv,HELIXIS_DATABASE_URL:authUrl.replace("verify-full","require")}),/verified TLS/);
     await assert.rejects(checkWeb({...runtimeEnv,NODE_TLS_REJECT_UNAUTHORIZED:"0"}),/TLS bypass/);
-    console.log("Render runtime preflight verified; privileged URL and weaker TLS denied");
+    console.log("Render runtime preflight verified; missing/wrong target, privileged URL and weaker TLS denied");
     const app=spawn(process.execPath,[server],{stdio:"inherit",env:runtimeEnv});
     cleanup.push(()=>stopChild(app));
     await until(()=>fetch("http://127.0.0.1:"+ports.app.port+"/sign-in").then(r=>r.ok).catch(()=>false));

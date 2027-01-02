@@ -3,8 +3,10 @@
 // Runtime-only gate for the Render closed beta service. No writes.
 const {Client}=require("pg");
 const stage=require("./staging-database.cjs");
+const {assertRenderPrivate}=require("./render-private-profile.cjs");
 
 function webConfig(env) {
+  assertRenderPrivate(env);
   if(process.versions.node.split(".")[0]!=="24")throw Error("Node.js 24 LTS is required for the closed beta runtime.");
   if(env.NODE_TLS_REJECT_UNAUTHORIZED==="0"||env.PGOPTIONS||env.PGSERVICE||env.PGSERVICEFILE||env.PGSSLMODE||env.PGSSLROOTCERT)
     throw Error("TLS bypass or ambient PostgreSQL connection overrides are not allowed.");
@@ -29,16 +31,36 @@ function webConfig(env) {
   u.search="";
   return stage.connectionConfig(u.toString(),stage.readCa(env),stage.WEB);
 }
-async function checkWeb(env){
-  const client=new Client(webConfig(env));
+// The role-limited probe is read-only. The private fingerprint binds the DNS
+// host, port, verified CA bytes and observed PostgreSQL target; it deliberately
+// excludes the password. The DBA must independently compare the actual cluster.
+async function planWeb(env){
+  const config=webConfig(env),client=new Client(config);
   await client.connect();
   try{
-    await stage.identity(client,stage.WEB);
+    await client.query("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY");
+    const target=await stage.identity(client,stage.WEB);
     await stage.verifyProfile(client,stage.WEB,stage.WEB_GRANTS);
-  }finally{await client.end()}
+    const observed=target.confirmation+"#db="+target.databaseOid;
+    const targetSha256=stage.digest(JSON.stringify([observed,config.host.toLowerCase(),config.port,stage.digest(config.ssl.ca)]));
+    await client.query("COMMIT");
+    return {status:"PLAN_ONLY",target:observed,targetSha256};
+  }catch(error){await client.query("ROLLBACK").catch(()=>{});throw error;}
+  finally{await client.end()}
 }
-module.exports={webConfig,checkWeb};
-if(require.main===module)checkWeb(process.env).then(()=>console.log("Restricted staging web runtime preflight passed.")).catch(()=>{
-  console.error("Closed beta runtime preflight failed; service not started.");
-  process.exitCode=1;
-});
+async function checkWeb(env){
+  const expected=env.HELIXIS_STAGING_WEB_TARGET_SHA256;
+  if(!/^[0-9a-f]{64}$/.test(expected||""))throw Error("Explicit approved web target SHA-256 required.");
+  const result=await planWeb(env);
+  if(result.targetSha256!==expected)throw Error("Web target differs from the approved database target.");
+}
+module.exports={webConfig,planWeb,checkWeb};
+if(require.main===module){
+  const args=process.argv.slice(2);
+  const run=async()=>{
+    if(args.length===1&&args[0]==="plan")console.log(JSON.stringify(await planWeb(process.env)));
+    else if(!args.length){await checkWeb(process.env);console.log("Restricted staging web runtime preflight passed.");}
+    else throw Error("Unknown staging command.");
+  };
+  run().catch(()=>{console.error("Closed beta runtime preflight failed; service not started.");process.exitCode=1;});
+}

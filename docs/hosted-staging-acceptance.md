@@ -6,6 +6,8 @@ server is the selected database model. Render is the selected application
 host. Irtiza confirmed on January 2 that no access to the actual DBA server is currently available; continue disposable CI only. He indicated an existing approved Render project and budget are ready and will connect the account and provide the project name. Actual server identity, private connectivity, project/plan, gateway, test IdP and named approvers remain to be independently confirmed. No deployment or spend is authorized against an unverified database. This document
 is an execution handoff, not a claim of hosted validation.
 
+Before provisioning or deployment, complete the separate [P105 private Render project configuration review](render-project-validation.md), including the DBA-approved web target fingerprint. A manual snapshot does not establish actual provider configuration or release authorization.
+
 ## 1. DBA acceptance handoff (no secrets)
 
 Give the named DBA the exact current green commit and
