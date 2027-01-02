@@ -76,7 +76,8 @@ test("Synthetic OIDC through all catalogue cases, clinician review, revocation a
     ports[name]=await reservePort();
     cleanup.push(()=>ports[name].release());
   }
-  const bin=exec("pg_config",["--bindir"],{encoding:"utf8"}).trim();
+  const bin=process.env.HELIXIS_PG16_BIN||"/usr/lib/postgresql/16/bin";
+  assert.match(exec(bin+"/postgres",["--version"],{encoding:"utf8"}),/PostgreSQL\) 16\./,"PostgreSQL 16 runner required");
   const cert=dir+"/cert.pem",key=dir+"/key.pem",cluster=dir+"/pg";
   exec("openssl",["req","-x509","-newkey","rsa:2048","-nodes","-keyout",key,"-out",cert,"-days","1","-subj","/CN=localhost","-addext","subjectAltName=DNS:localhost,DNS:idp.test,IP:127.0.0.1"],{stdio:"ignore"});
   const pin=createHash("sha256").update(new (require("node:crypto").X509Certificate)(fs.readFileSync(cert)).publicKey.export({type:"spki",format:"der"})).digest("base64");
@@ -84,31 +85,45 @@ test("Synthetic OIDC through all catalogue cases, clinician review, revocation a
   await ports.db.release();
   exec(bin+"/pg_ctl",["-D",cluster,"-l",dir+"/pg.log","-o","-h 127.0.0.1 -p "+ports.db.port+" -k "+dir+" -c ssl=on -c ssl_cert_file="+cert+" -c ssl_key_file="+key,"-w","start"]);
   cleanup.push(()=>exec(bin+"/pg_ctl",["-D",cluster,"-m","fast","stop"]));
-  const client=new Client({host:dir,port:ports.db.port,user:"postgres",database:"postgres"});
+  const database="helixis_synthetic_beta_ci";
+  const maintenance=new Client({host:dir,port:ports.db.port,user:"postgres",database:"postgres"});
+  await maintenance.connect();
+  try{await maintenance.query("CREATE DATABASE "+database)}finally{await maintenance.end()}
+  const client=new Client({host:dir,port:ports.db.port,user:"postgres",database});
 
   await client.connect();
   try {
-    for(const m of require("../db/migrations/manifest.json").migrations)
-      await client.query(fs.readFileSync("db/migrations/"+m.filename,"utf8"));
-    console.log("Applied ordered migrations");
+    const stage=require("../scripts/staging-database.cjs");
+    const {migrations}=require("../scripts/migrate.cjs").loadMigrationManifest();
+    const password=randomBytes(24).toString("hex"),operatorPassword=randomBytes(24).toString("hex"),dbaPassword=randomBytes(24).toString("hex");
+    await client.query("ALTER ROLE postgres PASSWORD '"+dbaPassword+"'");
+    for(const [role,secret] of [[stage.WEB,password],[stage.OPERATOR,operatorPassword]])
+      await client.query("CREATE ROLE "+role+" LOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS PASSWORD '"+secret+"'");
+    const ca=fs.readFileSync(cert,"utf8");
+    const url=(role,secret)=>"postgres://"+role+":"+secret+"@127.0.0.1:"+ports.db.port+"/"+database;
+    const dbaUrl=url("postgres",dbaPassword),operatorUrl=url(stage.OPERATOR,operatorPassword);
+    const dba=new Client(stage.connectionConfig(dbaUrl,ca,"postgres"));
+    await dba.connect();
+    const admissionId=randomUUID();
+    try{
+    const plan=await stage.dbaPlan(dba,migrations);
+    const approval={HELIXIS_STAGING_ADMISSION_ID:admissionId,HELIXIS_STAGING_ADMISSION_EXPIRES_AT:new Date(Date.now()+86400000).toISOString(),
+      HELIXIS_STAGING_CHANGE_REF:"isolated-ci",HELIXIS_STAGING_CONFIRM_TARGET:plan.confirmation,HELIXIS_STAGING_CONFIRM_APPLY:"YES"};
+      assert.equal(plan.applied,0);
+      await assert.rejects(stage.prepare(dba,migrations,{...approval,HELIXIS_STAGING_CONFIRM_TARGET:"wrong"}),/confirmation/);
+      assert.equal((await stage.dbaPlan(dba,migrations)).applied,0);
+      assert.equal((await stage.prepare(dba,migrations,approval)).status,"PREPARED");
+      assert.equal((await stage.dbaPlan(dba,migrations)).pending,0);
+      // Idempotency only for the exact recorded approval.
+      assert.equal((await stage.prepare(dba,migrations,approval)).status,"PREPARED");
+    }finally{await dba.end()}
+    console.log("Dedicated staging migration chain, role profile and DBA admission verified");
+    const operator=new Client(stage.connectionConfig(operatorUrl,ca,stage.OPERATOR));
+    await operator.connect();cleanup.push(()=>operator.end());
+    await assert.rejects(stage.dbaPlan(operator,migrations),/true DBA superuser/);
     const origin="https://127.0.0.1:"+ports.proxy.port, issuer="https://idp.test:"+ports.idp.port, redirect=origin+"/api/auth/oidc/callback";
-    const password=randomBytes(24).toString("hex");
-    await client.query("CREATE ROLE stageauth LOGIN PASSWORD '"+password+"'");
-    await client.query("GRANT USAGE ON SCHEMA public TO stageauth");
-    await client.query("GRANT SELECT,INSERT,DELETE ON helixis_oidc_authorization_transactions TO stageauth");
-    await client.query("GRANT SELECT,INSERT,UPDATE ON helixis_web_sessions TO stageauth");
-    await client.query("GRANT SELECT,INSERT,UPDATE ON helixis_beta_mutation_limits TO stageauth");
-    await client.query("GRANT SELECT,INSERT ON helixis_beta_onboarding_keys TO stageauth");
-    await client.query("GRANT SELECT,INSERT ON helixis_organizations,helixis_organization_memberships,helixis_organization_roles,helixis_membership_roles,helixis_organization_access_events TO stageauth");
-    await client.query("GRANT SELECT ON helixis_membership_facilities,helixis_organization_facilities TO stageauth");
-    await client.query("GRANT INSERT ON helixis_platform_organization_review_queue TO stageauth");
-    await client.query("GRANT SELECT ON helixis_oidc_provider_registrations TO stageauth");
     const scoped=redirect+"/stage-institution/demo";
-    await client.query("GRANT EXECUTE ON FUNCTION public.helixis_list_session_organizations(uuid,text) TO stageauth");
-    await client.query("GRANT SELECT ON helixis_synthetic_clinical_subjects,helixis_synthetic_clinical_subject_grants,helixis_synthetic_evidence_publications,helixis_synthetic_import_publications,helixis_synthetic_catalogue_publications TO stageauth");
-    await client.query("GRANT SELECT,INSERT ON helixis_synthetic_review_events,helixis_synthetic_catalogue_review_events TO stageauth");
-    await client.query("GRANT DELETE ON helixis_membership_roles TO stageauth");
-    const authUrl="postgres://stageauth:"+password+"@127.0.0.1:"+ports.db.port+"/postgres?sslmode=verify-full&sslrootcert="+encodeURIComponent(cert);
+    const authUrl=url(stage.WEB,password)+"?sslmode=verify-full&sslrootcert="+encodeURIComponent(cert);
     const crypto=require("node:crypto");
     const {privateKey,publicKey}=crypto.generateKeyPairSync("rsa",{modulusLength:2048});
     const unrelated=crypto.generateKeyPairSync("rsa",{modulusLength:2048}).privateKey;
@@ -148,10 +163,17 @@ test("Synthetic OIDC through all catalogue cases, clinician review, revocation a
     await bind(idp,ports.idp.port);
     cleanup.push(()=>closeServer(idp));
     await ports.app.release();
-    const app=spawn(process.execPath,[server],{stdio:"inherit",env:{
+    const runtimeEnv={
       PATH:process.env.PATH,HOME:process.env.HOME,NODE_ENV:"production",NEXT_TELEMETRY_DISABLED:"1",
       HOSTNAME:"127.0.0.1",PORT:String(ports.app.port),HELIXIS_APP_ORIGIN:origin,HELIXIS_DATABASE_URL:authUrl,
-      HELIXIS_OIDC_MFA_AMR_VALUES:"otp",NODE_EXTRA_CA_CERTS:cert,HELIXIS_OIDC_ISSUER_URL:issuer,HELIXIS_OIDC_CLIENT_ID:"demo",HELIXIS_OIDC_CLIENT_AUTH_METHOD:"none",HELIXIS_OIDC_REDIRECT_URI:redirect,HELIXIS_OIDC_TRANSACTION_ENCRYPTION_KEY:randomBytes(32).toString("hex")}});
+      HELIXIS_OIDC_MFA_AMR_VALUES:"otp",NODE_EXTRA_CA_CERTS:cert,HELIXIS_OIDC_ISSUER_URL:issuer,HELIXIS_OIDC_CLIENT_ID:"demo",HELIXIS_OIDC_CLIENT_AUTH_METHOD:"none",HELIXIS_OIDC_REDIRECT_URI:redirect,HELIXIS_OIDC_TRANSACTION_ENCRYPTION_KEY:randomBytes(32).toString("hex"),HELIXIS_STAGING_DATABASE_CA_FILE:cert};
+    const {checkWeb}=require("../scripts/check-staging-web.cjs");
+    await checkWeb(runtimeEnv);
+    await assert.rejects(checkWeb({...runtimeEnv,HELIXIS_STAGING_DBA_DATABASE_URL:dbaUrl}),/Privileged/);
+    await assert.rejects(checkWeb({...runtimeEnv,HELIXIS_DATABASE_URL:authUrl.replace("verify-full","require")}),/verified TLS/);
+    await assert.rejects(checkWeb({...runtimeEnv,NODE_TLS_REJECT_UNAUTHORIZED:"0"}),/TLS bypass/);
+    console.log("Render runtime preflight verified; privileged URL and weaker TLS denied");
+    const app=spawn(process.execPath,[server],{stdio:"inherit",env:runtimeEnv});
     cleanup.push(()=>stopChild(app));
     await until(()=>fetch("http://127.0.0.1:"+ports.app.port+"/sign-in").then(r=>r.ok).catch(()=>false));
     const proxy=require("node:https").createServer({key:fs.readFileSync(key),cert:fs.readFileSync(cert)},(req,res)=>{
@@ -237,9 +259,6 @@ test("Synthetic OIDC through all catalogue cases, clinician review, revocation a
   // Independent provider administration and scoped sign-in.
   const suffix="/stage-institution/demo";
   assert.equal((await api("/api/auth/oidc/start"+suffix)).status,404);
-  await client.query("GRANT UPDATE(status,version,updated_at) ON helixis_oidc_provider_registrations TO stageauth");
-  await client.query("GRANT SELECT ON helixis_oidc_provider_registration_events TO stageauth");
-  await client.query("GRANT UPDATE(updated_at) ON helixis_organization_memberships TO stageauth");
   await client.query("INSERT INTO helixis_organization_roles(tenant_id,role_id,name,permissions,system_managed,status) VALUES('stage-institution','admin','SSO Admin',ARRAY['organization.identity_providers.manage'],false,'ACTIVE')");
   for(const name of ['admin-one','admin-two']){
     await client.query("INSERT INTO helixis_organization_memberships(tenant_id,membership_id,issuer,subject,status,created_at,updated_at) VALUES('stage-institution',$1,$2,$1,'ACTIVE',now(),now())",[name,issuer]);
@@ -275,14 +294,6 @@ test("Synthetic OIDC through all catalogue cases, clinician review, revocation a
   assert.equal(await sessions(),before);
   assert.equal(exchanges,8);
   console.log("Untrusted signatures rejected by both callbacks, no sessions issued");
-  await client.query("GRANT SELECT ON helixis_platform_operators TO stageauth");
-  await client.query("GRANT SELECT,DELETE ON helixis_platform_organization_review_queue TO stageauth");
-  await client.query("GRANT SELECT,INSERT ON helixis_platform_organization_review_events TO stageauth");
-  await client.query("GRANT UPDATE(status,review_decision,review_reason,reviewed_at,reviewed_by_issuer,reviewed_by_subject,updated_at) ON helixis_organizations TO stageauth");
-  await client.query("GRANT INSERT ON helixis_organization_facilities,helixis_membership_facilities TO stageauth");
-  await client.query("GRANT UPDATE(status) ON helixis_organization_facilities,helixis_organization_roles TO stageauth");
-  await client.query("GRANT SELECT,INSERT ON helixis_organization_invitations,helixis_invitation_roles,helixis_invitation_facilities TO stageauth");
-  await client.query("GRANT UPDATE(status,accepted_at,accepted_issuer,accepted_subject) ON helixis_organization_invitations TO stageauth");
   await client.query("INSERT INTO helixis_platform_operators(issuer,subject,status) VALUES ($1,'reviewer','ACTIVE')",[issuer]);
   const post=async(path,body,expected)=>{
     const r=await api(path,"POST",body);
@@ -393,18 +404,12 @@ test("Synthetic OIDC through all catalogue cases, clinician review, revocation a
   await open(list+"&subjectRef="+otherRef);
   await see(/Clinical access not established/i);
   console.log("Assigned facility, grant isolation and unpublished case verified");
-  await client.query("CREATE ROLE stagepublisher NOLOGIN NOSUPERUSER NOBYPASSRLS");
-  await client.query("GRANT USAGE ON SCHEMA public TO stagepublisher");
-  await client.query("GRANT SELECT,INSERT,UPDATE ON helixis_synthetic_clinical_subjects,helixis_synthetic_clinical_subject_grants TO stagepublisher");
-  await client.query("GRANT SELECT ON helixis_organizations,helixis_organization_facilities,helixis_organization_memberships,helixis_membership_roles,helixis_organization_roles,helixis_membership_facilities TO stagepublisher");
-  await client.query("GRANT SELECT,INSERT ON helixis_evidence_sources,helixis_medication_assertions,helixis_evidence_coverage,helixis_claim_proofs,helixis_claim_proof_assertions,helixis_synthetic_evidence_publications,helixis_synthetic_catalogue_publications,helixis_synthetic_catalogue_proof_links,helixis_synthetic_catalogue_grant_events TO stagepublisher");
   const db={transaction:async work=>{
-    await client.query("BEGIN");
+    await operator.query("BEGIN");
     try{
-      await client.query("SET LOCAL ROLE stagepublisher");
-      const result=await work(client);
-      await client.query("COMMIT");return result;
-    }catch(e){await client.query("ROLLBACK");throw e}
+      const result=await work(operator);
+      await operator.query("COMMIT");return result;
+    }catch(e){await operator.query("ROLLBACK");throw e}
   }};
   assert.equal(await provisionSyntheticEvidence(db,{tenantId:tenant,subjectRef,confirmation:"SYNTHETIC_ONLY"}),"PUBLISHED");
   const snapshot=async()=> (await client.query("SELECT * FROM helixis_synthetic_evidence_publications WHERE tenant_id=$1 AND subject_ref=$2",[tenant,subjectRef])).rows;
@@ -526,13 +531,52 @@ test("Synthetic OIDC through all catalogue cases, clinician review, revocation a
   const {createSyntheticCaseCatalogue,syntheticCatalogueVersion}=require("../.test-dist/lib/domain/clinical/fixtures/synthetic-case-catalogue.js");
   const catalogue=createSyntheticCaseCatalogue();
   assert.equal(catalogue.length,30);
-  const assigned=[];
+  const assigned=[],operations=[];
   for(const fixture of catalogue){
     const scope={...catalogueScope,subjectRef:fixture.id==="CAT-28"?v2Ref:"synthetic-"+randomUUID(),caseCode:syntheticCatalogueVersion+":"+fixture.id};
-    if(fixture.id!=="CAT-28")assert.equal(await provisionSyntheticCatalogueCase(db,scope),"PUBLISHED");
-    await assignSyntheticCatalogueCase(db,{...scope,membershipId:mid,expiresAt:new Date(Date.now()+3600000).toISOString()});
+    const {confirmation,...item}=scope;
+    if(fixture.id!=="CAT-28")operations.push({action:"PUBLISH",...item});
+    operations.push({action:"ASSIGN",...item,membershipId:mid,expiresAt:new Date(Date.now()+3600000).toISOString()});
     assigned.push({fixture,scope,href:list+"&subjectRef="+scope.subjectRef});
   }
+  // Exercise the actual persistent-staging operator entry point over verified
+  // TLS using a DBA-issued expiring admission. No fixture resolver, URL override
+  // or elevated role is used by this command.
+  const manifestFile=path.join(dir,"operator-manifest.json");
+  const writeOps=ops=>fs.writeFileSync(manifestFile,JSON.stringify({database,confirmation:"ISOLATED_SYNTHETIC_DATABASE",operations:ops}),{mode:0o600});
+  writeOps(operations);
+  const stageEnv={PATH:process.env.PATH,HOME:process.env.HOME,HELIXIS_STAGING_OPERATOR_DATABASE_URL:operatorUrl,
+    HELIXIS_STAGING_DATABASE_CA_FILE:cert,HELIXIS_STAGING_ADMISSION_ID:admissionId};
+  const cli=(command,extra={})=>spawnSync(process.execPath,["scripts/staging-catalogue.cjs",command,"--manifest",manifestFile],
+    {env:{...stageEnv,...extra},encoding:"utf8",timeout:30000});
+  const planned=cli("plan");
+  assert.equal(planned.status,0,planned.stderr);
+  const operatorPlan=JSON.parse(planned.stdout);
+  assert.equal(operatorPlan.operationCount,59);
+  const approveOps={HELIXIS_STAGING_OPERATOR_CONFIRM_TARGET:operatorPlan.target,
+    HELIXIS_STAGING_OPERATOR_CONFIRM_MANIFEST_SHA256:operatorPlan.manifestSha256,HELIXIS_STAGING_OPERATOR_CONFIRM_APPLY:"YES"};
+  assert.equal(cli("apply",{...approveOps,HELIXIS_STAGING_ADMISSION_ID:randomUUID()}).status,1);
+  assert.equal(cli("apply",{...approveOps,HELIXIS_STAGING_OPERATOR_CONFIRM_MANIFEST_SHA256:"0".repeat(64)}).status,1);
+  assert.equal(cli("apply",{...approveOps,HELIXIS_STAGING_OPERATOR_CONFIRM_TARGET:"wrong"}).status,1);
+  assert.equal(cli("apply",{...approveOps,HELIXIS_STAGING_OPERATOR_CONFIRM_APPLY:"NO"}).status,1);
+  // In this disposable cluster only, simulate expired/revoked admission and
+  // restore the original test marker for the remaining browser journey.
+  const marker=stage.CONTROL+".admission";
+  const expiry=(await client.query("SELECT expires_at FROM "+marker)).rows[0].expires_at;
+  await client.query("UPDATE "+marker+" SET expires_at=now()-interval '1 minute'");
+  assert.equal(cli("plan").status,1);
+  await client.query("UPDATE "+marker+" SET expires_at=$1,active=false",[expiry]);
+  assert.equal(cli("apply",approveOps).status,1);
+  await client.query("UPDATE "+marker+" SET active=true");
+  assert.equal((await client.query("SELECT count(*) FROM helixis_synthetic_catalogue_publications")).rows[0].count,"1");
+  // Extra role grants must fail closed, even if a DBA mistakenly added them.
+  await client.query("GRANT UPDATE ON helixis_synthetic_catalogue_publications TO "+stage.OPERATOR);
+  assert.equal(cli("apply",approveOps).status,1);
+  await client.query("REVOKE UPDATE ON helixis_synthetic_catalogue_publications FROM "+stage.OPERATOR);
+  const applied=cli("apply",approveOps);
+  assert.equal(applied.status,0,applied.stderr);
+  assert.equal(JSON.parse(applied.stdout).status,"COMMITTED");
+  console.log("Staging operator manifest plan, wrong admission/target/digest/privilege denial and 59-operation atomic publication verified");
   await open(list);
   await see(/30 of 30 cases/);
   assert.equal(await run("document.querySelectorAll('section[aria-label=\"Case worklist\"] li').length"),30);
@@ -568,7 +612,10 @@ test("Synthetic OIDC through all catalogue cases, clinician review, revocation a
   }
   await open(list);
   await see(/30 of 30 cases/);
-  for(const {scope} of assigned)assert.equal(await revokeSyntheticCatalogueCase(db,{...scope,membershipId:mid}),"REVOKED");
+  writeOps(assigned.map(({scope:{confirmation,...item}})=>({action:"REVOKE",...item,membershipId:mid})));
+  const revokePlan=JSON.parse(cli("plan").stdout);
+  assert.equal(cli("apply",{...approveOps,HELIXIS_STAGING_OPERATOR_CONFIRM_MANIFEST_SHA256:revokePlan.manifestSha256}).status,0);
+  console.log("Staging operator revoked all 30 grants under a separate confirmed manifest");
   await open(list);await see(/No active synthetic case grants/i);
   await open(assigned[0].href);await see(/Clinical access not established/i);
   await logout();
@@ -585,7 +632,7 @@ test("Synthetic OIDC through all catalogue cases, clinician review, revocation a
   assert.equal(originalCounts.publications,"30");
   assert.equal(originalCounts.reviews,"2");
   assert.equal(originalCounts.grant_events,"62");
-  exec(bin+"/pg_dump",[...connection,"-Fc","-f",backup,"postgres"]);
+  exec(bin+"/pg_dump",[...connection,"-Fc","-f",backup,database]);
   await client.query("CREATE DATABASE helixis_recovery_rehearsal");
   exec(bin+"/pg_restore",[...connection,"--exit-on-error","-d","helixis_recovery_rehearsal",backup]);
   const restored=new Client({host:dir,port:ports.db.port,user:"postgres",database:"helixis_recovery_rehearsal"});
@@ -596,20 +643,20 @@ test("Synthetic OIDC through all catalogue cases, clinician review, revocation a
     const protections=(await restored.query("SELECT relname,relrowsecurity,relforcerowsecurity FROM pg_class WHERE relname IN ('helixis_synthetic_catalogue_publications','helixis_synthetic_catalogue_review_events','helixis_beta_mutation_limits','helixis_beta_onboarding_keys') ORDER BY relname")).rows;
     assert.equal(protections.length,4);
     assert.ok(protections.every(row=>row.relrowsecurity&&row.relforcerowsecurity));
-    assert.equal((await restored.query("SELECT has_table_privilege('stageauth','helixis_synthetic_catalogue_publications','INSERT') AS allowed")).rows[0].allowed,false);
+    assert.equal((await restored.query("SELECT has_table_privilege('helixis_beta_web','helixis_synthetic_catalogue_publications','INSERT') AS allowed")).rows[0].allowed,false);
     await restored.query("BEGIN");
     try{
-      await restored.query("SET LOCAL ROLE stageauth");
+      await restored.query("SET LOCAL ROLE helixis_beta_web");
       assert.equal((await restored.query("SELECT count(*) FROM helixis_synthetic_catalogue_publications")).rows[0].count,"0");
     }finally{await restored.query("ROLLBACK")}
   }finally{await restored.end()}
   await client.query("DROP DATABASE helixis_recovery_rehearsal");
   fs.unlinkSync(backup);
   console.log("Isolated synthetic backup and restore verified; dump deleted");
-  evidence={schemaVersion:2,result:"PASSED",scope:"TEMPORARY_SYNTHETIC_CI_ONLY",catalogueCases:catalogue.length,
+  evidence={schemaVersion:3,result:"PASSED",scope:"TEMPORARY_SYNTHETIC_CI_ONLY",catalogueCases:catalogue.length,
     claimChecks:Object.values(checkedClaims).reduce((a,b)=>a+b,0),scenarios:checkedClaims,
     tests:{identityAndOnboarding:true,reviewAndRevocation:true,allCatalogueCasesAndEncounterBriefs:true,
-      responsiveLayoutSample:true,keyboardNavigationSample:true,isolatedLogicalBackupRestore:true,restoredRlsAndLeastPrivilege:true},
+      responsiveLayoutSample:true,keyboardNavigationSample:true,dedicatedStagingDatabaseProfile:true,stagingOperatorManifest:true,restrictedWebRuntimePreflight:true,isolatedLogicalBackupRestore:true,restoredRlsAndLeastPrivilege:true},
     humanUsabilityValidated:false,realClinicalDataUsed:false,externalBetaReleased:false};
   }finally{await client.end()}
 });

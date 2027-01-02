@@ -16,7 +16,8 @@ concurrency:
 jobs:
   quality:
     name: Lint, typecheck, and build
-    runs-on: ubuntu-latest
+    # Ubuntu 24.04 carries PostgreSQL 16; keep the hosted-beta profile exact.
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - name: Check out repository
@@ -44,6 +45,14 @@ jobs:
 
       - name: Verify the shipping standalone package
         run: npm run test:standalone
+
+      - name: Select PostgreSQL 16 for the dedicated staging profile
+        run: |
+          if [ ! -x /usr/lib/postgresql/16/bin/postgres ]; then
+            sudo apt-get update
+            sudo apt-get install -y postgresql-16
+          fi
+          /usr/lib/postgresql/16/bin/postgres --version
 
       - name: Temporary synthetic staging acceptance (Next.js, PostgreSQL and Chrome)
         env:

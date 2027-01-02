@@ -60,7 +60,7 @@ Proposed acceptance criteria for owner and clinical lead to ratify: all critical
 
 ## Persistent synthetic staging gate (currently blocked)
 
-Irtiza selected Render as the target hosting provider and will coordinate approved clinician evaluators. See the [January 10 execution packet](closed-beta-execution-packet.md) for the proposed configuration, compatibility gates, evaluator worksheet and conditional schedule. Project/plan and access-boundary approval, compatible DBA target, approved IdP and named reviewers remain outstanding. No external service has been provisioned.
+Irtiza selected Render as the target hosting provider and will coordinate approved clinician evaluators. See the [January 10 execution packet](closed-beta-execution-packet.md) for the proposed configuration, compatibility gates, evaluator worksheet and conditional schedule. The [P103 dedicated database profile](render-staging-database.md) retains the migration superuser requirement, supplies restricted role/admission controls and a separate staging manifest command, and prepares a private Render service. Project/plan and access-boundary approval, compatible DBA target, approved IdP and named reviewers remain outstanding. No external service has been provisioned.
 
 Temporary CI never opens a service for clinicians. Before any external closed beta, owner and institution must approve a named hosting project, environment/region, domain, private access boundary, incident and support owner, cost and data policy. Provision independently scoped roles and stable TLS; do not reuse runner credentials, mock issuer, loopback resolver, dev/demo account or superuser web connection.
 
