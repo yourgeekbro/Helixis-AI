@@ -42,6 +42,9 @@ jobs:
       - name: Production build
         run: npm run build
 
+      - name: Verify the shipping standalone package
+        run: npm run test:standalone
+
       - name: Temporary synthetic staging acceptance (Next.js, PostgreSQL and Chrome)
         env:
           HELIXIS_STAGING_EVIDENCE_PATH: ${{ runner.temp }}/helixis-staging-evidence.json
