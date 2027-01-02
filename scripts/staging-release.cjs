@@ -10,7 +10,8 @@ const {loadMigrationManifest}=require("./migrate.cjs");
 const {prepareStandalone}=require("./prepare-standalone.cjs");
 const shaPattern=/^[0-9a-f]{40}$/;
 const hashPattern=/^[0-9a-f]{64}$/;
-const requireCheck=(value,message)=>{if(!value)throw Error(message)};
+class ReleaseCheckError extends Error{}
+const requireCheck=(value,message)=>{if(!value)throw new ReleaseCheckError(message)};
 const markerName="helixis-release.json";
 const markerPath=sha=>"/_next/static/"+sha+"/"+markerName;
 function expectedRevision(env) {
@@ -20,7 +21,7 @@ function expectedRevision(env) {
   if(env.GITHUB_ACTIONS==="true")requireCheck(env.GITHUB_SHA===expected,"CI revision does not match the expected commit.");
   return expected;
 }
-function checkedRevision(env,root=process.cwd()) {
+function checkedRevision(env,root=process.cwd(),clean=true) {
   const expected=expectedRevision(env);
   // A native Git checkout, when available, must agree with provider metadata.
   // Render may omit .git from the runtime checkout; only explicit provider
@@ -28,7 +29,7 @@ function checkedRevision(env,root=process.cwd()) {
   if(fs.existsSync(path.join(root,".git"))){
     const git=(args)=>execFileSync("git",args,{cwd:root,encoding:"utf8",stdio:["ignore","pipe","pipe"]}).trim();
     requireCheck(git(["rev-parse","HEAD"])===expected,"Source checkout does not match the approved commit.");
-    requireCheck(!git(["status","--porcelain","--untracked-files=normal"]),"Build requires a clean source checkout.");
+    if(clean)requireCheck(!git(["status","--porcelain","--untracked-files=normal"]),"Build requires a clean source checkout.");
   }else requireCheck(env.RENDER_GIT_COMMIT===expected&&env.RENDER==="true","No verified checkout or Render revision metadata.");
   return expected;
 }
@@ -49,7 +50,7 @@ function readPackagedMarker(expected,root=process.cwd()) {
 }
 function checkRelease(env,root=process.cwd()){
   requireCheck(process.versions.node.split(".")[0]==="24","Node.js 24 LTS required.");
-  const expected=checkedRevision(env,root);
+  const expected=checkedRevision(env,root,false);
   return readPackagedMarker(expected,root);
 }
 function buildRelease(env,root=process.cwd()) {
@@ -74,5 +75,5 @@ if(require.main===module){
     requireCheck(process.argv.length===3&&["build","check"].includes(process.argv[2]),"Usage: staging-release build|check");
     const marker=process.argv[2]==="build"?buildRelease(process.env):checkRelease(process.env);
     console.log(JSON.stringify(marker));
-  }catch{console.error("Synthetic beta release build/check failed. Verify the exact approved source revision and standalone package.");process.exitCode=1;}
+  }catch(error){console.error("Synthetic beta release build/check failed. "+(error instanceof ReleaseCheckError?error.message:"Verify the exact approved source revision and standalone package."));process.exitCode=1;}
 }

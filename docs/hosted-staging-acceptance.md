@@ -3,8 +3,7 @@
 Irtiza owns the release and coordinates clinician evaluators. Target: **2027-01-10**;
 launch remains conditional. The existing DBA-managed isolated PostgreSQL 16
 server is the selected database model. Render is the selected application
-host. Actual server identity, approvers, private connectivity, spend limit,
-region, workspace, gateway and test IdP remain to be confirmed. This document
+host. Irtiza confirmed on January 2 that no access to the actual DBA server is currently available; continue disposable CI only. He indicated an existing approved Render project and budget are ready and will connect the account and provide the project name. Actual server identity, private connectivity, project/plan, gateway, test IdP and named approvers remain to be independently confirmed. No deployment or spend is authorized against an unverified database. This document
 is an execution handoff, not a claim of hosted validation.
 
 ## 1. DBA acceptance handoff (no secrets)
