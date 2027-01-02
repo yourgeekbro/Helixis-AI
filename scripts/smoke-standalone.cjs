@@ -46,6 +46,8 @@ async function smoke() {
     assert.match(html,/Public registration and live clinical data access are not enabled/);
     assert.match(html,/Synthetic evaluation only/);
     assert.match(html,/SIMULATED DATA FLOW/);
+    assert.match(html,/FABRICATED EVIDENCE EVENT/);
+    assert.match(html,/SECOND SOURCE PENDING/);
     assert.match(html,/Workflow stations/);
     assert.match(html,/No patient data or clinical decisions/);
     for (const id of ["world", "product", "roadmap", "trust", "faq", "evidence-example"]) {

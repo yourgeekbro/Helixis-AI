@@ -1,7 +1,8 @@
 import * as THREE from "three";
 
-export type WorldController = { select: (index: number) => void; motion: (enabled: boolean) => void; dispose: () => void };
-type Options = { choose: (index: number) => void; failed: () => void };
+export type EvidenceEvent = "awaiting" | "conflict";
+export type WorldController = { select: (index: number) => void; motion: (enabled: boolean) => void; replayEvidence: () => void; advanceEvidence: () => void; dispose: () => void };
+type Options = { choose: (index: number) => void; failed: () => void; eventChanged: (state: EvidenceEvent) => void };
 const BLUE = 0x75b6ff, ICE = 0xc4e1ff, AMBER = 0xd9a465, GREY = 0x8699b5;
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 
@@ -14,7 +15,7 @@ const views = [
 ];
 const positions = [V(0, 0, 7), V(0, 0, .5), V(.4, 0, -5.8), V(-.4, 0, -12)];
 
-export function createClinicalWorld(host: HTMLDivElement, { choose, failed }: Options): WorldController {
+export function createClinicalWorld(host: HTMLDivElement, { choose, failed, eventChanged }: Options): WorldController {
   const renderer = new THREE.WebGLRenderer({ alpha: false, antialias: true, powerPreference: "high-performance" });
   renderer.setClearColor(0x080d18);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -92,7 +93,7 @@ export function createClinicalWorld(host: HTMLDivElement, { choose, failed }: Op
   const hits: THREE.Object3D[]=[];
   const stageLabels: THREE.Sprite[]=[];
   const stageHighlights: THREE.Mesh[]=[];
-  const provenanceLabels: THREE.Sprite[]=[];
+
   function platform(at: THREE.Vector3,index: number, title: string, sub: string) {
     const g=group(at);
     const platformBody=mesh(new THREE.CylinderGeometry(2.64,2.9,.32,8),metal,g,V(0,-.22,0));edge(platformBody,0x436e9e,.68);
@@ -147,11 +148,14 @@ export function createClinicalWorld(host: HTMLDivElement, { choose, failed }: Op
   const nodeB=mesh(new THREE.OctahedronGeometry(.42),basic(0xd09a61,.87),g3,sourceB);edge(nodeB,0xffdeb5);
   const contradiction=mesh(new THREE.IcosahedronGeometry(.60,0),own(new THREE.MeshStandardMaterial({color:0x6c431d,emissive:0xd2924f,emissiveIntensity:.65,metalness:.35,roughness:.4})),g3,central);edge(contradiction,0xffcf98);
   const missingRing=ring(g3,.42,.045,GREY,gap,false,.65);missingRing.rotation.y=.4;
-  line(g3,[sourceA,central],BLUE,.95);line(g3,[sourceB,central],AMBER,.95);line(g3,[central,gap],GREY,.70,true);
-  provenanceLabels.push(label(g3,"ACTIVE","SOURCE A",V(-1.55,2.45,.9),1.75,"#9bceff"));
-  provenanceLabels.push(label(g3,"STOPPED","SOURCE B",V(1.55,2.43,-.95),1.75,"#ffd2a2"));
-  provenanceLabels.push(label(g3,"CONFLICT","UNRESOLVED",V(0,2.66,-.2),2.15,"#ffd2a2"));
-  provenanceLabels.push(label(g3,"UNKNOWN","COVERAGE",V(.35,.31,1.5),1.7,"#c5d2e4"));
+  line(g3,[sourceA,central],BLUE,.95);const newSourceLink=line(g3,[sourceB,central],AMBER,.95);line(g3,[central,gap],GREY,.70,true);
+  const pendingCore=mesh(new THREE.IcosahedronGeometry(.60,0),own(new THREE.MeshBasicMaterial({color:BLUE,wireframe:true,transparent:true,opacity:.53})),g3,central);
+  const activeLabel=label(g3,"ACTIVE","SOURCE A · 28 DEC",V(-1.55,2.45,.9),1.95,"#9bceff");
+  const stoppedLabel=label(g3,"STOPPED","SOURCE B · 21 DEC",V(1.55,2.43,-.95),1.95,"#ffd2a2");
+  const incomingLabel=label(g3,"IN TRANSIT","SOURCE B · 21 DEC",V(1.55,2.43,-.95),1.95,"#ffd2a2");
+  const conflictLabel=label(g3,"CONFLICT","UNRESOLVED",V(0,2.66,-.2),2.15,"#ffd2a2");
+  const pendingLabel=label(g3,"PENDING","FURTHER EVIDENCE",V(0,2.66,-.2),2.15,"#a7ceff");
+  const unknownLabel=label(g3,"UNKNOWN","COVERAGE",V(.35,.31,1.5),1.7,"#c5d2e4");
 
   const g4=platform(positions[3],4,"Clinician review","04 / SOURCE-LINKED CONTEXT");
   const desk=mesh(new THREE.BoxGeometry(3.5,.18,1.45),panel,g4,V(0,.72,.05));edge(desk,0x79a5d5,.85);
@@ -188,6 +192,11 @@ export function createClinicalWorld(host: HTMLDivElement, { choose, failed }: Op
   path([V(.4,1.94,-5.95),V(-1.8,.73,-7.35),V(-1.9,.55,-9.5),V(-.4,1.72,-12.25)],BLUE,.23);
   path([V(.75,.58,-4.4),V(1.9,.56,-8.2),V(1.2,.62,-10.5),V(-.4,1.45,-12)],GREY,.19);
 
+  // A concrete, fabricated evidence arrival. A larger identifiable packet travels to the provenance node.
+  const eventCurve=new THREE.CatmullRomCurve3([V(0,1.25,6.8),V(.95,.62,5.1),V(1.85,.6,3.1),V(.55,1.12,1.25),V(0,1.45,.5),V(1.6,.58,-1.35),V(2.1,.64,-3.7),positions[2].clone().add(sourceB)]);
+  const eventPacket=mesh(new THREE.SphereGeometry(.15,16,12),basic(0xffd29b),scene);
+  const eventHalo=new THREE.Sprite(own(new THREE.SpriteMaterial({map:glow,color:AMBER,transparent:true,opacity:1,blending:THREE.AdditiveBlending,depthWrite:false})));eventHalo.scale.set(.94,.94,1);eventPacket.add(eventHalo);
+  let evidenceEvent:EvidenceEvent="awaiting",eventStart=0;
   let selected=0,moving=true,disposed=false,visible=true,dirty=true;
   let yaw=0,pitch=0,hoverX=0,hoverY=0, elapsed=0;
   let desktop=true, last=performance.now(), frame=0, lastData=0;
@@ -220,10 +229,18 @@ export function createClinicalWorld(host: HTMLDivElement, { choose, failed }: Op
     selected=THREE.MathUtils.clamp(index,0,4);yaw=0;pitch=0;hoverX=0;hoverY=0;
     stageLabels.forEach((obj,i)=>{obj.visible=selected===0||selected===i+1;const width=selected===0?4.35:2.88;obj.scale.set(width,width*156/640,1);});
     stageHighlights.forEach((obj,i)=>{obj.visible=selected===0||selected===i+1;});
-    provenanceLabels.forEach(obj=>{obj.visible=selected===3;});
+    applyEventVisual();
     reviewLabel.visible=selected===4;
     setDesired();host.dataset.station=String(selected);
   }
+  function applyEventVisual(){
+    const arrived=evidenceEvent==="conflict",graph=selected===3;
+    nodeB.visible=arrived;newSourceLink.visible=arrived;contradiction.visible=arrived;pendingCore.visible=!arrived;
+    activeLabel.visible=graph;unknownLabel.visible=graph;stoppedLabel.visible=graph&&arrived;conflictLabel.visible=graph&&arrived;incomingLabel.visible=graph&&!arrived;pendingLabel.visible=graph&&!arrived;
+    eventPacket.visible=!arrived;host.dataset.evidenceState=evidenceEvent;dirty=true;
+  }
+  function replayEvidence(){evidenceEvent="awaiting";eventStart=elapsed;eventPacket.position.copy(eventCurve.getPoint(0));applyEventVisual();eventChanged(evidenceEvent);}
+  function advanceEvidence(){evidenceEvent="conflict";eventPacket.position.copy(eventCurve.getPoint(1));applyEventVisual();eventChanged(evidenceEvent);}
   function motion(enabled:boolean){moving=enabled;dirty=true;}
   function pointerDown(event:PointerEvent) {
     if(event.button!==0 && event.pointerType==="mouse")return;
@@ -265,11 +282,15 @@ export function createClinicalWorld(host: HTMLDivElement, { choose, failed }: Op
     rings[0].rotation.z=elapsed*.46;rings[1].rotation.x=1.6+elapsed*.29;rings[2].rotation.y=1.3+elapsed*.34;
     coreWire.rotation.y=elapsed*.38;coreCenter.rotation.set(elapsed*.35,elapsed*.42,0);
     stageHighlights.forEach((obj,i)=>{obj.scale.setScalar(1+(.012*Math.sin(elapsed*2+i)));});
-    for(const track of tracks)for(const particle of track.particles)particle.mesh.position.copy(track.curve.getPointAt((elapsed*track.speed+particle.phase)%1));
+    if(evidenceEvent==="awaiting"){
+      const progress=Math.min(1,(elapsed-eventStart)/4.8);eventPacket.position.copy(eventCurve.getPointAt(progress));
+      if(progress>=1)advanceEvidence();
+    }
+    for(const track of tracks)for(const particle of track.particles){particle.mesh.visible=track.color!==AMBER||evidenceEvent==="conflict";particle.mesh.position.copy(track.curve.getPointAt((elapsed*track.speed+particle.phase)%1));}
     renderer.render(scene,camera);dirty=false;
     // Local observability for deterministic browser verification. No analytics or network transmission.
-    if(now-lastData>120||!moving||cameraNeedsMove){host.dataset.cameraPosition=camera.position.toArray().map(v=>v.toFixed(3)).join(",");host.dataset.cameraTarget=cameraTarget.toArray().map(v=>v.toFixed(3)).join(",");host.dataset.particlePosition=tracks[0].particles[0].mesh.position.toArray().map(v=>v.toFixed(3)).join(",");host.dataset.elapsed=elapsed.toFixed(3);host.dataset.projectedStations=JSON.stringify(positions.map(pos=>{const p=pos.clone().add(V(0,1.15,0)).project(camera);return [(p.x+1)*host.clientWidth/2,(1-p.y)*host.clientHeight/2];}));lastData=now;}
+    if(now-lastData>120||!moving||cameraNeedsMove){host.dataset.cameraPosition=camera.position.toArray().map(v=>v.toFixed(3)).join(",");host.dataset.cameraTarget=cameraTarget.toArray().map(v=>v.toFixed(3)).join(",");host.dataset.particlePosition=tracks[0].particles[0].mesh.position.toArray().map(v=>v.toFixed(3)).join(",");host.dataset.elapsed=elapsed.toFixed(3);host.dataset.eventPacketPosition=eventPacket.position.toArray().map(v=>v.toFixed(3)).join(",");host.dataset.projectedStations=JSON.stringify(positions.map(pos=>{const p=pos.clone().add(V(0,1.15,0)).project(camera);return [(p.x+1)*host.clientWidth/2,(1-p.y)*host.clientHeight/2];}));lastData=now;}
   }
-  resize();select(0);frame=requestAnimationFrame(update);
-  return {select,motion,dispose(){disposed=true;cancelAnimationFrame(frame);observer.disconnect();resizeObserver.disconnect();dom.removeEventListener("pointerdown",pointerDown);dom.removeEventListener("pointermove",pointerMove);dom.removeEventListener("pointerup",pointerUp);dom.removeEventListener("pointercancel",pointerCancel);dom.removeEventListener("webglcontextlost",contextLost);for(const item of owned)item.dispose();renderer.dispose();dom.remove();delete host.dataset.webgl;}};
+  resize();select(0);replayEvidence();frame=requestAnimationFrame(update);
+  return {select,motion,replayEvidence,advanceEvidence,dispose(){disposed=true;cancelAnimationFrame(frame);observer.disconnect();resizeObserver.disconnect();dom.removeEventListener("pointerdown",pointerDown);dom.removeEventListener("pointermove",pointerMove);dom.removeEventListener("pointerup",pointerUp);dom.removeEventListener("pointercancel",pointerCancel);dom.removeEventListener("webglcontextlost",contextLost);for(const item of owned)item.dispose();renderer.dispose();dom.remove();delete host.dataset.webgl;}};
 }

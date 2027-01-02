@@ -6,7 +6,7 @@ import {
   ArrowDown, ArrowLeft, ArrowRight, ChevronRight, ClipboardCheck,
   FileText, Layers3, Pause, Play, ScanLine, ShieldCheck, TriangleAlert,
 } from "lucide-react";
-import type { WorldController } from "./world-scene";
+import type { EvidenceEvent, WorldController } from "./world-scene";
 import immersive from "./clinical-world.module.css";
 
 const stations = [
@@ -37,6 +37,7 @@ export function ClinicalWorld() {
   const [stage,setStage]=useState(0), [motion,setMotion]=useState(true);
   const [renderState,setRenderState]=useState<"loading"|"ready"|"fallback">("loading");
   const [reduced,setReduced]=useState(false);
+  const [evidenceEvent,setEvidenceEvent]=useState<EvidenceEvent>("awaiting");
   const updateStage=useCallback((next:number)=>{
     const n=Math.max(0,Math.min(4,next));
     if(n===indexRef.current)return;
@@ -74,13 +75,16 @@ export function ClinicalWorld() {
     import("./world-scene").then(({createClinicalWorld})=>{
       if(cancelled)return;
       try{
-        const instance=createClinicalWorld(host,{choose:next=>selectStage(next),failed:()=>{if(!cancelled)setRenderState("fallback");}});
+        const instance=createClinicalWorld(host,{choose:next=>selectStage(next),failed:()=>{if(!cancelled)setRenderState("fallback");},eventChanged:state=>{if(!cancelled)setEvidenceEvent(state);}});
         controller.current=instance;instance.select(indexRef.current);instance.motion(motionRef.current);setRenderState("ready");
       }catch{if(!cancelled)setRenderState("fallback");}
     }).catch(()=>{if(!cancelled)setRenderState("fallback");});
     return ()=>{cancelled=true;controller.current?.dispose();controller.current=null;};
   },[selectStage]);
   const toggleMotion=()=>{const next=!motionRef.current;motionRef.current=next;setMotion(next);controller.current?.motion(next);};
+  const arrival=evidenceEvent==="conflict";
+  const manualEvent=renderState!=="ready"||!motion;
+  const eventAction=()=>{if(manualEvent&&!arrival){controller.current?.advanceEvidence();setEvidenceEvent("conflict");}else{controller.current?.replayEvidence();setEvidenceEvent("awaiting");}};
   const step=stations[stage];
   return (
     <section id="world" ref={trackRef} className={immersive.worldTrack} aria-label="Interactive synthetic clinical evidence exhibition">
@@ -98,7 +102,7 @@ export function ClinicalWorld() {
           <div className={immersive.stationNumber}>STATION {step.number} / 04 <span>{step.name.toUpperCase()}</span></div>
           <h1 className={immersive.worldTitle} key={stage}>{step.title}</h1>
           <p className={immersive.worldDescription}>{step.description}</p>
-          <div className={immersive.stageSignal}><step.icon size={19} aria-hidden="true"/>{step.signal}</div>
+          <div className={immersive.stageSignal}><step.icon size={19} aria-hidden="true"/>{stage===3&&!arrival?"First source retained · second source in transit":step.signal}</div>
           <div className={immersive.worldActions}>
             <button type="button" className={immersive.worldPrimary} onClick={()=>selectStage(stage===4?0:stage+1)}>{stage===0?"Enter the workflow":stage===4?"Return to overview":"Next station"} <ArrowRight size={18} aria-hidden="true"/></button>
             <Link className={immersive.worldSecondary} href="/demo">View synthetic product demo <ArrowRight size={15} aria-hidden="true"/></Link>
@@ -109,6 +113,10 @@ export function ClinicalWorld() {
           <div className={immersive.hudLabels}>
             <span><i aria-hidden="true"/> SIMULATED DATA FLOW · FABRICATED</span>
             <span>{renderState==="ready"?(motion?"REAL-TIME 3D SCENE":"3D SCENE · MOTION PAUSED"):"STATIC VIEW"}</span>
+          </div>
+          <div className={immersive.eventBar} data-evidence-state={evidenceEvent}>
+            <div className={immersive.eventSignals} aria-live="polite" aria-atomic="true"><span className={immersive.eventKicker}>FABRICATED EVIDENCE EVENT</span><span className={immersive.eventSource}>A · 28 Dec · <strong>ACTIVE</strong></span><span className={immersive.eventSource}>B · 21 Dec · <strong>{arrival?"STOPPED":"IN TRANSIT"}</strong></span><span className={arrival?immersive.eventConflict:immersive.eventPending}>{arrival?"UNRESOLVED CONFLICT":"SECOND SOURCE PENDING"}</span></div>
+            <button type="button" className={immersive.eventButton} onClick={eventAction}>{manualEvent&&!arrival?"Show arrival":"Replay evidence event"}</button>
           </div>
           <div className={immersive.hudPanel}>
             <button type="button" className={immersive.hudArrow} disabled={stage===0} onClick={()=>selectStage(stage-1)} aria-label="Previous station"><ArrowLeft size={19} aria-hidden="true"/></button>

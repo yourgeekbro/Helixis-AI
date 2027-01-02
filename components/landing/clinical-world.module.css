@@ -116,3 +116,16 @@
 
 .navShort{display:none;}
 @media(max-width:480px){.navLong{display:none;}.navShort{display:inline;}.stationNav button{font-size:10px;}}
+
+/* The simulated evidence event is a real time-driven world state, also represented in accessible text. */
+.eventBar{display:flex;align-items:center;justify-content:space-between;gap:9px;margin-bottom:6px;padding:7px 10px;border:1px solid #486285;background:#0f1c2fe8;border-radius:9px;pointer-events:none;}
+.eventSignals{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;min-width:0;font-size:10px;line-height:1.35;color:#d2e0f4;}
+.eventKicker{font-size:9px;font-weight:800;letter-spacing:.9px;color:#acc7ed;}
+.eventSource{color:#d2e0f4;white-space:nowrap;border-left:1px solid #476384;padding-left:9px;}
+.eventSource strong{color:#f1f6ff;}
+.eventConflict,.eventPending{font-size:10px;font-weight:800;white-space:nowrap;border-radius:5px;padding:4px 6px;color:#f9dfbc;background:#393020;border:1px solid #81633c;}
+.eventPending{color:#c6dfff;background:#263b56;border-color:#42628a;}
+.eventButton{pointer-events:auto;min-height:31px;padding:5px 9px;white-space:nowrap;border:1px solid #56779e;background:#1b2d45;color:#dceaff;border-radius:6px;font-size:11px;font-weight:700;}
+.eventButton:hover{border-color:#b1d4ff;background:#2e4b71;}
+@media(max-width:849px){.eventBar{padding:5px 7px;gap:6px;}.eventSignals{gap:3px 6px;font-size:9px;}.eventKicker{font-size:8px;}.eventSource{padding-left:5px;}.eventConflict,.eventPending{font-size:9px;padding:3px 5px;}.eventButton{font-size:10px;padding:4px 6px;}}
+@media(max-width:480px){.eventBar{align-items:center;}.eventKicker{flex-basis:100%;}.eventSignals{row-gap:3px;}.eventSource:first-of-type{padding-left:0;border-left:0;}.eventConflict,.eventPending{flex-basis:auto;}.eventButton{white-space:normal;max-width:80px;line-height:1.25;}}
