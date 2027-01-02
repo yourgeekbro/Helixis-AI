@@ -83,6 +83,8 @@ Follow the [P103 dedicated database and private Render deployment profile](rende
 
 ## 2. Human evaluation worksheet (unfilled)
 
+P108 prepares the [offline private usability worksheet and aggregate checker](closed-beta-usability-record.md). It binds observations to the exact candidate/deployment, tracks incomplete tasks and serious issues, and never substitutes for the approved human sessions or sign-off.
+
 Proposed small formative pilot: three to five institution-approved clinicians,
 including at least one keyboard-only session and one narrow viewport session;
 sample size and criteria require clinical lead ratification. Irtiza coordinates
