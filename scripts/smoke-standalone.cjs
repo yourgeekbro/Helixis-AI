@@ -39,10 +39,36 @@ async function smoke() {
       console.log("Exact candidate release marker verified on actual standalone server.");
     }
     assert.match(html,/Helixis|helixis/);
+    // Regression checks for the public landing journey and its synthetic-only boundary.
+    assert.match(html,/HELIXIS CLINICAL INTELLIGENCE WORKSPACE/);
+    assert.match(html,/Every claim/);
+    assert.match(html,/Invitation-only synthetic beta/);
+    assert.match(html,/Public registration and live clinical data access are not enabled/);
+    assert.match(html,/Synthetic evaluation only/);
+    assert.match(html,/SIMULATED DATA FLOW/);
+    assert.match(html,/FABRICATED EVIDENCE EVENT/);
+    assert.match(html,/SECOND SOURCE PENDING/);
+    assert.match(html,/Workflow stations/);
+    assert.match(html,/No patient data or clinical decisions/);
+    for (const id of ["world", "workflow-explained", "product", "roadmap", "trust", "faq", "evidence-example"]) {
+      assert.ok(html.includes('href="#' + id + '"'), "Landing anchor missing: " + id);
+      assert.ok(html.includes('id="' + id + '"'), "Landing section missing: " + id);
+    }
+    for (const [route, expected] of [
+      ["/demo", /All patient records and activity shown are synthetic sample data/],
+      ["/demo/workspace/reconciliation", /Nothing is written back to the chart/],
+      ["/sign-up", /Public registration is closed/],
+      ["/sign-in", /Welcome back/],
+    ]) {
+      assert.ok(html.includes('href="' + route + '"'), "Landing link missing: " + route);
+      const destination = await get(route);
+      assert.equal(destination.status, 200, "Landing destination must load: " + route);
+      assert.match(await destination.text(), expected, "Landing destination copy: " + route);
+    }
     const css = html.match(/href="(\/_next\/static\/[^"<>]+\.css)"/)?.[1];
     assert.ok(css,"Expected packaged static stylesheet");
     assert.equal((await get(css)).status,200);
-    for (const route of ["/dashboard","/organization-onboarding","/clinical/synthetic-smoke?facilityId=fixture"]) {
+    for (const route of ["/dashboard","/organization-onboarding","/accept-invitation","/clinical/synthetic-smoke?facilityId=fixture"]) {
       const denied=await get(route);
       const location=denied.headers.get("location");
       assert.ok(location && new URL(location,origin).pathname==="/sign-in",
