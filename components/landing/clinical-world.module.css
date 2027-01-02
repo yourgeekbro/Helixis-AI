@@ -63,8 +63,8 @@
   .worldTitle{font-size:clamp(36px,4.8vw,59px);}
 }
 @media(max-width:849px){
-  .worldTrack{height:calc(max(570px,100svh - var(--site-header,105px)) + 190svh);}
-  .worldSticky{height:max(570px,calc(100svh - var(--site-header,105px)));}
+  .worldTrack{height:calc(max(475px,100svh - var(--site-header,105px)) + 190svh);}
+  .worldSticky{height:max(475px,calc(100svh - var(--site-header,105px)));}
   .worldOverlay{top:16px;left:19px;right:19px;width:auto;max-width:620px;}
   .worldShade{background:linear-gradient(180deg,#080d18f2 0%,#080d18b5 24%,#080d182b 41%,transparent 54%),linear-gradient(0deg,#080d18fa 0%,#080d18c5 14%,transparent 31%);}
   .stationKicker{font-size:9px;}

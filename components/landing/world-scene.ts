@@ -200,7 +200,7 @@ export function createClinicalWorld(host: HTMLDivElement, { choose, failed }: Op
     const offset=view.p.clone().sub(view.t);
     spherical.setFromVector3(offset);
     spherical.theta+=yaw+hoverX*.045;spherical.phi=THREE.MathUtils.clamp(spherical.phi+pitch+hoverY*.018,.35,Math.PI/2-.05);
-    if(!desktop) spherical.radius*=selected===0?1.18:1.39;
+    if(!desktop) spherical.radius*=selected===0?Math.max(1.02,1.42*390/host.clientWidth):1.39;
     desiredPosition.setFromSpherical(spherical).add(view.t);
     dirty=true;
   }
@@ -212,7 +212,7 @@ export function createClinicalWorld(host: HTMLDivElement, { choose, failed }: Op
     // centrally framed on phones. These are 3D projection changes, not CSS translations.
     camera.clearViewOffset();
     if(desktop)camera.setViewOffset(w,h,-w*.19,h*.055,w,h);
-    else camera.setViewOffset(w,h,-w*.035,-h*.015,w,h);
+    else camera.setViewOffset(w,h,-w*.055,-h*.015,w,h);
     camera.updateProjectionMatrix();setDesired();
     camera.position.copy(desiredPosition);cameraTarget.copy(desiredTarget);camera.lookAt(cameraTarget);
   }
