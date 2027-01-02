@@ -2,6 +2,8 @@
 
 Owner: Irtiza. Target: 2027-01-10; this is a planning target, not an authorization or guarantee of launch.
 
+P106: see [private staging infrastructure decision](render-infrastructure-provisioning.md). Workspace access is verified, but the service, approved network path, DBA access and hosted acceptance remain blocked; no persistent deployment or real-data authorization.
+
 ## Scope and acceptance
 
 The first closed beta is a **synthetic-only General Medicine medication-evidence and encounter-preparation workspace**. It is not a clinical decision, prescription or live patient record system. No real patient data, external source connectors, chart writes, real institutional identity credentials, live email delivery, or persistent public host are approved by the temporary GitHub Actions staging decision.

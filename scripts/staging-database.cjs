@@ -6,6 +6,7 @@ const fs=require("node:fs");
 const {createHash}=require("node:crypto");
 const {Client}=require("pg");
 const migrate=require("./migrate.cjs");
+const {webRoute,webTargetFingerprint}=require("./staging-web-target.cjs");
 const WEB="helixis_beta_web", OPERATOR="helixis_beta_catalogue_operator";
 const CONTROL="helixis_beta_staging_control";
 const LOCK="helixis:beta:staging-admission:v1";
@@ -241,20 +242,46 @@ async function prepare(client,migrations,env) {
     return {status:"PREPARED",target:plan.confirmation,manifestSha256:plan.manifestSha256,admissionExpires:admission.expires};
   }catch(error){await client.query("ROLLBACK");throw error}
 }
+// Compute the expected *web* fingerprint from an independently observed
+// DBA target after completed migrations/admission. This never connects to
+// the proposed Render hostname or uses the restricted web credentials.
+// It does not attest that the proposed private route exists or will work.
+async function planWebTarget(client,migrations,env){
+  const host=env.HELIXIS_STAGING_DBA_WEB_ROUTE_HOST;
+  const port=env.HELIXIS_STAGING_DBA_WEB_ROUTE_PORT;
+  const ca=readCa({HELIXIS_STAGING_DATABASE_CA_FILE:env.HELIXIS_STAGING_DBA_WEB_ROUTE_CA_FILE});
+  webRoute(host,port,ca); // reject malformed/unapproved-looking inputs before queries
+  required(uuid.test(env.HELIXIS_STAGING_ADMISSION_ID||""),"Explicit DBA admission ID required.");
+  await client.query("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY");
+  try{
+    await lockAdmission(client,true);
+    const plan=await dbaPlan(client,migrations);
+    required(plan.pending===0&&plan.confirmation===env.HELIXIS_STAGING_CONFIRM_TARGET,
+      "Completed migrations and exact independently reviewed DBA target confirmation required.");
+    await migrate.verifyDatabaseSchema(client,migrations);
+    await verifyProfile(client,WEB,WEB_GRANTS);
+    await verifyProfile(client,OPERATOR,OPERATOR_GRANTS);
+    await verifyAdmissionPrivileges(client);
+    await readAdmission(client,plan,env.HELIXIS_STAGING_ADMISSION_ID);
+    const {targetSha256}=webTargetFingerprint(plan.target,host,port,ca);
+    await client.query("COMMIT");
+    return {status:"WEB_TARGET_PLAN_ONLY",targetSha256,privateConnectivity:"NOT_VERIFIED",deploymentDecision:"NOT_AUTHORIZED"};
+  }catch(error){await client.query("ROLLBACK").catch(()=>{});throw error;}
+}
 async function main(args,env) {
-  required(args.length===1&&["plan","prepare"].includes(args[0]),"Usage: npm run staging:database -- plan|prepare");
+  required(args.length===1&&["plan","prepare","web-target-plan"].includes(args[0]),"Usage: npm run staging:database -- plan|prepare|web-target-plan");
   const {migrations}=migrate.loadMigrationManifest();
   const client=new Client(connectionConfig(env.HELIXIS_STAGING_DBA_DATABASE_URL,readCa(env)));
   await client.connect();
   try{
-    const result=args[0]==="plan"?await dbaPlan(client,migrations):await prepare(client,migrations,env);
+    const result=args[0]==="plan"?await dbaPlan(client,migrations):args[0]==="web-target-plan"?await planWebTarget(client,migrations,env):await prepare(client,migrations,env);
     // No URL, credential, clinical data or SQL error detail.
     console.log(JSON.stringify(args[0]==="plan"?{status:"PLAN_ONLY",target:result.confirmation,
       manifestSha256:result.manifestSha256,applied:result.applied,pending:result.pending}:result,null,2));
   }finally{await client.end()}
 }
 module.exports={WEB,OPERATOR,CONTROL,LOCK,WEB_GRANTS,OPERATOR_GRANTS,connectionConfig,readCa,identity,
-  dbaPlan,restrictedRole,verifyProfile,grantProfiles,admissionInput,readAdmission,verifyAdmissionPrivileges,lockAdmission,migrationDigest,digest,prepare};
+  dbaPlan,restrictedRole,verifyProfile,grantProfiles,admissionInput,readAdmission,verifyAdmissionPrivileges,lockAdmission,migrationDigest,digest,prepare,planWebTarget};
 if(require.main===module)main(process.argv.slice(2),process.env).catch(error=>{
   // Do not print raw PostgreSQL errors or credentials.
   console.error("Staging database command failed. Verify approved target, TLS, role/schema integrity and exact confirmations with the DBA.");

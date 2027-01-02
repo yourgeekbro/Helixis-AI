@@ -1,9 +1,7 @@
 # P105 — Private Render staging configuration review
 
 This is deployment preparation for the January 10, 2027 **synthetic-only**
-closed beta. The selected workspace has been named to the release owner,
-but the project/environment/service, provider access and actual private
-DB target are not yet verified. Do not create, deploy, resize, or expose any
+closed beta. The intended workspace is now verified; there is no existing service or Blueprint. The actual project/environment, approved plan/region, service and private DB target are not yet established. See [P106 infrastructure plan](render-infrastructure-provisioning.md). Do not create, deploy, resize, or expose any
 service, apply migrations or publish cases on the basis of this document.
 The existing DBA-managed server is not accessible; continue disposable CI only.
 
@@ -23,7 +21,7 @@ and [Node versions](https://render.com/docs/node-version).
 | Review item | Exact required observation |
 |---|---|
 | Workspace/project/environment | The already approved isolated synthetic staging project, correct service, owner and reviewer. |
-| Region/plan/budget | Independent approval for actual region, private network and plan/cost ceiling; example starter is illustrative only. |
+| Region/plan/budget | Independent approval for actual region, private network and plan/cost ceiling; example 2 GB plan is illustrative only. |
 | Service | Private Service (provider type `pserv`), native Node, single instance, no public endpoint or custom domain. |
 | Git | Connected `yourgeekbro/Helixis-AI`, branch `main`, auto-deploy **off**, no pull-request/service or environment previews. |
 | Build | `npm ci --include=dev --no-audit --no-fund && npm run staging:build` |
@@ -71,6 +69,8 @@ observations are not authenticated live API evidence or a release sign-off.
 The unfilled template is intentionally blocked.
 
 ## DBA web target binding (pending actual access)
+
+For a route inaccessible off-host, the [P106 DBA expected web fingerprint](render-infrastructure-provisioning.md#4-dba-expected-web-fingerprint-before-the-first-application-start) provides a read-only projection from an independently verified DBA target; it explicitly does not establish actual connectivity.
 
 Once the DBA completes approved P103/P104 preparation and verification,
 use the approved **restricted web role only**, with the exact runtime

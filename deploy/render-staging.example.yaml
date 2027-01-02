@@ -7,8 +7,12 @@ services:
     runtime: node
     branch: main
     numInstances: 1
-    plan: starter
+    # Illustrative initial sizing only; select region and approved plan in the
+    # dashboard before applying. Omitted region is NOT an approved default.
+    plan: 1c-2g
     autoDeployTrigger: "off"
+    # No previews or pre-deploy hook. Service identity and target binding
+    # must be configured explicitly after the provider assigns its service ID.
     buildCommand: npm ci --include=dev --no-audit --no-fund && npm run staging:build
     startCommand: npm run staging:check-release && npm run staging:check-web && node .next/standalone/server.js
     envVars:
