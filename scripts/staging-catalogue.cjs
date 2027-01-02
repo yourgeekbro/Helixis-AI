@@ -22,12 +22,7 @@ async function operate(client,input,env,apply,actions) {
     const target=await stage.identity(client,stage.OPERATOR);
     if(target.databaseName!==manifest.database)throw Error("Manifest database mismatch.");
     await stage.verifyProfile(client,stage.OPERATOR,stage.OPERATOR_GRANTS);
-    const {rows:[permissions]}=await client.query(`SELECT
-      has_schema_privilege(current_user,$1,'USAGE') AS usage,
-      has_table_privilege(current_user,$1||'.admission','SELECT') AS readable,
-      has_table_privilege(current_user,$1||'.admission','INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER') OR
-      has_table_privilege(current_user,$1||'.admission','SELECT WITH GRANT OPTION') AS unsafe`,[stage.CONTROL]);
-    if(!permissions.usage||!permissions.readable||permissions.unsafe)throw Error("Unsafe staging admission privilege.");
+    await stage.verifyAdmissionPrivileges(client);
     const plan={target,manifestSha256:stage.migrationDigest(migrations)};
     const a=await stage.readAdmission(client,plan,env.HELIXIS_STAGING_ADMISSION_ID);
     const confirmation=target.confirmation+"#db="+target.databaseOid+"#cluster="+a.cluster_id;

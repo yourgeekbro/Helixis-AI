@@ -76,7 +76,8 @@ test("Synthetic OIDC through all catalogue cases, clinician review, revocation a
     ports[name]=await reservePort();
     cleanup.push(()=>ports[name].release());
   }
-  const bin=exec("pg_config",["--bindir"],{encoding:"utf8"}).trim();
+  const bin=process.env.HELIXIS_PG16_BIN||"/usr/lib/postgresql/16/bin";
+  assert.match(exec(bin+"/postgres",["--version"],{encoding:"utf8"}),/PostgreSQL\) 16\./,"PostgreSQL 16 runner required");
   const cert=dir+"/cert.pem",key=dir+"/key.pem",cluster=dir+"/pg";
   exec("openssl",["req","-x509","-newkey","rsa:2048","-nodes","-keyout",key,"-out",cert,"-days","1","-subj","/CN=localhost","-addext","subjectAltName=DNS:localhost,DNS:idp.test,IP:127.0.0.1"],{stdio:"ignore"});
   const pin=createHash("sha256").update(new (require("node:crypto").X509Certificate)(fs.readFileSync(cert)).publicKey.export({type:"spki",format:"der"})).digest("base64");
@@ -104,10 +105,10 @@ test("Synthetic OIDC through all catalogue cases, clinician review, revocation a
     const dba=new Client(stage.connectionConfig(dbaUrl,ca,"postgres"));
     await dba.connect();
     const admissionId=randomUUID();
+    try{
     const plan=await stage.dbaPlan(dba,migrations);
     const approval={HELIXIS_STAGING_ADMISSION_ID:admissionId,HELIXIS_STAGING_ADMISSION_EXPIRES_AT:new Date(Date.now()+86400000).toISOString(),
       HELIXIS_STAGING_CHANGE_REF:"isolated-ci",HELIXIS_STAGING_CONFIRM_TARGET:plan.confirmation,HELIXIS_STAGING_CONFIRM_APPLY:"YES"};
-    try{
       assert.equal(plan.applied,0);
       await assert.rejects(stage.prepare(dba,migrations,{...approval,HELIXIS_STAGING_CONFIRM_TARGET:"wrong"}),/confirmation/);
       assert.equal((await stage.dbaPlan(dba,migrations)).applied,0);

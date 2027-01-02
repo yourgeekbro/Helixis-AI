@@ -73,9 +73,12 @@ async function identity(client,expectedRole) {
     current_setting('server_version_num')::int AS version,
     (SELECT ssl FROM pg_stat_ssl WHERE pid=pg_backend_pid()) AS tls,
     (SELECT count(*)::int FROM pg_database WHERE NOT datistemplate AND datname NOT IN ('postgres',current_database())) AS other_databases`);
-  required(dbName.test(target.databaseName)&&r.role===r.session_role&&(!expectedRole||r.role===expectedRole)&&
-    r.version>=160000&&r.version<170000&&r.tls&&!target.isStandby&&r.other_databases===0,
-    "Requires a dedicated, primary PostgreSQL 16 synthetic database and verified TLS login.");
+  required(dbName.test(target.databaseName)&&r.role===r.session_role&&(!expectedRole||r.role===expectedRole),
+    "Dedicated synthetic database and exact session login required.");
+  required(r.version>=160000&&r.version<170000,"PostgreSQL 16 is required; observed server version number "+r.version+".");
+  required(r.tls===true,"TLS session required.");
+  required(!target.isStandby,"Primary server required.");
+  required(r.other_databases===0,"Dedicated cluster must have no other application databases.");
   return {...target,databaseOid:r.database_oid};
 }
 async function dbaPlan(client,migrations) {
@@ -178,6 +181,19 @@ function admissionInput(env) {
 async function lockAdmission(client,shared=false) {
   await client.query("SELECT pg_advisory_xact_lock"+(shared?"_shared":"")+"(hashtextextended($1,0))",[LOCK]);
 }
+async function verifyAdmissionPrivileges(client) {
+  const {rows:[op]}=await client.query(`SELECT has_schema_privilege($1,$2,'USAGE') AS usage,
+    has_table_privilege($1,$2||'.admission','SELECT') AS readable,
+    has_table_privilege($1,$2||'.admission','INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER') OR
+    has_table_privilege($1,$2||'.admission','SELECT WITH GRANT OPTION') OR
+    has_any_column_privilege($1,$2||'.admission','INSERT,UPDATE,REFERENCES,SELECT WITH GRANT OPTION') AS unsafe
+    `,[OPERATOR,CONTROL]);
+  required(op.usage&&op.readable&&!op.unsafe,"Operator must have read-only admission access.");
+  const {rows:[web]}=await client.query(`SELECT has_schema_privilege($1,$2,'USAGE') OR
+    has_table_privilege($1,$2||'.admission','SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER') OR
+    has_any_column_privilege($1,$2||'.admission','SELECT,INSERT,UPDATE,REFERENCES') AS access`,[WEB,CONTROL]);
+  required(!web.access,"Web runtime must not access staging admission.");
+}
 async function readAdmission(client,plan,id) {
   const {rows}=await client.query(`SELECT a.*,a.expires_at>clock_timestamp() AS unexpired,
     owner.rolsuper AS dba_owned FROM ${CONTROL}.admission a
@@ -220,9 +236,7 @@ async function prepare(client,migrations,env) {
     const a=await readAdmission(client,plan,admission.id);
     required(a.expires_at.toISOString()===admission.expires&&a.change_ref===admission.ref,
       "Existing admission differs; independent DBA review is required.");
-    required(!(await client.query(`SELECT has_schema_privilege($1,$2,'USAGE') OR
-      has_table_privilege($1,$2||'.admission','SELECT,INSERT,UPDATE,DELETE,TRUNCATE') AS access`,[WEB,CONTROL])).rows[0].access,
-      "Web runtime must not access staging admission.");
+    await verifyAdmissionPrivileges(client);
     await client.query("COMMIT");
     return {status:"PREPARED",target:plan.confirmation,manifestSha256:plan.manifestSha256,admissionExpires:admission.expires};
   }catch(error){await client.query("ROLLBACK");throw error}
@@ -240,7 +254,7 @@ async function main(args,env) {
   }finally{await client.end()}
 }
 module.exports={WEB,OPERATOR,CONTROL,LOCK,WEB_GRANTS,OPERATOR_GRANTS,connectionConfig,readCa,identity,
-  dbaPlan,restrictedRole,verifyProfile,grantProfiles,admissionInput,readAdmission,lockAdmission,migrationDigest,digest,prepare};
+  dbaPlan,restrictedRole,verifyProfile,grantProfiles,admissionInput,readAdmission,verifyAdmissionPrivileges,lockAdmission,migrationDigest,digest,prepare};
 if(require.main===module)main(process.argv.slice(2),process.env).catch(error=>{
   // Do not print raw PostgreSQL errors or credentials.
   console.error("Staging database command failed. Verify approved target, TLS, role/schema integrity and exact confirmations with the DBA.");

@@ -14,13 +14,7 @@ and ordinary PostgreSQL maintenance/template databases are permitted. Naming
 and checks do not independently establish isolation; confirm infrastructure,
 private network, key custody, backups, access policy and approval out of band.
 
-Options: use a DBA-approved dedicated PostgreSQL 16 host with verified private
-network connectivity to Render, or a separately approved, self-managed PostgreSQL
-16 Render private service with dedicated persistent disk, TLS, monitoring,
-backup/PITR and restore plan. The second option is not managed Render Postgres;
-its database administration and backups are your responsibility. Do not
-rely on disk snapshots as a substitute for PostgreSQL recovery rehearsal.
-No paid service, database, secret, public endpoint or gateway has been created.
+Irtiza selected the existing DBA-managed isolated PostgreSQL 16 server for the beta and requested private Render service preparation only. Confirm the actual instance, database and private connectivity with the DBA; verify backups, PITR and restore plan. Render costs and ingress remain unapproved. No paid service, database, secret, public endpoint or gateway has been created.
 
 ## DBA-controlled preparation
 
