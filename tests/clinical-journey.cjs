@@ -366,18 +366,18 @@ test("Synthetic OIDC through all catalogue cases, clinician review, revocation a
   const fits=async()=>assert.equal(await run("document.documentElement.scrollWidth<=window.innerWidth"),true);
   await fits();
   // Use the actual keyboard navigation order and focus styling in Chrome.
-  const key=async value=>call("/actions",{actions:[{type:"key",id:"keyboard",
+  const pressKey=async value=>call("/actions",{actions:[{type:"key",id:"keyboard",
     actions:[{type:"keyDown",value},{type:"keyUp",value}]}]});
   await open(list);
-  await key("\uE004"); // Tab
+  await pressKey("\uE004"); // Tab
   assert.equal(await run("document.activeElement.textContent.trim()"),"Skip to main content");
   assert.notEqual(await run("getComputedStyle(document.activeElement).outlineStyle"),"none");
-  await key("\uE007"); // Enter
+  await pressKey("\uE007"); // Enter
   await until(()=>run("document.activeElement.id==='clinical-content'"));
-  await key("\uE004");
+  await pressKey("\uE004");
   assert.equal(await run("document.activeElement.getAttribute('aria-label')"),"Search assigned cases");
   assert.notEqual(await run("getComputedStyle(document.activeElement).outlineStyle"),"none");
-  await key("\uE004");
+  await pressKey("\uE004");
   assert.equal(await run("document.activeElement.getAttribute('aria-label')"),"Filter by progress");
   await fits();
   console.log("Keyboard skip link, visible focus and search/filter tab sequence verified");
