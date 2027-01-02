@@ -128,10 +128,10 @@ Render private services have no public internet endpoint
 ([provider documentation](https://render.com/docs/private-services)).
 The example chooses the private Node service rather than an exposed web
 service; `starter` is illustrative and incurs cost if applied. Manual deployment
-and independent gateway/identity configuration are required.
+and independent gateway/identity configuration are required. Use the [P104 hosted acceptance handoff](hosted-staging-acceptance.md) to bind the exact deployment revision and verify gateway behavior from independent vantage points. The approved existing DBA server needs an institution-approved private connection to Render; its network reachability has not been established.
 
-- Build on the exact reviewed candidate: `npm ci --include=dev --no-audit --no-fund && npm run build && npm run package:standalone`.
-- Start: `npm run staging:check-web && node .next/standalone/server.js`.
+- Build on the exact reviewed candidate: `npm ci --include=dev --no-audit --no-fund && npm run staging:build`.
+- Start: `npm run staging:check-release && npm run staging:check-web && node .next/standalone/server.js`.
   Supply role-limited `HELIXIS_DATABASE_URL` with *only*
   `sslmode=verify-full&sslrootcert=<URL-encoded approved CA file path>` query
   parameters. Use Render secret file `/etc/secrets/helixis-beta-db-ca.pem` and

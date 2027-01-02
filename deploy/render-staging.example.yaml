@@ -7,8 +7,8 @@ services:
     runtime: node
     plan: starter
     autoDeployTrigger: "off"
-    buildCommand: npm ci --include=dev --no-audit --no-fund && npm run build && npm run package:standalone
-    startCommand: npm run staging:check-web && node .next/standalone/server.js
+    buildCommand: npm ci --include=dev --no-audit --no-fund && npm run staging:build
+    startCommand: npm run staging:check-release && npm run staging:check-web && node .next/standalone/server.js
     envVars:
       - key: NODE_VERSION
         value: "24"
@@ -16,6 +16,8 @@ services:
         value: "0.0.0.0"
       - key: NODE_ENV
         value: production
+      - key: HELIXIS_RELEASE_EXPECTED_COMMIT
+        sync: false
       - key: HELIXIS_APP_ORIGIN
         sync: false
       - key: HELIXIS_DATABASE_URL

@@ -31,6 +31,12 @@ jobs:
       - name: Install dependencies
         run: npm ci --no-audit --no-fund
 
+      - name: Exact candidate production build and package
+        run: npm run staging:build
+
+      - name: Verify packaged release identity
+        run: npm run staging:check-release
+
       - name: Lint
         run: npm run lint
 
@@ -39,9 +45,6 @@ jobs:
 
       - name: Unit tests
         run: npm test
-
-      - name: Production build
-        run: npm run build
 
       - name: Verify the shipping standalone package
         run: npm run test:standalone
