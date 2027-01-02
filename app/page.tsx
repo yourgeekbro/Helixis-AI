@@ -108,6 +108,23 @@ export default function HomePage() {
       <main id="main-content" tabIndex={-1}>
         <ClinicalWorld />
 
+        <section id="workflow-explained" className={styles.workflowSection} aria-labelledby="workflow-heading">
+          <div className={styles.container}>
+            <div className={styles.workflowHeading}><div><span className={styles.sectionLabel}>01 / THE EVIDENCE PATH</span><h2 id="workflow-heading">Separate records.<br /><span>A reviewable trace.</span></h2></div><p>Helixis brings evidence into one workspace so clinicians can inspect the source of each assertion before deciding what it means.</p></div>
+            <div className={styles.flowFrame}>
+              <div className={styles.flowMeta}><span>MEDICATION STATUS / FABRICATED CASE</span><span>ILLUSTRATED FINAL STATE</span></div>
+              <ol className={styles.flowList}>
+                <li><span className={styles.flowStage}>01 / INTAKE</span><h3>Fragmented records</h3><div className={styles.flowSource}><small>SOURCE A · 28 DEC</small><strong>Active · medication list</strong></div><div className={styles.flowSource}><small>SOURCE B · 21 DEC</small><strong>Stopped · discharge</strong></div><div className={styles.flowSource + " " + styles.flowUnknown}><small>SOURCE C</small><strong>Coverage unknown</strong></div></li>
+                <li><span className={styles.flowStage}>02 / RECONCILE</span><h3>Link, not overwrite</h3><div className={styles.flowDiagramCenter}><div><Layers3 aria-hidden="true"/><strong>Retain source &amp; time</strong><span>Compare assertions</span></div></div></li>
+                <li><span className={styles.flowStage}>03 / PROVENANCE</span><h3>Expose uncertainty</h3><div className={styles.flowTrace}><small>TRACE A · 28 DEC</small><strong>Active</strong></div><div className={styles.flowTrace + " " + styles.conflictTrace}><small>TRACE B · 21 DEC</small><strong>Stopped</strong></div><div className={styles.flowTrace + " " + styles.flowUnknown}><strong>Conflict unresolved</strong></div></li>
+                <li><span className={styles.flowStage}>04 / CLINICIAN</span><h3>Review with context</h3><div className={styles.flowReview}><ClipboardCheck aria-hidden="true" size={30}/><strong>Review · document · defer</strong><small>No automated medication decision.</small></div></li>
+              </ol>
+              <p className={styles.flowNote}><ShieldCheck aria-hidden="true" size={16}/> Illustrative data only. Neither assertion is established as clinical truth.</p>
+            </div>
+          </div>
+        </section>
+
+
         <div className={styles.container}>
           <aside className={styles.statusNotice} aria-labelledby="beta-status-heading">
             <div className={styles.noticeIcon}><ShieldCheck size={22} aria-hidden="true" /></div>
@@ -183,7 +200,7 @@ export default function HomePage() {
         <div className={styles.container}>
           <div className={styles.footerInner}>
             <div className={styles.footerBrand}><Brand /><p>Verification-first clinical intelligence.</p></div>
-            <nav className={styles.footerNav} aria-label="Product"><h2>Product</h2><a href="#product">Medication evidence</a><a href="#world">Explore 3D workflow</a><a href="#roadmap">Roadmap</a></nav>
+            <nav className={styles.footerNav} aria-label="Product"><h2>Product</h2><a href="#product">Medication evidence</a><a href="#workflow-explained">Evidence path</a><a href="#world">Explore 3D workflow</a><a href="#roadmap">Roadmap</a></nav>
             <nav className={styles.footerNav} aria-label="Resources"><h2>Resources</h2><a href="#trust">Trust and limitations</a><a href="#faq">FAQ</a><Link href="/demo">Synthetic demo</Link></nav>
             <nav className={styles.footerNav} aria-label="Access"><h2>Access</h2><Link href="/sign-in">Sign in</Link><Link href="/sign-up">Beta access</Link><Link href="/accept-invitation">Accept invitation (sign-in required)</Link></nav>
           </div>
