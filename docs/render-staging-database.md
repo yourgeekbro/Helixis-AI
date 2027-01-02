@@ -19,7 +19,7 @@ Irtiza selected the existing DBA-managed isolated PostgreSQL 16 server for the b
 ## DBA-controlled preparation
 
 Use the exact green repository revision and a dedicated private operator
-environment with Node, PostgreSQL connectivity and an approved CA certificate
+environment with Node.js 24 LTS, PostgreSQL connectivity and an approved CA certificate
 matching the server hostname. Set secrets only through the approved secret
 manager; never provide them in this repository, build command, chat or logs.
 The two separate roles must be created by an authorized DBA (passwords assigned

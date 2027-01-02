@@ -26,7 +26,7 @@ provider dashboard or approved records; **never enter secrets here**.
 
 Follow the [P103 dedicated database and private Render deployment profile](render-staging-database.md). It supplies a staged migration/role/admission procedure and TLS-verified operator entry point plus an example private-service configuration. All external provisioning and approvals remain pending.
 
-- Use an isolated project, Node 20, exact reviewed revision and no automatic
+- Use an isolated project, Node.js 24 LTS, exact reviewed revision and no automatic
   promotion from unreviewed commits. Build command:
   `npm ci --include=dev --no-audit --no-fund && npm run build && npm run package:standalone`.
   Start command: `npm run staging:check-web && node .next/standalone/server.js`.
