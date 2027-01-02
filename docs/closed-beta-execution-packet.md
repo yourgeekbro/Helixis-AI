@@ -24,12 +24,12 @@ provider dashboard or approved records; **never enter secrets here**.
 
 ### Render deployment configuration (proposed; not auto-applied)
 
-Follow the [P103 dedicated database and private Render deployment profile](render-staging-database.md). It supplies a staged migration/role/admission procedure and TLS-verified operator entry point plus an example private-service configuration. All external provisioning and approvals remain pending.
+Follow the [P103 dedicated database and private Render deployment profile](render-staging-database.md) and [P104 hosted acceptance and DBA handoff](hosted-staging-acceptance.md). It supplies a staged migration/role/admission procedure and TLS-verified operator entry point plus an example private-service configuration. All external provisioning and approvals remain pending.
 
 - Use an isolated project, Node.js 24 LTS, exact reviewed revision and no automatic
   promotion from unreviewed commits. Build command:
-  `npm ci --include=dev --no-audit --no-fund && npm run build && npm run package:standalone`.
-  Start command: `npm run staging:check-web && node .next/standalone/server.js`.
+  `npm ci --include=dev --no-audit --no-fund && npm run staging:build`.
+  Start command: `npm run staging:check-release && npm run staging:check-web && node .next/standalone/server.js`.
   Set `HOSTNAME=0.0.0.0`; let the provider supply `PORT`. Copy the full prepared
   standalone directory, not only its server entry point, if delivering it to
   another Node host. No test builds, mock issuers, fixtures, runner keys or
@@ -67,14 +67,7 @@ Follow the [P103 dedicated database and private Render deployment profile](rende
    target. Verify CI on the exact candidate and main. Configure ingress,
    identity and operational alerts before exposing any route. Use synthetic
    accounts only and ensure denied outside-boundary traffic.
-2. In the DBA-approved maintenance context, run `npm run migrate:status` then
-   `npm run migrate:plan`. Confirm the actual target name, server, port, role,
-   backup and checksums; review the plan. Only with the explicit approval
-   required by the [migration runner](database-migration-runner.md), run
-   `npm run migrate:apply` with the exact plan confirmation and `YES` flag.
-   Run `npm run migrate:verify`; do not associate the migration URL with web
-   runtime or a redeploy hook. Check least privilege and forced RLS. Complete
-   DBM-007 against the approved staging-equivalent database.
+2. Follow the [P104 DBA handoff](hosted-staging-acceptance.md#1-dba-acceptance-handoff-no-secrets). Run the read-only `npm run staging:database -- plan`; check the exact target, backup and manifest privately. Only after explicit approval and DBM-007 recovery rehearsal, run the explicitly confirmed `npm run staging:database -- prepare`, which applies and verifies the historical migration chain and restricted roles. No privileged credentials on the web runtime.
 3. Deploy the reviewed package, verify identity callback URLs/TLS and route
    protection from inside and outside the boundary, and register approved
    synthetic identity/provider settings. Check health, errors, logs,

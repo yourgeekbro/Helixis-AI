@@ -40,8 +40,11 @@ jobs:
       - name: Unit tests
         run: npm test
 
-      - name: Production build
-        run: npm run build
+      - name: Exact candidate production build and package
+        run: npm run staging:build
+
+      - name: Verify packaged release identity
+        run: npm run staging:check-release
 
       - name: Verify the shipping standalone package
         run: npm run test:standalone

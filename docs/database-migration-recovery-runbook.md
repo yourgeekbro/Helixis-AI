@@ -8,7 +8,7 @@ staging-equivalent environment. It is not evidence that a backup or restore
 has been performed.
 
 **No staging, production or institutional database was accessed during this
-engineering work.** The complete 32-migration chain and rollback behavior
+engineering work.** The complete migration chain and rollback behavior
 were validated only against disposable PostgreSQL 16 CI databases. An
 institution's DBA, security owner and clinical governance owner must approve
 the actual target, change window, backup/PITR method, restore test, role
@@ -104,6 +104,8 @@ to migration apply to compensate for missing recovery evidence.
 
 ## Phase 3 — plan and apply
 
+For the dedicated synthetic closed beta, use the stronger [P103/P104 staging DBA handoff](hosted-staging-acceptance.md#1-dba-acceptance-handoff-no-secrets) and its exact target-bound `staging:database` prepare procedure. The following generic runner instructions document the underlying migration mechanism; neither substitutes for actual DBM-007 recovery approval.
+
 Use the same approved database URL/secret injection for plan, apply and
 verification. First run the read-only plan:
 
@@ -140,7 +142,7 @@ committed migrations remain recorded if a later migration fails.
 
 Immediately after a successful apply:
 
-1. Run `npm run migrate:status` and confirm all 31 manifest entries appear
+1. Run `npm run migrate:status` and confirm all entries in the exact reviewed manifest appear
    applied with no checksum drift.
 2. Run `npm run migrate:verify`. It is read-only and must confirm the complete
    ledger, required OIDC/tenant/governance/source-import relations and columns,
