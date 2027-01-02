@@ -5,6 +5,8 @@ const {Client}=require("pg");
 const stage=require("./staging-database.cjs");
 
 function webConfig(env) {
+  if(env.NODE_TLS_REJECT_UNAUTHORIZED==="0"||env.PGOPTIONS||env.PGSERVICE||env.PGSERVICEFILE||env.PGSSLMODE||env.PGSSLROOTCERT)
+    throw Error("TLS bypass or ambient PostgreSQL connection overrides are not allowed.");
   if(Object.keys(env).some(k=>env[k]&&(/^(HELIXIS_MIGRATION_|HELIXIS_STAGING_DBA_|HELIXIS_STAGING_OPERATOR_|HELIXIS_SYNTHETIC_OPERATOR_|HELIXIS_SAML_)/.test(k)||
     k==="HELIXIS_INTEGRATION_CONSOLE_DATABASE_URL")))throw Error("Privileged or disabled service configuration is not allowed in beta web runtime.");
   const origin=new URL(env.HELIXIS_APP_ORIGIN),issuer=new URL(env.HELIXIS_OIDC_ISSUER_URL),cb=new URL(env.HELIXIS_OIDC_REDIRECT_URI);

@@ -10,8 +10,10 @@ const {loadMigrationManifest}=require("./migrate.cjs");
 function readManifest(path) {
   const file=fs.statSync(path);
   if(!file.isFile()||file.size>128*1024)throw Error("Invalid manifest.");
-  const raw=fs.readFileSync(path,"utf8");
-  return {manifest:local.parseManifest(raw),sha256:stage.digest(raw)};
+  const bytes=fs.readFileSync(path);
+  const raw=bytes.toString("utf8");
+  if(!Buffer.from(raw,"utf8").equals(bytes))throw Error("Manifest must be valid UTF-8.");
+  return {manifest:local.parseManifest(raw),sha256:stage.digest(bytes)};
 }
 async function operate(client,input,env,apply,actions) {
   const {manifest,sha256}=input;

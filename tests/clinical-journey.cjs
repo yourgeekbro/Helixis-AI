@@ -171,6 +171,7 @@ test("Synthetic OIDC through all catalogue cases, clinician review, revocation a
     await checkWeb(runtimeEnv);
     await assert.rejects(checkWeb({...runtimeEnv,HELIXIS_STAGING_DBA_DATABASE_URL:dbaUrl}),/Privileged/);
     await assert.rejects(checkWeb({...runtimeEnv,HELIXIS_DATABASE_URL:authUrl.replace("verify-full","require")}),/verified TLS/);
+    await assert.rejects(checkWeb({...runtimeEnv,NODE_TLS_REJECT_UNAUTHORIZED:"0"}),/TLS bypass/);
     console.log("Render runtime preflight verified; privileged URL and weaker TLS denied");
     const app=spawn(process.execPath,[server],{stdio:"inherit",env:runtimeEnv});
     cleanup.push(()=>stopChild(app));
@@ -558,6 +559,15 @@ test("Synthetic OIDC through all catalogue cases, clinician review, revocation a
   assert.equal(cli("apply",{...approveOps,HELIXIS_STAGING_OPERATOR_CONFIRM_MANIFEST_SHA256:"0".repeat(64)}).status,1);
   assert.equal(cli("apply",{...approveOps,HELIXIS_STAGING_OPERATOR_CONFIRM_TARGET:"wrong"}).status,1);
   assert.equal(cli("apply",{...approveOps,HELIXIS_STAGING_OPERATOR_CONFIRM_APPLY:"NO"}).status,1);
+  // In this disposable cluster only, simulate expired/revoked admission and
+  // restore the original test marker for the remaining browser journey.
+  const marker=stage.CONTROL+".admission";
+  const expiry=(await client.query("SELECT expires_at FROM "+marker)).rows[0].expires_at;
+  await client.query("UPDATE "+marker+" SET expires_at=now()-interval '1 minute'");
+  assert.equal(cli("plan").status,1);
+  await client.query("UPDATE "+marker+" SET expires_at=$1,active=false",[expiry]);
+  assert.equal(cli("apply",approveOps).status,1);
+  await client.query("UPDATE "+marker+" SET active=true");
   assert.equal((await client.query("SELECT count(*) FROM helixis_synthetic_catalogue_publications")).rows[0].count,"1");
   // Extra role grants must fail closed, even if a DBA mistakenly added them.
   await client.query("GRANT UPDATE ON helixis_synthetic_catalogue_publications TO "+stage.OPERATOR);
