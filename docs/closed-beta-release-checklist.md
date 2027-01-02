@@ -62,6 +62,8 @@ Use only fabricated examples and test identities, with an institution-approved c
 
 Proposed acceptance criteria for owner and clinical lead to ratify: all critical safety/authorization/uncertainty tasks successful, no critical or high-severity unresolved issues, no confusion of synthetic evidence with treatment advice, and tested keyboard navigation, visible focus and text readability. Record completion metrics and limitations; a small formative usability sample is not a clinically powered effectiveness or diagnostic accuracy study.
 
+P108 prepares a [private structured observation worksheet](closed-beta-usability-record.md) for the unperformed human evaluation, with exact deployment binding, issue/retest checks and aggregate metrics. Its successful structure check expressly requires independent reviewer judgment and establishes no approval.
+
 ## Persistent synthetic staging gate (currently blocked)
 
 Irtiza selected Render as the target hosting provider and will coordinate approved clinician evaluators. See the [January 10 execution packet](closed-beta-execution-packet.md) for the proposed configuration, compatibility gates, evaluator worksheet and conditional schedule. The [P103 dedicated database profile](render-staging-database.md) retains the migration superuser requirement, supplies restricted role/admission controls and a separate staging manifest command, and prepares a private Render service. The [P104 hosted acceptance handoff](hosted-staging-acceptance.md) prepares candidate identity checks and read-only HTTP probes; hosted execution and evidence remain pending. Project/plan and access-boundary approval, compatible DBA target, approved IdP and named reviewers remain outstanding. No external service has been provisioned.

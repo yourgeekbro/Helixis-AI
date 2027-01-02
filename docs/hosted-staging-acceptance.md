@@ -165,7 +165,7 @@ test issuer overrides or real patient information.
 | A05 Case publication/assignment | Approved exact manifest and independently scoped 30 synthetic cases, wrong membership/facility/publication denied | Catalogue operator |
 | A06 Evidence/review | Inspect all categories, proof/timing/coverage, submit review and correction proposal with recent MFA, verify history and prior proof unchanged | Clinical reviewer |
 | A07 Revocation and incident | Revoke grant and invitation/session; confirm access stops; review alerts, outage response and migration-compatible rollback rehearsal | Security/operations |
-| A08 Human usability | Observed [evaluation protocol](closed-beta-execution-packet.md), documented metrics, severity, remediation and retest | Irtiza + clinical lead |
+| A08 Human usability | Observed [evaluation protocol](closed-beta-execution-packet.md), documented metrics, severity, remediation and retest; [P108 private worksheet](closed-beta-usability-record.md) supports observation summaries, not sign-off | Irtiza + clinical lead |
 | A09 Release approval | Exact candidate CI evidence, provider deployment ID, issue disposition, independent safety/security and institutional approval, expiry/support | Named release approvers |
 
 All fields are **pending**. Record timestamps, candidate, environment,
