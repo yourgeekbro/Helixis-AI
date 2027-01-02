@@ -365,6 +365,22 @@ test("Synthetic OIDC through all catalogue cases, clinician review, revocation a
   await call("/window/rect",{width:390,height:844});
   const fits=async()=>assert.equal(await run("document.documentElement.scrollWidth<=window.innerWidth"),true);
   await fits();
+  // Use the actual keyboard navigation order and focus styling in Chrome.
+  const key=async value=>call("/actions",{actions:[{type:"key",id:"keyboard",
+    actions:[{type:"keyDown",value},{type:"keyUp",value}]}]});
+  await open(list);
+  await key("\uE004"); // Tab
+  assert.equal(await run("document.activeElement.textContent.trim()"),"Skip to main content");
+  assert.notEqual(await run("getComputedStyle(document.activeElement).outlineStyle"),"none");
+  await key("\uE007"); // Enter
+  await until(()=>run("document.activeElement.id==='clinical-content'"));
+  await key("\uE004");
+  assert.equal(await run("document.activeElement.getAttribute('aria-label')"),"Search assigned cases");
+  assert.notEqual(await run("getComputedStyle(document.activeElement).outlineStyle"),"none");
+  await key("\uE004");
+  assert.equal(await run("document.activeElement.getAttribute('aria-label')"),"Filter by progress");
+  await fits();
+  console.log("Keyboard skip link, visible focus and search/filter tab sequence verified");
   const field=await call("/element",{using:"css selector",value:"input[type=search]"});
   const fieldId=field["element-6066-11e4-a52e-4f735466cecf"];
   await call("/element/"+fieldId+"/value",{text:"no-such-case"});
@@ -590,10 +606,10 @@ test("Synthetic OIDC through all catalogue cases, clinician review, revocation a
   await client.query("DROP DATABASE helixis_recovery_rehearsal");
   fs.unlinkSync(backup);
   console.log("Isolated synthetic backup and restore verified; dump deleted");
-  evidence={schemaVersion:1,result:"PASSED",scope:"TEMPORARY_SYNTHETIC_CI_ONLY",catalogueCases:catalogue.length,
+  evidence={schemaVersion:2,result:"PASSED",scope:"TEMPORARY_SYNTHETIC_CI_ONLY",catalogueCases:catalogue.length,
     claimChecks:Object.values(checkedClaims).reduce((a,b)=>a+b,0),scenarios:checkedClaims,
     tests:{identityAndOnboarding:true,reviewAndRevocation:true,allCatalogueCasesAndEncounterBriefs:true,
-      responsiveLayoutSample:true,isolatedLogicalBackupRestore:true,restoredRlsAndLeastPrivilege:true},
+      responsiveLayoutSample:true,keyboardNavigationSample:true,isolatedLogicalBackupRestore:true,restoredRlsAndLeastPrivilege:true},
     humanUsabilityValidated:false,realClinicalDataUsed:false,externalBetaReleased:false};
   }finally{await client.end()}
 });

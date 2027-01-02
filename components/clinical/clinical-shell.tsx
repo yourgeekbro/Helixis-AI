@@ -22,6 +22,7 @@ export function ClinicalShell({children, name, dashboard="/dashboard", directory
     {label:"Brief", href:encounter, Icon:FileText},
   ];
   return <div className={styles.shell}>
+    <a className={styles.skipLink} href="#clinical-content">Skip to main content</a>
     <aside className={styles.rail}>
       <Link className={styles.brand} href="/dashboard"><Dna size={29}/>helixis<span>.</span></Link>
       <nav aria-label="Workspace">
@@ -40,7 +41,7 @@ export function ClinicalShell({children, name, dashboard="/dashboard", directory
         <span>{name}</span>
         <form action="/api/auth/logout" method="post"><button type="submit"><LogOut size={15}/>Sign out</button></form>
       </header>
-      <main className={styles.main}>{children}</main>
+      <main id="clinical-content" tabIndex={-1} className={styles.main}>{children}</main>
     </div>
   </div>;
 }

@@ -27,6 +27,7 @@ npm run lint
 npm run typecheck
 npm test
 npm run build
+npm run test:standalone
 npm run test:journey
 ```
 
@@ -58,6 +59,8 @@ Use only fabricated examples and test identities, with an institution-approved c
 Proposed acceptance criteria for owner and clinical lead to ratify: all critical safety/authorization/uncertainty tasks successful, no critical or high-severity unresolved issues, no confusion of synthetic evidence with treatment advice, and tested keyboard navigation, visible focus and text readability. Record completion metrics and limitations; a small formative usability sample is not a clinically powered effectiveness or diagnostic accuracy study.
 
 ## Persistent synthetic staging gate (currently blocked)
+
+Irtiza selected Render as the target hosting provider and will coordinate approved clinician evaluators. See the [January 10 execution packet](closed-beta-execution-packet.md) for the proposed configuration, compatibility gates, evaluator worksheet and conditional schedule. Project/plan and access-boundary approval, compatible DBA target, approved IdP and named reviewers remain outstanding. No external service has been provisioned.
 
 Temporary CI never opens a service for clinicians. Before any external closed beta, owner and institution must approve a named hosting project, environment/region, domain, private access boundary, incident and support owner, cost and data policy. Provision independently scoped roles and stable TLS; do not reuse runner credentials, mock issuer, loopback resolver, dev/demo account or superuser web connection.
 
