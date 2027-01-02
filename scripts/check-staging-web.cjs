@@ -5,6 +5,7 @@ const {Client}=require("pg");
 const stage=require("./staging-database.cjs");
 
 function webConfig(env) {
+  if(process.versions.node.split(".")[0]!=="24")throw Error("Node.js 24 LTS is required for the closed beta runtime.");
   if(env.NODE_TLS_REJECT_UNAUTHORIZED==="0"||env.PGOPTIONS||env.PGSERVICE||env.PGSERVICEFILE||env.PGSSLMODE||env.PGSSLROOTCERT)
     throw Error("TLS bypass or ambient PostgreSQL connection overrides are not allowed.");
   if(Object.keys(env).some(k=>env[k]&&(/^(HELIXIS_MIGRATION_|HELIXIS_STAGING_DBA_|HELIXIS_STAGING_OPERATOR_|HELIXIS_SYNTHETIC_OPERATOR_|HELIXIS_SAML_)/.test(k)||
