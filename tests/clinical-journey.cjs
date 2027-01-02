@@ -105,15 +105,25 @@ test("Synthetic OIDC through all catalogue cases, clinician review, revocation a
     const dba=new Client(stage.connectionConfig(dbaUrl,ca,"postgres"));
     await dba.connect();
     const admissionId=randomUUID();
+    let dbaWebPlan;
     try{
     const plan=await stage.dbaPlan(dba,migrations);
     const approval={HELIXIS_STAGING_ADMISSION_ID:admissionId,HELIXIS_STAGING_ADMISSION_EXPIRES_AT:new Date(Date.now()+86400000).toISOString(),
       HELIXIS_STAGING_CHANGE_REF:"isolated-ci",HELIXIS_STAGING_CONFIRM_TARGET:plan.confirmation,HELIXIS_STAGING_CONFIRM_APPLY:"YES"};
+      const routeApproval={...approval,HELIXIS_STAGING_DBA_WEB_ROUTE_HOST:"127.0.0.1",
+        HELIXIS_STAGING_DBA_WEB_ROUTE_PORT:String(ports.db.port),HELIXIS_STAGING_DBA_WEB_ROUTE_CA_FILE:cert};
       assert.equal(plan.applied,0);
+      await assert.rejects(stage.planWebTarget(dba,migrations,routeApproval),/Completed migrations/);
       await assert.rejects(stage.prepare(dba,migrations,{...approval,HELIXIS_STAGING_CONFIRM_TARGET:"wrong"}),/confirmation/);
       assert.equal((await stage.dbaPlan(dba,migrations)).applied,0);
       assert.equal((await stage.prepare(dba,migrations,approval)).status,"PREPARED");
       assert.equal((await stage.dbaPlan(dba,migrations)).pending,0);
+      await assert.rejects(stage.planWebTarget(dba,migrations,{...routeApproval,HELIXIS_STAGING_CONFIRM_TARGET:"wrong"}),/exact independently reviewed/);
+      await assert.rejects(stage.planWebTarget(dba,migrations,{...routeApproval,HELIXIS_STAGING_ADMISSION_ID:randomUUID()}),/No matching active DBA-issued admission/);
+      dbaWebPlan=await stage.planWebTarget(dba,migrations,routeApproval);
+      assert.equal(dbaWebPlan.status,"WEB_TARGET_PLAN_ONLY");
+      assert.equal(dbaWebPlan.privateConnectivity,"NOT_VERIFIED");
+      assert.equal(dbaWebPlan.deploymentDecision,"NOT_AUTHORIZED");
       // Idempotency only for the exact recorded approval.
       assert.equal((await stage.prepare(dba,migrations,approval)).status,"PREPARED");
     }finally{await dba.end()}
@@ -171,14 +181,15 @@ test("Synthetic OIDC through all catalogue cases, clinician review, revocation a
     const webPlan=await planWeb(runtimeEnv);
     assert.equal(webPlan.status,"PLAN_ONLY");
     assert.match(webPlan.targetSha256,/^[a-f0-9]{64}$/);
-    runtimeEnv.HELIXIS_STAGING_WEB_TARGET_SHA256=webPlan.targetSha256;
+    assert.equal(webPlan.targetSha256,dbaWebPlan.targetSha256,"DBA-reported expected route must match the real TLS web connection");
+    runtimeEnv.HELIXIS_STAGING_WEB_TARGET_SHA256=dbaWebPlan.targetSha256;
     await checkWeb(runtimeEnv);
     await assert.rejects(checkWeb({...runtimeEnv,HELIXIS_STAGING_WEB_TARGET_SHA256:"0".repeat(64)}),/target/);
     await assert.rejects(checkWeb({...runtimeEnv,HELIXIS_STAGING_WEB_TARGET_SHA256:undefined}),/target/);
     await assert.rejects(checkWeb({...runtimeEnv,HELIXIS_STAGING_DBA_DATABASE_URL:dbaUrl}),/Privileged/);
     await assert.rejects(checkWeb({...runtimeEnv,HELIXIS_DATABASE_URL:authUrl.replace("verify-full","require")}),/verified TLS/);
     await assert.rejects(checkWeb({...runtimeEnv,NODE_TLS_REJECT_UNAUTHORIZED:"0"}),/TLS bypass/);
-    console.log("Render runtime preflight verified; missing/wrong target, privileged URL and weaker TLS denied");
+    console.log("DBA-derived target matched TLS role-limited Render runtime preflight; missing/wrong target, privileged URL and weaker TLS denied");
     const app=spawn(process.execPath,[server],{stdio:"inherit",env:runtimeEnv});
     cleanup.push(()=>stopChild(app));
     await until(()=>fetch("http://127.0.0.1:"+ports.app.port+"/sign-in").then(r=>r.ok).catch(()=>false));

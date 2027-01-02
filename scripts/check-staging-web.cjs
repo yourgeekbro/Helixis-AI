@@ -3,6 +3,7 @@
 // Runtime-only gate for the Render closed beta service. No writes.
 const {Client}=require("pg");
 const stage=require("./staging-database.cjs");
+const {webTargetFingerprint}=require("./staging-web-target.cjs");
 const {assertRenderPrivate}=require("./render-private-profile.cjs");
 
 function webConfig(env) {
@@ -41,8 +42,8 @@ async function planWeb(env){
     await client.query("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY");
     const target=await stage.identity(client,stage.WEB);
     await stage.verifyProfile(client,stage.WEB,stage.WEB_GRANTS);
-    const observed=target.confirmation+"#db="+target.databaseOid;
-    const targetSha256=stage.digest(JSON.stringify([observed,config.host.toLowerCase(),config.port,stage.digest(config.ssl.ca)]));
+    const {observed,targetSha256}=webTargetFingerprint(target,config.host,config.port,config.ssl.ca);
+    if(observed!==target.confirmation+"#db="+target.databaseOid)throw Error("Observed web target differs from canonical format.");
     await client.query("COMMIT");
     return {status:"PLAN_ONLY",target:observed,targetSha256};
   }catch(error){await client.query("ROLLBACK").catch(()=>{});throw error;}

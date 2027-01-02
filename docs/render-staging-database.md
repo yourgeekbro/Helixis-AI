@@ -14,7 +14,7 @@ and ordinary PostgreSQL maintenance/template databases are permitted. Naming
 and checks do not independently establish isolation; confirm infrastructure,
 private network, key custody, backups, access policy and approval out of band.
 
-Irtiza selected the existing DBA-managed isolated PostgreSQL 16 server for the beta and requested private Render service preparation only. Confirm the actual instance, database and private connectivity with the DBA; verify backups, PITR and restore plan. The owner reports an existing approved private Render project and budget; actual project, plan and ingress are not independently verified. No paid service, database, secret, public endpoint or gateway has been created.
+Irtiza selected the existing DBA-managed isolated PostgreSQL 16 server for the beta and requested private Render service preparation only. Confirm the actual instance, database and private connectivity with the DBA; verify backups, PITR and restore plan. Read-only P106 workspace inspection found no project services, Blueprint or environment groups on its Hobby plan; actual project, approved spend and ingress remain pending. See [P106 infrastructure plan](render-infrastructure-provisioning.md). No paid service, database, secret, public endpoint or gateway has been created.
 
 ## DBA-controlled preparation
 
@@ -129,7 +129,7 @@ and an approved gateway capable of authenticated HTTPS evaluator access.
 Render private services have no public internet endpoint
 ([provider documentation](https://render.com/docs/private-services)).
 The example chooses the private Node service rather than an exposed web
-service; `starter` is illustrative and incurs cost if applied. Manual deployment
+service; the `1c-2g` compute plan is illustrative and incurs cost if applied. Manual deployment
 and independent gateway/identity configuration are required. Use the [P104 hosted acceptance handoff](hosted-staging-acceptance.md) to bind the exact deployment revision and verify gateway behavior from independent vantage points. The approved existing DBA server needs an institution-approved private connection to Render; its network reachability has not been established.
 
 - Build on the exact reviewed candidate: `npm ci --include=dev --no-audit --no-fund && npm run staging:build`.
