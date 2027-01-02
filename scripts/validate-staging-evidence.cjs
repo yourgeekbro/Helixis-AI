@@ -4,11 +4,11 @@ const assert=require("node:assert/strict");
 const fs=require("node:fs");
 const expectedScenarios={CONSISTENT:5,CONFLICT:5,COVERAGE:5,STALE:4,DUPLICATE:3,TEMPORAL_CHANGE:4,MULTI_MEDICATION:9};
 const expectedChecks={identityAndOnboarding:true,reviewAndRevocation:true,allCatalogueCasesAndEncounterBriefs:true,
-  responsiveLayoutSample:true,keyboardNavigationSample:true,isolatedLogicalBackupRestore:true,restoredRlsAndLeastPrivilege:true};
+  responsiveLayoutSample:true,keyboardNavigationSample:true,dedicatedStagingDatabaseProfile:true,stagingOperatorManifest:true,restrictedWebRuntimePreflight:true,isolatedLogicalBackupRestore:true,restoredRlsAndLeastPrivilege:true};
 function validateStagingEvidence(value,sha){
   assert.deepEqual(Object.keys(value).sort(),["schemaVersion","result","scope","catalogueCases","claimChecks","scenarios","tests",
     "humanUsabilityValidated","realClinicalDataUsed","externalBetaReleased","runCommit","elapsedSeconds","temporaryServicesCleaned"].sort());
-  assert.equal(value.schemaVersion,2);
+  assert.equal(value.schemaVersion,3);
   assert.equal(value.result,"PASSED");
   assert.equal(value.scope,"TEMPORARY_SYNTHETIC_CI_ONLY");
   assert.equal(value.catalogueCases,30);
@@ -30,6 +30,7 @@ if(require.main===module){
     "## Helixis P101 automated synthetic staging evidence",
     "- 30/30 fabricated cases; "+evidence.claimChecks+" independently specified claims and seven scenario categories.",
     "- Browser onboarding, identity, review, grant revocation, case/encounter, keyboard navigation and responsive samples passed.",
+    "- Dedicated PostgreSQL staging migration/role profile, TLS operator manifest and restricted runtime preflight passed in CI.",
     "- Disposable logical database recovery and restored least-privilege/RLS checks passed.",
     "- Temporary services and backup removed. No raw data or secrets included in the artifact.",
     "- **Not validated:** human clinician usability, real-patient clinical performance, external identity/hosting, or external beta release.",

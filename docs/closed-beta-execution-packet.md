@@ -24,10 +24,12 @@ provider dashboard or approved records; **never enter secrets here**.
 
 ### Render deployment configuration (proposed; not auto-applied)
 
+Follow the [P103 dedicated database and private Render deployment profile](render-staging-database.md). It supplies a staged migration/role/admission procedure and TLS-verified operator entry point plus an example private-service configuration. All external provisioning and approvals remain pending.
+
 - Use an isolated project, Node 20, exact reviewed revision and no automatic
   promotion from unreviewed commits. Build command:
-  `npm ci --no-audit --no-fund && npm run build && npm run package:standalone`.
-  Start command: `node .next/standalone/server.js`.
+  `npm ci --include=dev --no-audit --no-fund && npm run build && npm run package:standalone`.
+  Start command: `npm run staging:check-web && node .next/standalone/server.js`.
   Set `HOSTNAME=0.0.0.0`; let the provider supply `PORT`. Copy the full prepared
   standalone directory, not only its server entry point, if delivering it to
   another Node host. No test builds, mock issuers, fixtures, runner keys or
@@ -56,9 +58,7 @@ provider dashboard or approved records; **never enter secrets here**.
   without editing applied checksums or weakening the security invariants.
 - **Catalogue operator compatibility is a separate gate:** the existing
   `synthetic:catalogue` CLI deliberately refuses remote database targets.
-  Do not relax its restrictions to seed staging. A reviewed operator execution
-  environment and explicit isolated-target admission procedure must be verified
-  before publishing the 30 fabricated cases. Never run CI fixtures on persistent
+  Do not relax its restrictions to seed staging. Use the separate DBA-admitted `staging:catalogue` procedure described in P103, after approval and host validation, before publishing the 30 fabricated cases. Never run CI fixtures on persistent
   staging. See [catalogue provisioning](synthetic-catalogue-provisioning.md).
 
 ### Deployment run sequence

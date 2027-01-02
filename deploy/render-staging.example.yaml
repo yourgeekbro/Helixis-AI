@@ -1,0 +1,38 @@
+# Reviewed example only. Do not import or apply without workspace/plan/cost,
+# database, private ingress, IdP and independent release approval.
+# Deliberately no public web service, custom domain or managed database.
+services:
+  - type: pserv
+    name: helixis-beta-app
+    runtime: node
+    plan: starter
+    autoDeployTrigger: "off"
+    buildCommand: npm ci --include=dev --no-audit --no-fund && npm run build && npm run package:standalone
+    startCommand: npm run staging:check-web && node .next/standalone/server.js
+    envVars:
+      - key: NODE_VERSION
+        value: "20"
+      - key: HOSTNAME
+        value: "0.0.0.0"
+      - key: NODE_ENV
+        value: production
+      - key: HELIXIS_APP_ORIGIN
+        sync: false
+      - key: HELIXIS_DATABASE_URL
+        sync: false
+      - key: HELIXIS_STAGING_DATABASE_CA_FILE
+        value: /etc/secrets/helixis-beta-db-ca.pem
+      - key: HELIXIS_OIDC_TRANSACTION_ENCRYPTION_KEY
+        sync: false
+      - key: HELIXIS_OIDC_ISSUER_URL
+        sync: false
+      - key: HELIXIS_OIDC_CLIENT_ID
+        sync: false
+      - key: HELIXIS_OIDC_CLIENT_AUTH_METHOD
+        value: client_secret_basic
+      - key: HELIXIS_OIDC_CLIENT_SECRET
+        sync: false
+      - key: HELIXIS_OIDC_REDIRECT_URI
+        sync: false
+      - key: HELIXIS_OIDC_MFA_AMR_VALUES
+        sync: false

@@ -18,7 +18,10 @@
     "migrate:apply": "node scripts/migrate.cjs apply",
     "test:migrations": "node scripts/test-postgres.cjs --migrations-only",
     "migrate:verify": "node scripts/migrate.cjs verify",
-    "synthetic:catalogue": "tsc --project tsconfig.test.json && node scripts/synthetic-catalogue.cjs"
+    "synthetic:catalogue": "tsc --project tsconfig.test.json && node scripts/synthetic-catalogue.cjs",
+    "staging:check-web": "node scripts/check-staging-web.cjs",
+    "staging:database": "node scripts/staging-database.cjs",
+    "staging:catalogue": "tsc --project tsconfig.test.json && node scripts/staging-catalogue.cjs"
   },
   "dependencies": {
     "next": "^15.3.0",
